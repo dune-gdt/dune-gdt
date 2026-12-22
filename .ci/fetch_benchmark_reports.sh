@@ -33,7 +33,7 @@ fi
 
 mkdir -p "${dest}"
 if [[ -d "${tmp}/reports" ]]; then
-  cp -r "${tmp}/reports/." "${dest}/"
+  cp -R "${tmp}/reports/." "${dest}/"
   echo "copied benchmark reports from ${branch} into ${dest}"
 else
   echo "no reports/ directory on branch '${branch}'; nothing to copy"
