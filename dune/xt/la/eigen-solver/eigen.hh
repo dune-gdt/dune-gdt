@@ -30,30 +30,22 @@
 
 namespace Dune::XT::LA {
 
-#if HAVE_EIGEN
-
-
 /// \brief Available types and default options for the EigenDenseMatrix eigensolver (eigen, lapack, shifted_qr).
 template <class S>
 class EigenSolverOptions<EigenDenseMatrix<S>, true>
 {
 public:
-  static std::vector<std::string> types()
+  /// \sa EigenSolverOptions<Dune::FieldMatrix<K, SIZE, SIZE>, true>::types() on why this is cached.
+  static const std::vector<std::string>& types()
   {
-    std::vector<std::string> tps = {"eigen"};
-    if (Common::Lapacke::available())
-      tps.emplace_back("lapack");
-    tps.emplace_back("shifted_qr");
+    static const std::vector<std::string> tps = internal::assemble_solver_types(
+        {{"eigen", true}, {"lapack", Common::Lapacke::available()}, {"shifted_qr", true}});
     return tps;
   }
 
   static Common::Configuration options(const std::string& type = "")
   {
-    const std::string actual_type = type.empty() ? types()[0] : type;
-    internal::ensure_eigen_solver_type(actual_type, types());
-    Common::Configuration opts = internal::default_eigen_solver_options();
-    opts["type"] = actual_type;
-    return opts;
+    return internal::eigen_solver_options_for_type(types(), type);
   }
 }; // class EigenSolverOptions<EigenDenseMatrix<S>>
 
@@ -99,7 +91,7 @@ protected:
       else if (compute_eigenvectors)
         eigenvectors_ = std::make_unique<EigenDenseMatrix<XT::Common::complex_t<S>>>(
             internal::compute_right_eigenvectors_using_eigen(matrix_.backend()));
-#  if HAVE_LAPACKE || HAVE_MKL
+#if HAVE_LAPACKE || HAVE_MKL
     } else if (type == "lapack") {
       if (!compute_eigenvectors)
         eigenvalues_ = std::make_unique<std::vector<XT::Common::complex_t<RealType>>>(
@@ -109,7 +101,7 @@ protected:
         eigenvectors_ = std::make_unique<EigenDenseMatrix<XT::Common::complex_t<S>>>(N, N);
         internal::compute_eigenvalues_and_right_eigenvectors_using_lapack(matrix_, *eigenvalues_, *eigenvectors_);
       }
-#  endif // HAVE_LAPACKE || HAVE_MKL
+#endif // HAVE_LAPACKE || HAVE_MKL
     } else if (type == "shifted_qr") {
       if (!compute_eigenvectors) {
         eigenvalues_ = std::make_unique<std::vector<XT::Common::complex_t<RealType>>>(N);
@@ -144,26 +136,6 @@ protected:
   using BaseType::matrix_;
   using BaseType::options_;
 }; // class EigenSolver<EigenDenseMatrix<...>>
-
-
-#else // HAVE_EIGEN
-
-
-template <class S>
-class EigenSolverOptions<EigenDenseMatrix<S>, true>
-{
-  static_assert(AlwaysFalse<S>::value, "You are missing eigen!");
-};
-
-
-template <class S>
-class EigenSolver<EigenDenseMatrix<S>, true>
-{
-  static_assert(AlwaysFalse<S>::value, "You are missing eigen!");
-};
-
-
-#endif // HAVE_EIGEN
 
 
 } // namespace Dune::XT::LA

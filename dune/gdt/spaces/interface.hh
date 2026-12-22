@@ -80,8 +80,8 @@ public:
 
   using DofCommunicatorType = typename DofCommunicationChooser<GridViewType>::Type;
 
-  SpaceInterface(const std::string& logging_prefix = "",
-                 const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
+  explicit SpaceInterface(const std::string& logging_prefix = "",
+                          const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
     : Logger(logging_prefix.empty() ? "Space" : logging_prefix, logging_state)
     , dof_communicator_(nullptr)
     , adapted_(false)
@@ -195,13 +195,22 @@ public:
         // compute rhs for the L2 projection
         rhs += LocalElementIntegralFunctional<E, r, rC, R, R>(
                    /*order=*/
+                   // the integrand below is the *product* of a basis function and the restriction
+                   // data, so its polynomial degree is the sum of both orders; the previous max()
+                   // selected a quadrature that cannot integrate the product exactly (e.g. a
+                   // 1-point rule for the degree-2 product of two P1 functions), skewing the
+                   // projection (found by test_coarsening_restores_representable_polynomials)
                    [&](const auto& basis, const auto&) {
-                     return std::max(basis.order(), restriction_data_as_function_on_child_element.order());
+                     return basis.order() + restriction_data_as_function_on_child_element.order();
                    },
                    /*integrand_evaluation=*/
                    [&](const auto& basis, const auto& x, auto& result, const auto&) {
                      const auto restriction_data_value = restriction_data_as_function_on_child_element.evaluate(x);
                      basis.evaluate(x, child_basis_values);
+                     // result[ii], not result: assigning the DynamicVector directly fills *every* entry with
+                     // the ii-th integrand, leaving the whole rhs at the last basis function's value -- which
+                     // made this L2 projection return a constant for any space with more than one local DoF
+                     // (found by test_coarsening_restores_representable_polynomials)
                      for (size_t ii = 0; ii < basis.size(); ++ii)
                        result[ii] = child_basis_values[ii] * restriction_data_value;
                    })

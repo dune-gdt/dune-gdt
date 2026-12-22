@@ -30,6 +30,8 @@
 #include <dune/xt/la/container/conversion.hh>
 #include <dune/xt/la/container/matrix-interface.hh>
 #include <dune/xt/la/exceptions.hh>
+#include <dune/xt/la/internal/eigen-solver-options.hh>
+#include <dune/xt/la/internal/real-eigenvectors.hh>
 #include <dune/xt/la/matrix-inverter.hh>
 
 namespace Dune::XT::LA {
@@ -46,29 +48,28 @@ namespace internal {
 static inline void ensure_generalized_eigen_solver_type(const std::string& type,
                                                         const std::vector<std::string>& available_types)
 {
-  bool contained = false;
-  for (const auto& tp : available_types)
-    if (type == tp)
-      contained = true;
-  if (!contained)
-    DUNE_THROW(Exceptions::generalized_eigen_solver_failed_bc_it_was_not_set_up_correctly,
-               "Given type '" << type << "' is not one of the available types: " << available_types);
+  DUNE_THROW_IF(!solver_type_available(type, available_types),
+                Exceptions::generalized_eigen_solver_failed_bc_it_was_not_set_up_correctly,
+                "Given type '" << type << "' is not one of the available types: " << available_types);
 } // ... ensure_generalized_eigen_solver_type(...)
 
 
-static inline Common::Configuration default_generalized_eigen_solver_options()
+/// \sa default_eigen_solver_options() on why this is cached.
+static inline const Common::Configuration& default_generalized_eigen_solver_options()
 {
-  Common::Configuration opts;
-  opts["compute_eigenvalues"] = "true";
-  opts["compute_eigenvectors"] = "false";
-  opts["check_for_inf_nan"] = "true";
-  opts["real_tolerance"] = "1e-15"; // is only used if the respective assert_... is negative
-  opts["assert_real_eigenvalues"] = "-1"; // if positive, this is the check tolerance
-  opts["assert_positive_eigenvalues"] = "-1"; // if positive, this is the check tolerance
-  opts["assert_negative_eigenvalues"] = "-1"; // if positive, this is the check tolerance
-  opts["assert_real_eigenvectors"] = "-1"; // if positive, this is the check tolerance
+  static const Common::Configuration opts = common_eigen_solver_options(/*compute_eigenvectors=*/false);
   return opts;
 } // ... default_generalized_eigen_solver_options(...)
+
+
+/// \brief Assembles the options of a generalized eigen solver of the given type, \sa eigen_solver_options_for_type().
+static inline Common::Configuration
+generalized_eigen_solver_options_for_type(const std::vector<std::string>& available_types, const std::string& type)
+{
+  const std::string actual_type = type.empty() ? available_types[0] : type;
+  ensure_generalized_eigen_solver_type(actual_type, available_types);
+  return solver_options_with_type(default_generalized_eigen_solver_options(), actual_type);
+} // ... generalized_eigen_solver_options_for_type(...)
 
 
 /**
@@ -322,8 +323,8 @@ protected:
                        << *options_);
       internal::ensure_generalized_eigen_solver_type(options_->get<std::string>("type"),
                                                      GeneralizedEigenSolverOptions<MatrixType, true>::types());
-      const Common::Configuration default_opts =
-          GeneralizedEigenSolverOptions<MatrixType, true>::options(options_->get<std::string>("type"));
+      // \sa EigenSolverBase::pre_checks() on why the defaults are merged directly instead of through options().
+      const Common::Configuration& default_opts = internal::default_generalized_eigen_solver_options();
       for (const std::string& default_key : default_opts.getValueKeys()) {
         if (!options_->has_key(default_key))
           (*options_)[default_key] = default_opts.get<std::string>(default_key);
@@ -499,70 +500,17 @@ protected:
         self.compute_real_eigenvalues();
 
         // form groups of equal eigenvalues
-        struct Cmp
-        {
-          bool operator()(const RealType& a, const RealType& b) const
-          {
-            return XT::Common::FloatCmp::lt(a, b);
-          }
-        };
-        std::vector<std::vector<size_t>> eigenvalue_groups;
-        std::vector<size_t> eigenvalue_multiplicity;
-        std::set<RealType, Cmp> eigenvalues_done;
-        for (size_t jj = 0; jj < rows; ++jj) {
-          const auto curr_eigenvalue = (*self.real_eigenvalues_)[jj];
-          if (!eigenvalues_done.count(curr_eigenvalue)) {
-            std::vector<size_t> curr_group;
-            curr_group.push_back(jj);
-            eigenvalue_multiplicity.push_back(1);
-            for (size_t kk = jj + 1; kk < rows; ++kk) {
-              if (XT::Common::FloatCmp::eq(curr_eigenvalue, (*self.real_eigenvalues_)[kk])) {
-                curr_group.push_back(kk);
-                ++(eigenvalue_multiplicity.back());
-              }
-            } // kk
-            eigenvalue_groups.push_back(curr_group);
-            eigenvalues_done.insert(curr_eigenvalue);
-          }
-        } // jj
+        const auto groups_and_multiplicity = compute_eigenvalue_groups(*self.real_eigenvalues_, rows);
+        const auto& eigenvalue_groups = groups_and_multiplicity.first;
+        const auto& eigenvalue_multiplicity = groups_and_multiplicity.second;
 
         // For each eigenvalue, calculate a orthogonal basis of the n-dim real eigenspace from the 2n real
         // and imaginary parts of the complex eigenvectors
-        for (size_t kk = 0; kk < eigenvalue_groups.size(); ++kk) {
-          const auto& group = eigenvalue_groups[kk];
-          using RealVectorType = typename XT::LA::CommonDenseVector<RealType>;
-          std::vector<RealVectorType> input_vectors(2 * eigenvalue_multiplicity[kk], RealVectorType(rows, 0.));
-          size_t index = 0;
-          for (const auto& jj : group) {
-            for (size_t ll = 0; ll < cols; ++ll) {
-              input_vectors[index][ll] = CM::get_entry(*self.eigenvectors_, ll, jj).real();
-              input_vectors[index + 1][ll] = CM::get_entry(*self.eigenvectors_, ll, jj).imag();
-            }
-            index += 2;
-          } // jj
-
-          // orthonormalize
-          for (size_t ii = 0; ii < input_vectors.size(); ++ii) {
-            auto& v_i = input_vectors[ii];
-            for (size_t jj = 0; jj < ii; ++jj) {
-              const auto& v_j = input_vectors[jj];
-              const auto vj_vj = v_j.dot(v_j);
-              if (XT::Common::FloatCmp::eq(vj_vj, 0.))
-                continue;
-              const auto vj_vi = v_j.dot(v_i);
-              for (size_t rr = 0; rr < rows; ++rr)
-                v_i[rr] -= vj_vi / vj_vj * v_j[rr];
-            } // jj
-            RealType l2_norm = std::sqrt(Common::reduce(
-                v_i.begin(), v_i.end(), 0., [](const RealType& a, const RealType& b) { return a + b * b; }));
-            if (XT::Common::FloatCmp::ne(l2_norm, 0.))
-              v_i *= 1. / l2_norm;
-          } // ii
-          // copy eigenvectors back to eigenvectors matrix
-          index = 0;
-          for (size_t ii = 0; ii < input_vectors.size(); ++ii) {
-            if (XT::Common::FloatCmp::ne(input_vectors[ii], RealVectorType(rows, 0.))) {
-              if (index >= eigenvalue_multiplicity[kk]) {
+        for (size_t kk = 0; kk < eigenvalue_groups.size(); ++kk)
+          process_eigenvalue_group<RealType>(
+              *self.eigenvectors_,
+              *self.real_eigenvectors_,
+              [&self]() {
                 DUNE_THROW(Exceptions::generalized_eigen_solver_failed_bc_eigenvectors_are_not_real_as_requested,
                            "Eigenvectors are complex and calculating real eigenvectors failed!"
                                << "These were the given options:\n\n"
@@ -570,22 +518,11 @@ protected:
                                << self.lhs_matrix_ << "\n\nRHS\n"
                                << self.rhs_matrix_ << "\nThese are the computed eigenvectors:\n\n"
                                << std::setprecision(17) << *self.eigenvectors_);
-              }
-              for (size_t rr = 0; rr < rows; ++rr)
-                RM::set_entry(*self.real_eigenvectors_, rr, group[index], input_vectors[ii].get_entry(rr));
-              index++;
-            } // if (input_vectors[ii] != 0)
-          } // ii
-          if (index < eigenvalue_multiplicity[kk]) {
-            DUNE_THROW(Exceptions::generalized_eigen_solver_failed_bc_eigenvectors_are_not_real_as_requested,
-                       "Eigenvectors are complex and calculating real eigenvectors failed!"
-                           << "These were the given options:\n\n"
-                           << *self.options_ << "\n\nThis were the given matrices:\n\nLHS\n"
-                           << self.lhs_matrix_ << "\n\nRHS\n"
-                           << self.rhs_matrix_ << "\nThese are the computed eigenvectors:\n\n"
-                           << std::setprecision(17) << *self.eigenvectors_);
-          }
-        } // kk
+              },
+              eigenvalue_groups[kk],
+              eigenvalue_multiplicity[kk],
+              rows,
+              cols);
       } // if(is_complex)
     } // static void compute(...)
   }; // real_eigenvectors_helper<true, ...>

@@ -27,7 +27,7 @@ jobs:
   # pipeline. `push`/`workflow_dispatch` ignore the outputs and always run full.
   changes:
     name: Detect changed paths
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       # paths-filter reads the PR file list via the API on pull_request events
@@ -36,7 +36,7 @@ jobs:
       docs: ${{ steps.filter.outputs.docs }}
       non_docs: ${{ steps.filter.outputs.non_docs }}
     steps:
-    - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         persist-credentials: false
         # full history so the action can diff against the base for push/merge_group
@@ -45,7 +45,7 @@ jobs:
         fetch-depth: 0
     - name: Filter paths
       id: filter
-      uses: dorny/paths-filter@fbd0ab8f3e69293af611ebaee6363fc25e6d187d # v4.0.1
+      uses: dorny/paths-filter@ceb8a2b8f2d89434be7ff52d3de7ec3738c5cc9d # v4.0.3
       with:
         # pull_request: base auto-detected from the PR (omit). merge_group: diff
         # against the queue base. push: empty base lets the action use the before-sha.
@@ -67,7 +67,7 @@ jobs:
     # workflow-wide constant; a job output (needs.config.outputs.*) is the
     # simplest shared value.
     name: CI sizing constants
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
     outputs:
@@ -80,7 +80,7 @@ jobs:
         # ---- GitHub-hosted runner vCPU count ----
         # Detect the runner's core count instead of hard-coding it, so the derived
         # -j / --parallel levels stay correct if the runner class ever changes. The
-        # config job shares build-linux's ubuntu-24.04 label, so its nproc matches
+        # config job shares build-linux's ubuntu-26.04 label, so its nproc matches
         # that job's core count; standard GitHub-hosted runners report 4.
         linux_cpu="$(nproc)"
         # -----------------------------------------
@@ -91,7 +91,7 @@ jobs:
         (( linux_cpu >= 2 )) || { echo "::error::linux_cpu must be >= 2 (got $linux_cpu)"; exit 1; }
         {
           # Cap compile concurrency by RAM: the GitHub-hosted runner has only
-          # 16 GB. Ordinary TUs (the library and the ~400 test binaries) peak
+          # 16 GB. Ordinary TUs (the library and the ~520 test binaries) peak
           # ~2 GB each, so cpu-1 keeps their peak RAM well under the box while
           # using all but one vCPU.
           echo "linux_build_jobs=$((linux_cpu - 1))"
@@ -99,7 +99,7 @@ jobs:
           # peak far higher (well above 4 GB each) -- building them at the shared
           # cpu-1 OOM-killed the 16 GB runner -- so give them a tighter cap.
           echo "bindings_jobs=$((linux_cpu / 2))"
-          # Tests are ~400 short, IO-light executables: oversubscribe at 2x vCPU.
+          # Tests are ~640 short, IO-light ctest entries: oversubscribe at 2x vCPU.
           echo "ctest_parallel=$((linux_cpu * 2))"
         } >> "$GITHUB_OUTPUT"
 
@@ -119,13 +119,17 @@ jobs:
     # level OOM-killed this 16 GB runner. Every compile step (incl. the main Build)
     # is -j capped for the same reason. Neither preset uses LTO, so there is no
     # /tmp ltrans explosion like build_wheels.
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     # A fully cold leg (no build cache) compiles every vcpkg dependency as a shared
-    # library, the project, the ~400 test binaries and the Python bindings from
+    # library, the project, the ~520 test binaries and the Python bindings from
     # scratch; on the 4 vCPU hosted runner with the memory-bounded -j caps above
     # that is slower than the old self-hosted fleet, so the timeout is generous.
-    # Warm runs restore the ccache and finish much faster.
-    timeout-minutes: 240
+    # Warm runs restore the ccache and finish much faster -- though even those vary
+    # widely enough in practice (runner-to-runner performance, not just cache state)
+    # that clang22-release_coverage's "Build test binaries" step alone has been seen
+    # anywhere from ~1h30m to ~2h40m on the same branch, so 240 was cutting it too
+    # close and got cancelled mid-build on a run that wasn't actually stuck.
+    timeout-minutes: 360
     permissions:
       contents: read
       # codecov's GitHub Action authenticates to codecov.io via OpenID Connect
@@ -133,28 +137,44 @@ jobs:
       # actually exchanges this token, but job-level permissions are shared by the
       # whole matrix, so the scope is declared once here.
       id-token: write
+      # needed by the push-to-main leg to delete the previous "main" ccache
+      # snapshot via `gh cache delete` before re-saving it (see "Refresh the
+      # shared main ccache slot" below). Unused by pull_request/merge_group runs.
+      actions: write
     strategy:
       # one leg's failure must not cancel the other: a broken debug build should
       # still let the release+coverage leg report, and vice versa.
       fail-fast: false
       matrix:
         include:
-        # the stock debug build (no instrumentation)
-        - preset: debug
-          coverage: false
-        # the release build compiled with gcov instrumentation (release_coverage
-        # preset) so it can report C++ (and, via the bindings, Python) coverage
-        - preset: release_coverage
-          coverage: true
+        # the stock debug build (no instrumentation). Compiled with clang-22 (like
+        # the coverage leg below) rather than the runner's default gcc: gcc's
+        # unoptimized (-O0) template instantiation for the pybind11 binding TUs was
+        # repeatedly pushing this leg over the 16 GB runner's memory ceiling late in
+        # the build (external-looking "runner received a shutdown signal" / exit 143
+        # failures, see PR #329's discussion), while clang-22 already builds the
+        # coverage leg's equally template-heavy bindings comfortably.
+        - preset: clang22-debug
+          coverage_llvm: false
+        # the coverage leg: the release build compiled with clang-22's native
+        # source-based coverage (-fprofile-instr-generate -fcoverage-mapping),
+        # exported to lcov format via llvm-profdata/llvm-cov (see
+        # .ci/llvm_cov_export.bash) and uploaded to Codecov. This replaced the
+        # previous gcc --coverage / gcovr pipeline: gcovr cannot read clang's
+        # gcov-style data (PR #277), and llvm's own branch data is free of the
+        # gcov template/exception noise that motivated issue #314's Track A (see
+        # PR #318 for the side-by-side measurement).
+        - preset: clang22-release_coverage
+          coverage_llvm: true
     env:
       # Compiler-level cache. Unlike the build/ cache (keyed on the vcpkg/preset
       # hash), the ccache survives manifest changes and partial rebuilds, so the
-      # 400+ test-binary translation units stay warm across runs.
+      # ~520 test-binary translation units stay warm across runs.
       CCACHE_DIR: ${{ github.workspace }}/.ccache
       CCACHE_MAXSIZE: "2G"
 
     steps:
-    - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         # this checkout's token is not used for any later git push/API call
         persist-credentials: false
@@ -176,50 +196,139 @@ jobs:
       run: |
         sudo apt-get update
         # xvfb gives the Python binding tests a headless display; both legs run
-        # those tests. gcovr/coverage.py are pulled on the fly by uv inside the
-        # CMake coverage_cpp / coverage_python targets (coverage leg only).
-        sudo apt-get install -y ninja-build ccache xvfb
+        # those tests. coverage.py is pulled on the fly by uv inside the CMake
+        # coverage_python target (coverage leg only). mold is picked up
+        # automatically by the top-level CMakeLists.txt (CMAKE_LINKER_TYPE) when
+        # present, and links this project's ~520 test binaries much faster than
+        # GNU ld/lld. gmsh is a binary pymor's discretize_gmsh shells out to; the
+        # docs_notebook_example__gmsh_grid ctest test hits that path (the build_docs
+        # job installs it for the same reason).
+        sudo apt-get install -y ninja-build ccache xvfb mold gmsh
+
+    - name: Install Clang 22
+      # Only the clang22-* leg needs clang-22; skip the (slow) apt repo add elsewhere.
+      # The clang22-* presets compile the project with clang-22/clang++-22 (the vcpkg
+      # dependencies still build with the runner's default gcc, exactly as the existing
+      # clang-* presets do). clang-22 is not in the stock ubuntu-26.04 apt repositories,
+      # so add the official LLVM apt repo via the upstream llvm.sh helper; llvm-22
+      # provides the llvm-profdata-22/llvm-cov-22/llvm-objdump-22 tools the
+      # coverage_cpp_llvm target runs.
+      if: startsWith(matrix.preset, 'clang22')
+      run: |
+        wget -qO /tmp/llvm.sh https://apt.llvm.org/llvm.sh
+        chmod +x /tmp/llvm.sh
+        sudo /tmp/llvm.sh 22
+        sudo apt-get install -y clang-22 llvm-22
+        clang-22 --version
 
     - name: Set up uv
       # Both legs run the Python test suite, which the ctest xt_test_python /
       # gdt_test_python tests execute via `uv run` (no manually-managed venv).
-      uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39 # v8.2.0
+      uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       with:
         # gate the uv cache to trusted runs (pushes/merge queue and same-repo
         # PRs); disable it for external-fork PRs so a fork cannot poison the cache
         enable-cache: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
 
     - name: Restore ccache
-      uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ github.workspace }}/.ccache
         # run_id makes every save a unique (always-miss) key so each run writes a
-        # fresh cache; the prefix restore-key then pulls the most recent ccache
-        # from any previous run. Keyed per preset because the instrumented release
-        # objects must not pollute the debug leg's cache (different compile flags).
+        # fresh cache; the restore-keys below then pull the best available ccache.
+        # Keyed per preset because the instrumented release objects must not
+        # pollute the debug leg's cache (different compile flags).
         key: ${{ runner.os }}-ccache-${{ matrix.preset }}-${{ github.run_id }}
+        # The "-main" slot is a single long-lived entry kept fresh by every push to
+        # main (see "Refresh/Save the shared main ccache slot" below) and is
+        # readable from any ref (default-branch caches are always in scope). Try it
+        # first: push/merge_group builds run on refs with no history of their own
+        # (a merge-queue ref is created fresh each time), so without this fallback
+        # they restore nothing and silently compile ~520 test binaries plus the
+        # Python bindings from scratch -- which is what blew the coverage leg's
+        # 240-minute timeout on main and in PR #240's repeated merge-queue
+        # attempts (every one of the per-run_id blobs below had already been
+        # evicted from the repo's shared cache quota by the time it was needed).
+        # The per-run_id prefix is kept as a second fallback for same-branch PR
+        # re-runs, where it usually still hits.
         restore-keys: |
+          ${{ runner.os }}-ccache-${{ matrix.preset }}-main
           ${{ runner.os }}-ccache-${{ matrix.preset }}-
 
     - name: Configure CMake
       id: configure_cmake
       # Route every compile through ccache. Passing the launcher as a cache
       # variable (not just an env var) is harmless on the fresh build/ tree here
-      # (build/ is no longer cached). The gcov instrumentation lives in the
-      # release_coverage preset (see CMakePresets.json), so nothing extra is
-      # injected here.
+      # (build/ is no longer cached). The source-based coverage instrumentation
+      # lives in the clang22-release_coverage preset (see CMakePresets.json), so
+      # nothing extra is injected here.
       run: >
         cmake --preset=${{ matrix.preset }} -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+
+    - name: Test install
+      # Regression test for issue #388: nothing else in this workflow ever runs
+      # `cmake --install`, so a broken install(FILES) list (e.g. referencing a
+      # nonexistent file, or omitting a file another installed module
+      # `include()`s) stayed unnoticed until a downstream consumer's configure
+      # failed. The second check reproduces the exact failure mode from the
+      # issue: FindMKL/FindCBLAS/FindLAPACKE all `include(DuneXTHints)`, so an
+      # installed tree that is missing DuneXTHints.cmake would leave
+      # LIB_HINTS/INCLUDE_HINTS/append_to_each/include_sys_dir undefined for
+      # downstream consumers.
+      #
+      # This deliberately installs only the cmake/modules subtree (its
+      # generated per-directory script, which needs no built targets and so can
+      # run right after configure) rather than the whole build tree: a plain
+      # `cmake --install` also installs the built libraries, so it can only run
+      # after the Build step (see "Test full install" below).
+      #
+      # The grep is the regression test for issue #401: install(CODE) text is
+      # not run at configure time but by the generated cmake_install.cmake,
+      # which CMake executes as a standalone `cmake -P` script that never
+      # includes dune-common's CMake modules. Any dune-common macro called from
+      # there (`dune_execute_process` was the one that broke `cmake --install`)
+      # is undefined in that process, and the failure only shows up when the
+      # rule actually runs -- which is exactly what nothing in CI does.
+      run: |
+        if grep -rn --include=cmake_install.cmake -e dune_execute_process "build/${{ matrix.preset }}"; then
+          echo "::error::install(CODE) calls dune_execute_process, which is undefined in the standalone install script (see #401)"
+          exit 1
+        fi
+        prefix="$(mktemp -d)"
+        cmake "-DCMAKE_INSTALL_PREFIX=${prefix}" -P "build/${{ matrix.preset }}/cmake/modules/cmake_install.cmake"
+        module="$(find "${prefix}" -type f -name DuneXTHints.cmake -print -quit)"
+        if [[ ! -f "${module}" ]]; then
+          echo "::error::DuneXTHints.cmake was not installed"
+          exit 1
+        fi
+        moduledir="$(dirname "${module}")"
+        cmake "-DCMAKE_MODULE_PATH=${moduledir}" -P /dev/stdin <<< 'include(DuneXTHints)'
 
     - name: Build
       # Cap the library build at the memory-bounded -j too: ninja would otherwise
       # default to nproc+2, and the heavy template TUs can exhaust the 16 GB runner.
       run: cmake --build --preset=${{ matrix.preset }} --parallel -- -j ${{ needs.config.outputs.linux_build_jobs }}
 
+    - name: Test full install
+      # Regression test for issue #493: a plain `cmake --install` of the whole
+      # build tree -- exactly what a packager's `vcpkg_cmake_install()` runs --
+      # must succeed after a default build. The python wheel rule from
+      # DunePybindxiInstallPythonPackage.cmake is in the EXCLUDE_FROM_ALL
+      # `python` component, so it must not run here; it used to, and aborted on
+      # an empty program name.
+      run: |
+        prefix="$(mktemp -d)"
+        cmake --install "build/${{ matrix.preset }}" --prefix "${prefix}"
+        if find "${prefix}" -name '*.whl' | grep -q .; then
+          echo "::error::a plain cmake --install built a python wheel; that rule belongs to the opt-in python component"
+          exit 1
+        fi
+
     - name: Build test binaries
       run: |
-        # test_binaries is ~400 separate executables, several of which are
-        # template-heavy TUs that peak around ~2 GB RAM each. Cap concurrency by
+        # test_binaries is ~520 separate executables (breakdown under "Test with
+        # CTest" below), several of which are template-heavy TUs that peak around
+        # ~2 GB RAM each. Cap concurrency by
         # memory: -j cpu-1 (linux_build_jobs from the config job) keeps peak RAM
         # (~2 GB * (cpu-1)) well under the GitHub-hosted runner (16 GB) while using
         # all but one of its vCPUs. With a warm ccache most of these are cache hits.
@@ -241,31 +350,64 @@ jobs:
       # visualisation-backed binding test has a headless display. The pytest tests
       # write coverage.py data files (coverage-xt, coverage-gdt) into the build dir
       # for the coverage_python target below. ctest_parallel (2x vCPU, from the
-      # config job) oversubscribes the ~400 short/IO-light C++ executables.
+      # config job) oversubscribes the short/IO-light C++ executables.
+      #
+      # Sizing, counted from the tree in issue #370 (the previous "~400" matched
+      # nothing countable): 123 plain hand-written .cc suites -> 123 binaries; 29
+      # meta-ini (.mini) suites -> 112 binaries and 235 ctest entries; 49 templated
+      # (.tpl) suites -> 283 generated binaries. Total ~518 executables and ~641
+      # ctest entries, before the Python suites. The .tpl share was zero until the
+      # glob bug diagnosed in that issue was fixed, so the figure this replaces
+      # predates the dune-xt/dune-gdt merge at best.
       run: |
         xvfb-run -a ctest --preset=${{ matrix.preset }} --parallel ${{ needs.config.outputs.ctest_parallel }}
-
-    - name: Collect C++ coverage (coverage_cpp target -> Cobertura XML)
-      # gcovr is run by the CMake coverage_cpp target (pulled on the fly via uv);
-      # it writes build/<preset>/coverage-cpp.xml.
-      if: ${{ matrix.coverage }}
-      run: cmake --build --preset=${{ matrix.preset }} --target coverage_cpp
 
     - name: Collect Python coverage (coverage_python target -> XML)
       # the CMake coverage_python target combines the two coverage.py data files
       # written by the pytest ctest runs and writes build/<preset>/coverage-python.xml.
-      if: ${{ matrix.coverage }}
+      # coverage.py data is compiler-independent, so it rides on the coverage leg.
+      if: ${{ matrix.coverage_llvm }}
       run: cmake --build --preset=${{ matrix.preset }} --target coverage_python
 
+    - name: Collect C++ coverage (llvm source-based -> lcov)
+      # merges the .profraw files written by the instrumented test run (see the
+      # clang22-release_coverage test preset's LLVM_PROFILE_FILE) and exports two
+      # lcov-format reports (with and without branch records) plus per-area summary
+      # tables -- see .ci/llvm_cov_export.bash / .ci/lcov_area_summary.py.
+      if: ${{ matrix.coverage_llvm }}
+      run: cmake --build --preset=${{ matrix.preset }} --target coverage_cpp_llvm
+
+    - name: Publish lcov area summaries to the job summary
+      if: ${{ matrix.coverage_llvm }}
+      run: |
+        {
+          python3 .ci/lcov_area_summary.py build/${{ matrix.preset }}/coverage-cpp.info --root "$PWD"
+          echo
+          python3 .ci/lcov_area_summary.py build/${{ matrix.preset }}/coverage-cpp-lineonly.info --root "$PWD"
+        } >> "$GITHUB_STEP_SUMMARY"
+
+    - name: Upload lcov reports as artifact
+      if: ${{ matrix.coverage_llvm }}
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: clang22-lcov-coverage
+        path: |
+          ${{ github.workspace }}/build/${{ matrix.preset }}/coverage-cpp.info
+          ${{ github.workspace }}/build/${{ matrix.preset }}/coverage-cpp-lineonly.info
+        if-no-files-found: error
+
     - name: Upload C++ coverage to Codecov
-      if: ${{ matrix.coverage }}
-      uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
+      # uploads the lcov report incl. llvm's branch records (Codecov counts a hit
+      # line with untaken branches as a partial). The line-only variant is kept as
+      # an artifact; switching the upload to it is a one-filename change.
+      if: ${{ matrix.coverage_llvm }}
+      uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
       with:
         # OIDC (id-token) auth instead of an upload token; see job permissions.
         use_oidc: true
-        files: ${{ github.workspace }}/build/${{ matrix.preset }}/coverage-cpp.xml
+        files: ${{ github.workspace }}/build/${{ matrix.preset }}/coverage-cpp.info
         flags: cpp
-        # We already produced the Cobertura XML with gcovr above; stop the action
+        # We already produced the lcov report with llvm-cov above; stop the action
         # from searching the tree and from running its own coverage plugins (the
         # gcov plugin would otherwise re-run gcov over the whole build tree).
         disable_search: true
@@ -275,8 +417,8 @@ jobs:
         fail_ci_if_error: true
 
     - name: Upload Python coverage to Codecov
-      if: ${{ matrix.coverage }}
-      uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
+      if: ${{ matrix.coverage_llvm }}
+      uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
       with:
         use_oidc: true
         files: ${{ github.workspace }}/build/${{ matrix.preset }}/coverage-python.xml
@@ -292,14 +434,37 @@ jobs:
       # here as defence-in-depth + to satisfy the cache-poisoning lint on a
       # standalone save step; the job-level `if` already blocks fork PRs.
       if: always() && steps.configure_cmake.outcome == 'success' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-      uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ github.workspace }}/.ccache
         key: ${{ runner.os }}-ccache-${{ matrix.preset }}-${{ github.run_id }}
 
+    - name: Refresh the shared "main" ccache slot
+      # actions/cache has no "overwrite" -- an existing key can only be replaced by
+      # deleting it first -- so this deletes the previous "-main" snapshot right
+      # before the save step below re-creates it under the same fixed key. That
+      # keeps exactly one long-lived entry per preset here instead of growing one
+      # per run (the github.run_id key above), which is what was exhausting the
+      # repo's shared cache storage quota and getting this leg's cache evicted
+      # before push/merge_group builds could ever restore it. Only main's own push
+      # maintains this slot; PRs and the merge queue only ever read it (via the
+      # restore-keys fallback above).
+      if: always() && steps.configure_cmake.outcome == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      continue-on-error: true
+      run: gh cache delete "${{ runner.os }}-ccache-${{ matrix.preset }}-main" --repo "${GITHUB_REPOSITORY}"
+
+    - name: Save the shared "main" ccache slot
+      if: always() && steps.configure_cmake.outcome == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: ${{ github.workspace }}/.ccache
+        key: ${{ runner.os }}-ccache-${{ matrix.preset }}-main
+
     - name: Upload error logs (in case of failure)
       if: always() && (steps.configure_cmake.conclusion == 'failure')
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: linux_vcpkg_error-log_${{ matrix.preset }}
         path: |
@@ -322,7 +487,7 @@ jobs:
     # their *.ltrans.o scratch within /tmp and the build stays within memory (the
     # much wider -j on the old self-hosted box needed an enlarged volume for the
     # spill — moot at -j3).
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     # A cold build compiles every vcpkg dependency plus the LTO release bindings
     # from scratch. On the 4 vCPU hosted runner (half the cores of the old
     # self-hosted box, and -j3 vs -j7) that is far slower, so the timeout is raised
@@ -330,18 +495,32 @@ jobs:
     timeout-minutes: 300
     permissions:
       contents: read
+      # needed by the push-to-main leg to delete the previous "main" wheel-ccache
+      # snapshot via `gh cache delete` before re-saving it (see "Refresh the
+      # shared main wheel-build ccache slot" below).
+      actions: write
     strategy:
       matrix:
         python-version: ["3.13"] #, "3.9", "3.10", "3.11", "3.12"]
 
     steps:
-    - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         # this checkout's token is not used for any later git push/API call
         persist-credentials: false
         submodules: recursive
         fetch-tags: true
         fetch-depth: 0
+
+    - name: Log CPU capabilities
+      # GitHub's hosted runner pool is heterogeneous across Intel/AMD generations. openblas
+      # (built with the "dynamic-arch" feature, see vcpkg.json) dispatches on the running CPU's
+      # ISA, but a SIGILL here would still mean a kernel dispatch bug -- and this is the only
+      # record of which ISA this leg's wheel was actually built/tested against; compare it
+      # against build_docs's own "Log CPU capabilities" step on a failure there. See #456.
+      run: |
+        lscpu
+        grep -m1 '^flags' /proc/cpuinfo
 
     - name: Free disk space
       # vcpkg builds every dependency from source and the LTO release bindings spill
@@ -354,13 +533,20 @@ jobs:
       # bind-mount), so the compiler cache survives between runs. Split into
       # restore/save (rather than the unified action) so the write can be gated to
       # trusted contexts, matching build-linux and avoiding cache poisoning.
-      uses: actions/cache/restore@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/wheelhouse/cache
         # Unique per-run key so the save below always writes a fresh cache; the
-        # restore-key falls back to the most recent cache for this Python version.
+        # restore-keys below fall back to the best available cache for this
+        # Python version. Same "-main" slot pattern as build-linux's ccache (see
+        # its "Restore ccache" step for why): try the single long-lived entry kept
+        # fresh by every push to main first, since push/merge_group builds run on
+        # refs with no cache history of their own and the per-run_id blobs churn
+        # through the repo's shared cache quota fast enough to be gone by the time
+        # a later run needs them.
         key: ${{ runner.os }}-wheels-ccache-${{ matrix.python-version }}-${{ github.run_id }}
         restore-keys: |
+          ${{ runner.os }}-wheels-ccache-${{ matrix.python-version }}-main
           ${{ runner.os }}-wheels-ccache-${{ matrix.python-version }}-
 
     # The vcpkg toolchain (.vcpkg-root) and installed packages
@@ -400,7 +586,7 @@ jobs:
       # Companion downloadable artifact, mirroring the build-linux job's
       # "Upload error logs" step.
       if: failure()
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: wheels_vcpkg_error-log_${{ matrix.python-version }}
         path: |
@@ -414,13 +600,64 @@ jobs:
       # repeated here as defence-in-depth (and to satisfy the cache-poisoning lint
       # on a standalone save step).
       if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
-      uses: actions/cache/save@27d5ce7f107fe9357f9df03efb73ab90386fccae # v5.0.5
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/wheelhouse/cache
         key: ${{ runner.os }}-wheels-ccache-${{ matrix.python-version }}-${{ github.run_id }}
 
+    - name: Refresh the shared "main" wheel-build ccache slot
+      # Same delete-then-save pattern as build-linux's "Refresh the shared main
+      # ccache slot" step: keeps exactly one long-lived entry per Python version
+      # here instead of growing one per run, so it survives the repo's shared
+      # cache quota long enough for push/merge_group builds to actually restore it.
+      if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      continue-on-error: true
+      run: gh cache delete "${{ runner.os }}-wheels-ccache-${{ matrix.python-version }}-main" --repo "${GITHUB_REPOSITORY}"
+
+    - name: Save the shared "main" wheel-build ccache slot
+      if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: build/wheelhouse/cache
+        key: ${{ runner.os }}-wheels-ccache-${{ matrix.python-version }}-main
+
+    - name: Report wheel sizes
+      # Surface the size of every built wheel in the job summary. PyPI refuses any
+      # file above 100 MB per project, and that rejection would otherwise only show
+      # up in the publish job on a push to main -- long after the change that caused
+      # it merged. build-wheels.sh already fails the build past that limit; this step
+      # makes the trend visible while there is still headroom.
+      if: always()
+      shell: bash
+      run: |
+        shopt -s nullglob
+        wheels=(build/wheelhouse/final/*.whl)
+        if [[ ${#wheels[@]} -eq 0 ]]; then
+          echo "no wheels were built" >> "${GITHUB_STEP_SUMMARY}"
+          exit 0
+        fi
+        {
+          echo "### Wheel sizes (Python ${{ matrix.python-version }})"
+          echo
+          echo "| wheel | size | PyPI limit |"
+          echo "| --- | ---: | ---: |"
+        } >> "${GITHUB_STEP_SUMMARY}"
+        for whl in "${wheels[@]}"; do
+          size_mb=$(( $(stat -c %s "${whl}") / 1000000 ))
+          if [[ "${size_mb}" -ge 100 ]]; then
+            verdict="over"
+          elif [[ "${size_mb}" -ge 85 ]]; then
+            verdict="close"
+          else
+            verdict="ok"
+          fi
+          echo "| \`$(basename "${whl}")\` | ${size_mb} MB | ${verdict} (100 MB) |" >> "${GITHUB_STEP_SUMMARY}"
+        done
+
     - name: Upload wheels
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: wheels_${{ matrix.python-version }}
         path: build/wheelhouse/final/
@@ -442,8 +679,12 @@ jobs:
     # GitHub-hosted standard runner (4 vCPU / 16 GB). The docs build is
     # single-threaded (sphinx -j 1), so the standard runner is plenty (it only
     # downloads the wheels artifact and renders HTML).
-    runs-on: ubuntu-24.04
-    timeout-minutes: 60
+    runs-on: ubuntu-26.04
+    # The sphinx run alone is ~31 min (notebook execution dominates). The
+    # configure-only CMake step below adds ~30 min of vcpkg dependency builds --
+    # measured against build-linux's own "Configure CMake" step -- which puts
+    # this job past the previous 60.
+    timeout-minutes: 120
     permissions:
       contents: read
       # needed to look up and download the wheel artifact from another run on
@@ -455,17 +696,33 @@ jobs:
       PYTHON_VERSION: "3.13"
 
     steps:
-    - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         # this checkout's token is not used for any later git push/API call
         persist-credentials: false
         fetch-tags: true
         fetch-depth: 0
 
+    - name: Log CPU capabilities
+      # This job installs the wheel built by build_wheels on a *different* GitHub-hosted
+      # runner, and the hosted pool is heterogeneous across Intel/AMD generations. openblas
+      # (built with the "dynamic-arch" feature, see vcpkg.json) dispatches on the running
+      # CPU's ISA, but comparing this against build_wheels's own "Log CPU capabilities" step
+      # self-diagnoses a future SIGILL here instead of it reading as a random flake. See #456.
+      run: |
+        lscpu
+        grep -m1 '^flags' /proc/cpuinfo
+
+    - name: Free disk space
+      # The CMake configure below builds every vcpkg dependency from source; the
+      # runner's preinstalled SDKs (Android, .NET, Haskell, ...) are unused here
+      # and just eat into that budget. Same reason as in build-linux/build_wheels.
+      run: ./.ci/free_disk_space.bash
+
     # uv provides and manages the Python interpreter itself, so there is no
     # separate actions/setup-python step; all execution below goes through uv.
     - name: Set up uv
-      uses: astral-sh/setup-uv@fac544c07dec837d0ccb6301d7b5580bf5edae39 # v8.2.0
+      uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       with:
         # gate the uv cache to trusted runs (pushes/merge queue and same-repo
         # PRs); disable it for external-fork PRs so a fork cannot poison the cache
@@ -475,7 +732,7 @@ jobs:
       # the normal path: build_wheels ran in this same workflow run (code change,
       # push or merge queue) and uploaded the artifact
       if: needs.build_wheels.result == 'success'
-      uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: wheels_${{ env.PYTHON_VERSION }}
         path: wheelhouse/
@@ -508,7 +765,7 @@ jobs:
       # check, so without it a failed resolve (no main build found) would still run
       # this with an empty run-id and mask the real error.
       if: needs.build_wheels.result == 'skipped' && steps.last_main.outcome == 'success'
-      uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: wheels_${{ env.PYTHON_VERSION }}
         path: wheelhouse/
@@ -519,13 +776,99 @@ jobs:
       run: |
         # Do not fail the whole job if an unrelated third-party apt repo (e.g.
         # google-chrome on the GitHub runner) has a transient index mismatch; the
-        # Ubuntu repos that provide xvfb/gmsh update fine.
+        # Ubuntu repos that provide xvfb update fine.
         sudo apt-get update || true
-        # xvfb for headless rendering; gmsh is shelled out to by pymor's gmsh
-        # discretizer used in example__gmsh_grid; clang provides the builtin-header
-        # resource dir (stddef.h & co.) that clangquill's bundled libclang needs to
-        # parse the C++ API headers (see docs/source/conf.py:_clang_resource_dir)
-        sudo apt-get install -y xvfb gmsh clang
+        # xvfb for headless rendering; ninja-build is the generator every CMake
+        # preset uses, needed by the configure step below. clang-22 (the version
+        # clangquill's bundled libclang matches) is installed separately below,
+        # mirroring build-linux's clang22-* legs. gmsh -- shelled out to by
+        # pymor's gmsh discretizer used in example__gmsh_grid -- comes from the
+        # vcpkg `gmsh` manifest feature the configure step below requests
+        # instead of apt, to keep dependency provenance in one place; see
+        # the vcpkg-registry README for why that needed a portfile.cmake change
+        # (upstream vcpkg's own gmsh port builds an unusable placeholder CLI).
+        sudo apt-get install -y xvfb ninja-build
+
+    - name: Install Clang 22
+      # The clang22-debug preset configured below compiles the project with
+      # clang-22/clang++-22, so its exported compile_commands.json entries carry
+      # clang driver flags -- flags libclang (which clangquill bundles) understands.
+      # Configuring with the gcc-based `release` preset instead produced database
+      # entries with gcc-only driver flags (e.g. -fmodule-mapper=... from CMake's
+      # C++20 module dependency scanning) that libclang's parse rejected outright
+      # as "unknown argument", the dominant class of clangquill.parse diagnostics.
+      # clang-22 is not in the stock ubuntu-26.04 apt repositories, so add the
+      # official LLVM apt repo via the upstream llvm.sh helper, exactly as
+      # build-linux's clang22-* legs do. --max-redirect=0: apt.llvm.org serves
+      # the script directly and is not expected to redirect; disabling
+      # redirects outright avoids silently following one to an untrusted host.
+      run: |
+        wget -q --max-redirect=0 -O /tmp/llvm.sh https://apt.llvm.org/llvm.sh
+        chmod +x /tmp/llvm.sh
+        sudo /tmp/llvm.sh 22
+        sudo apt-get install -y clang-22 llvm-22
+        clang-22 --version
+
+    - name: Configure CMake (exports the compilation database)
+      id: configure_cmake
+      # docs/source/conf.py parses the in-tree C++ headers with clangquill, which
+      # requires a real compile_commands.json and refuses to guess compile flags.
+      # This job never builds the project, so it configures a tree here: every
+      # preset sets CMAKE_EXPORT_COMPILE_COMMANDS=ON into build/<preset>/ (see
+      # CMakePresets.json) and CMake's Ninja generator writes the database at
+      # generate time -- no compilation is involved.
+      #
+      # ORDER MATTERS -- this must stay BEFORE "Create the uv-managed virtualenv".
+      # The configure's test-setup codegen shells out through
+      # build/clang22-debug/run-in-dune-env, which picks up an existing
+      # ${GITHUB_WORKSPACE}/.venv; the docs venv holds only the dune-gdt/dune-xt
+      # wheels, not dune-common's `dune` python package, so running after it dies
+      # with "Dune python package could not be found" (return code 77 out of
+      # dune_extract_static.py). benchmarks.yml configures this same preset
+      # successfully because nothing has created a venv at that point either.
+      # It does need uv (see "Set up uv") and ninja (installed above) on PATH.
+      #
+      # The cost is real: the configure runs vcpkg's manifest install, which
+      # builds every dependency from source (~30 min on this runner, measured
+      # against build-linux's own configure step). The vcpkg tree is deliberately
+      # not cached anywhere in this repository (see build-linux's "Install
+      # dependencies" comment), so there is nothing to restore.
+      #
+      # `clang22-debug` (see CMakePresets.json) compiles with clang-22/clang++-22
+      # -- see "Install Clang 22" above for why that toolchain choice matters here.
+      # It is preferred over clang22-release_coverage, the other clang22 preset,
+      # which additionally sets -fprofile-instr-generate -fcoverage-mapping; those
+      # coverage-instrumentation flags would end up in every database entry for no
+      # benefit here, since this job never runs the instrumented binaries.
+      #
+      # VCPKG_MANIFEST_FEATURES adds "gmsh" on top of the preset's own
+      # "alberta;uggrid" (an override, not a replacement, since -D on the same
+      # command line wins over a preset's cacheVariables): only this job needs
+      # the gmsh CLI (see "Install system dependencies" above), so it is
+      # requested here rather than in CMakePresets.json's shared `base` preset,
+      # which would otherwise build it for every other clang22-debug/-release
+      # job too.
+      run: |
+        cmake --preset=clang22-debug -DVCPKG_MANIFEST_FEATURES="alberta;uggrid;gmsh"
+        db="${GITHUB_WORKSPACE}/build/clang22-debug/compile_commands.json"
+        if [[ ! -s "${db}" ]]; then
+          echo "::error::the configure did not export ${db}"
+          exit 1
+        fi
+        # clangquill rejects an empty database; fail here rather than after 30
+        # minutes of notebook execution.
+        python3 -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1])) else 1)" "${db}" \
+          || { echo "::error::${db} holds no entries"; exit 1; }
+
+    - name: Upload vcpkg error logs (in case of failure)
+      if: failure() && steps.configure_cmake.outcome == 'failure'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: docs_vcpkg_error-log
+        path: |
+          ${{ github.workspace }}/build/clang22-debug/vcpkg-*.log
+          ${{ github.workspace }}/.vcpkg-root/buildtrees/*/*.log
+        if-no-files-found: warn
 
     - name: Create the uv-managed virtualenv
       # uv downloads the requested CPython itself (no actions/setup-python needed).
@@ -555,22 +898,51 @@ jobs:
       # shadow the installed bindings. Notebook execution is the actual test: myst-nb
       # is configured with nb_execution_raise_on_error=False, so a failing notebook
       # writes <out>/reports/<name>.err.log instead of aborting, and we fail the job
-      # on those below. We intentionally do NOT pass sphinx -W, because intersphinx
-      # inventory fetches emit network-dependent warnings unrelated to the docs build.
+      # on those below. -W turns every warning into a build failure; since Sphinx 8 that
+      # no longer aborts on the first one -- the build runs to completion and exits
+      # non-zero at the end -- so the whole warning list is in the log (--keep-going is
+      # a no-op there, kept for an older Sphinx, which would abort on the first
+      # warning without it). Warnings this repository cannot act on are filtered in
+      # conf.py: the Sphinx C++ domain choking on the generated C++ API pages, the
+      # cosmetic lexer failure on the notebooks' IPython shell escapes, and
+      # intersphinx's network-dependent inventory fetches (only while every
+      # configured inventory is remote). libclang's own parse diagnostics
+      # (clangquill.parse) are deliberately NOT among them -- each marks C++ the
+      # API pages could not read -- so they fail this job until the external
+      # dependency headers are reachable by the parse. Everything else fails it too.
       # Sphinx runs single-threaded (-j 1) on purpose: this job's runner is sized for
       # it (4 vCPU / 16 GB GitHub-hosted runner), and the clangquill C++ API now
       # emits one page per class/function (group_by="namespace"), a far larger document
       # set whose per-worker environment copies under "-j auto" OOM-killed the 16 GB box
       # mid-write. Single-threaded keeps peak RAM bounded; the 60 min timeout is ample.
+      #
+      # PYTHONFAULTHANDLER: a notebook kernel that dies from a deadly signal (segfault,
+      # abort) surfaces to sphinx only as nbclient.exceptions.DeadKernelError: Kernel died,
+      # with no traceback -- nb_execution_raise_on_error=False only covers python-level
+      # cell errors, never a killed kernel process. faulthandler installs handlers for
+      # SIGSEGV/SIGABRT/SIGFPE/SIGBUS that dump the C-level Python stack to the kernel's
+      # inherited stderr (this job's own log) before the process dies, turning an
+      # otherwise undiagnosable failure into one with an actual traceback. It cannot catch
+      # SIGKILL (the OOM-killer's signal); "Dump dmesg on docs failure" below covers that.
       env:
         DUNE_GDT_BENCHMARK_DATA: ${{ github.workspace }}/build/benchmark_data
+        PYTHONFAULTHANDLER: "1"
+        # the database exported by the configure step above; conf.py hard-errors
+        # without one and would otherwise scan build/*/ for the newest build tree
+        CLANGQUILL_COMPILE_COMMANDS: ${{ github.workspace }}/build/clang22-debug
+        # the vcpkg `gmsh` feature requested in the configure step above installs
+        # the CLI here (vcpkg_copy_tools in the registry's gmsh portfile.cmake);
+        # pymor's discretize_gmsh (example__gmsh_grid) shells out to a bare `gmsh`
+        # on PATH, not a configurable path
+        GMSH_TOOLS_DIR: ${{ github.workspace }}/build/clang22-debug/vcpkg_installed/x64-linux-shared/tools/gmsh
       run: |
         cd "${RUNNER_TEMP}"
         OUT="${GITHUB_WORKSPACE}/build/docs_html"
+        export PATH="${GMSH_TOOLS_DIR}:${PATH}"
         # --no-project: ignore the repo-root pyproject stub; run in the venv built above
         xvfb-run -a uv run --no-project \
           --python "${GITHUB_WORKSPACE}/.venv/bin/python" \
-          python -m sphinx --keep-going -j 1 -b html \
+          python -m sphinx -W --keep-going -j 1 -b html \
           "${GITHUB_WORKSPACE}/docs/source" "${OUT}"
         if compgen -G "${OUT}/reports/*.err.log" > /dev/null; then
           echo "::error::one or more executed documentation notebooks failed (see dumped reports below)"
@@ -590,9 +962,30 @@ jobs:
           echo "::endgroup::"
         done
 
+    - name: Dump dmesg on docs failure
+      # A notebook kernel killed by SIGKILL (the OOM-killer) leaves no report above and no
+      # faulthandler output either (PYTHONFAULTHANDLER only catches signals a process can
+      # trap); the kernel log is the only place that death is recorded. Non-fatal if dmesg
+      # is unavailable or empty (e.g. a signal faulthandler already caught).
+      if: failure()
+      run: sudo dmesg --time-format iso | tail -n 200 || true
+
+    - name: Upload clangquill diagnostics log
+      # Every libclang diagnostic of the C++ API parse, at every severity, with the
+      # note: chains the Sphinx warning stream drops (clangquill_diagnostics_log in
+      # docs/source/conf.py). These are not suppressed, so under -W they fail the
+      # job -- which is exactly when this artifact is wanted, hence always(): the
+      # log survives the failure and carries the context the one-line warnings lack.
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: clangquill_diagnostics
+        path: build/clangquill-diagnostics.log
+        if-no-files-found: warn
+
     - name: Upload built docs HTML
       if: always()
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: docs_html
         path: build/docs_html
@@ -600,7 +993,7 @@ jobs:
 
   deploy_docs:
     name: Deploy docs to GitHub Pages
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: build_docs
     # publish only on pushes to main; PRs and the merge queue build (above) but
     # never deploy. build_docs must have succeeded, so broken docs are not
@@ -621,7 +1014,7 @@ jobs:
 
     steps:
     - name: Download built docs HTML
-      uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: docs_html
         path: docs_html
@@ -633,11 +1026,11 @@ jobs:
 
     - name: Deploy to GitHub Pages
       id: deployment
-      uses: actions/deploy-pages@cd2ce8fcbc39b97be8ca5fce6e763baed58fa128 # v5.0.0
+      uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   test_publish:
     name: Publish to Test PyPI
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: build_wheels
     # only publish to Test PyPI on pushes to main, never on PRs, the merge
     # queue, or manual runs
@@ -650,7 +1043,7 @@ jobs:
 
     steps:
     - name: Download wheels
-      uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         pattern: wheels_*
         merge-multiple: true
@@ -659,7 +1052,7 @@ jobs:
         ls -l wheels/*
       shell: bash
     - name: Upload wheels to PyPI
-      uses: pypa/gh-action-pypi-publish@cef221092ed1bacb1cc03d23a2d87d1d172e277b # v1.14.0
+      uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
       id: upload-pypi_on_tag
       with:
         packages-dir: wheels/
@@ -668,7 +1061,7 @@ jobs:
 
   publish:
     name: Publish to PyPI
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     needs: build_wheels
     if: startsWith(github.ref, 'refs/tags/')
     timeout-minutes: 120
@@ -679,7 +1072,7 @@ jobs:
 
     steps:
     - name: Download wheels
-      uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         pattern: wheels_*
         merge-multiple: true
@@ -688,7 +1081,7 @@ jobs:
         ls -l wheels/*
       shell: bash
     - name: Upload wheels to PyPI
-      uses: pypa/gh-action-pypi-publish@cef221092ed1bacb1cc03d23a2d87d1d172e277b # v1.14.0
+      uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
       with:
         packages-dir: wheels/
         verbose: true
@@ -701,7 +1094,7 @@ jobs:
   # check pending forever. Matrix job results aggregate (any failed leg => failure).
   ci-gate:
     name: CI gate
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions: {}
     if: always()
     needs: [changes, config, build-linux, build_wheels, build_docs]

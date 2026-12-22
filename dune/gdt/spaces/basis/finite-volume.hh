@@ -56,7 +56,7 @@ public:
   ThisType& operator=(const ThisType&) = delete;
   ThisType& operator=(ThisType&&) = delete;
 
-  FiniteVolumeGlobalBasis(const GridViewType& grd_vw)
+  explicit FiniteVolumeGlobalBasis(const GridViewType& grd_vw)
     : grid_view_(grd_vw)
     , local_finite_elements_()
   {
@@ -98,7 +98,7 @@ private:
     using typename BaseType::RangeType;
     using typename BaseType::SingleDerivativeRangeType;
 
-    LocalizedFiniteVolumeGlobalBasis(const FiniteVolumeGlobalBasis<GV, r, R>& self)
+    explicit LocalizedFiniteVolumeGlobalBasis(const FiniteVolumeGlobalBasis<GV, r, R>& self)
       : BaseType()
       , self_(self)
     {
@@ -167,8 +167,10 @@ private:
         result.resize(1);
       for (size_t jj = 0; jj < d; ++jj)
         if (alpha[jj] == 0) {
+          // result[0][ii][jj], not result[0][jj]: the derivative range is an r x d matrix with components as rows
+          // and directions as columns, so indexing rows by the direction jj read out of bounds for jj >= r
           for (size_t ii = 0; ii < r; ++ii)
-            result[0][jj] = 1;
+            result[0][ii][jj] = 1;
         } else {
           DUNE_THROW(Exceptions::basis_error, "arbitrary derivatives are not supported!\n\n" << "alpha = " << alpha);
         }
@@ -184,8 +186,11 @@ private:
       if (result.size() < 1)
         result.resize(1);
       RangeSelector::ensure_size(result[0]);
+      // result[0][ii], not result[ii]: this fills the r components of the single basis function's
+      // value, while result[ii] indexed the vector of basis functions (of size 1) out of bounds for
+      // every vector-valued (r > 1) space
       for (size_t ii = 0; ii < r; ++ii)
-        result[ii] = 1;
+        result[0][ii] = 1;
     }
 
     void jacobians(const DomainType& /*point_in_reference_element*/,

@@ -6,6 +6,10 @@ build-backend = "hatchling.build"
 name = "dune.gdt"
 description = "Python bindings for dune-gdt"
 readme = "README.md"
+# Matches the lower bound declared in python/xt/pyproject.toml (dune.gdt pins dune.xt to its own exact version, so the
+# two projects resolve as one graph). Declared explicitly so `uv lock` resolves a deterministic, universal lockfile
+# instead of silently defaulting to `>=3.11`.
+requires-python = ">=3.10"
 # LICENSE.txt is bundled into the wheel via [project] license-files (hatchling copies it into the .dist-info); we
 # intentionally do not set a [project] license field, as the dual BSD-2-Clause / GPL-2.0+ license is not a single SPDX
 # expression.
@@ -67,6 +71,20 @@ test = [
   "pytest-regressions",
   "hypothesis",
   "hatchling",
+  # only in dune.xt's `visualisation` extra otherwise (#393), so HAVE_K3D was permanently False under ctest and
+  # visualize_function (dune/gdt/__init__.py) went untested. CI already runs ctest under xvfb-run.
+  "k3d>=2.15.2",
+  # dune.xt.common.vtk.plot (imported by visualize_function once HAVE_K3D is True) unconditionally imports
+  # matplotlib for its default color map -- without it here too, k3d above just swaps one ModuleNotFoundError
+  # for another, still silently absorbed by pytest.importorskip("dune.gdt"/"dune.gdt.basic") in the test suite.
+  "matplotlib",
+  # dune.xt.common.vtk.plot also unconditionally imports vtk, and its .reader submodule needs lxml/xmljson;
+  # dune.xt's own test group has these (see python/xt/pyproject.toml), but dune.gdt's test env is separate --
+  # anything here that imports dune.xt.functions/dune.xt.grid (nearly every gdt test does) pulls the same
+  # HAVE_K3D-gated chain, so it needs the same three packages or collection fails with ModuleNotFoundError.
+  "vtk",
+  "lxml",
+  "xmljson",
 ]
 
 # uv runs the gdt suite in project mode (cmake/modules/DuneXTTesting.cmake) and resolves the project's
@@ -76,6 +94,21 @@ test = [
 # the extras' exact pins alike -- at that local build (../xt is the sibling assembly dir in the binary tree) so the
 # resolution stays solvable without `--with-editable` on the uv command line. This [tool.uv] table is ignored by the
 # hatchling wheel build, so the published wheel still depends on dune.xt from an index.
+# Deps for the per-notebook docs_notebook_* CTest tests (cmake/modules/DuneXTTesting.cmake), which run
+# docs/test_notebooks.py -- it converts each docs/source/*.md notebook with jupytext and exec's it against
+# the freshly built bindings. This lives in the *gdt* project, not xt: the notebooks import dune.gdt
+# (ContinuousLagrangeSpace, DiscreteFunction, ...), which only the gdt assembly point provides in uv's
+# project mode -- the xt one resolves dune.xt alone. jupytext is the only tool this adds; everything the
+# notebook cells themselves import (pymor, meshio, k3d, matplotlib, wurlitzer, ...) comes from the two
+# extras, pulled in wholesale rather than re-listed here and left to drift out of sync with what the
+# Sphinx build installs. Both re-export the exact-version dune.xt[...] that [tool.uv.sources] below
+# routes to the sibling binary-dir editable.
+notebook_test = [
+  "pytest",
+  "jupytext",
+  "dune.gdt[docs,visualisation]",
+]
+
 [tool.uv.sources]
 "dune.xt" = { path = "../xt", editable = true }
 
@@ -88,4 +121,8 @@ test = [
 testpaths = ["test"]
 python_files = ["test/*.py"]
 junit_family = "xunit2"
-addopts = "-p no:warnings"
+# --capture=no: this suite drives compiled bindings, and pytest's default fd-level capture swallows
+# C-level stderr (assert() messages, DUNE exception text, std::terminate notes) when a test aborts
+# the interpreter -- the captured output dies with the process before pytest can replay it, leaving
+# only faulthandler's Python stack. Uncaptured output goes straight to the CTest log instead.
+addopts = "-p no:warnings --capture=no"

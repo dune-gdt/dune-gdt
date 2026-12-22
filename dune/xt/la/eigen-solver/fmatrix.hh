@@ -46,27 +46,22 @@ template <class K, int SIZE>
 class EigenSolverOptions<Dune::FieldMatrix<K, SIZE, SIZE>, true>
 {
 public:
-  static std::vector<std::string> types()
+  /// \note The available types cannot change over the lifetime of the process, and this is queried once per
+  ///       quadrature point in some element-local code paths (see ElementwiseMinimumFunction), so we compute the list
+  ///       once. Static initialization of a function-local static is thread-safe.
+  static const std::vector<std::string>& types()
   {
-    std::vector<std::string> tps;
-    if (Common::Lapacke::available())
-      tps.emplace_back("lapack");
-#if HAVE_EIGEN
-    tps.emplace_back("eigen");
-#endif
-    if (internal::numpy_eigensolver_available())
-      tps.emplace_back("numpy");
-    tps.emplace_back("shifted_qr");
+    static const std::vector<std::string> tps =
+        internal::assemble_solver_types({{"lapack", Common::Lapacke::available()},
+                                         {"eigen", true},
+                                         {"numpy", internal::numpy_eigensolver_available()},
+                                         {"shifted_qr", true}});
     return tps;
   }
 
   static Common::Configuration options(const std::string& type = "")
   {
-    const std::string actual_type = type.empty() ? types()[0] : type;
-    internal::ensure_eigen_solver_type(actual_type, types());
-    Common::Configuration opts = internal::default_eigen_solver_options();
-    opts["type"] = actual_type;
-    return opts;
+    return internal::eigen_solver_options_for_type(types(), type);
   }
 }; // class EigenSolverOptions<Dune::FieldMatrix<K, SIZE, SIZE>>
 
@@ -133,30 +128,28 @@ protected:
       }
     } else
 #endif // HAVE_LAPACKE || HAVE_MKL
-#if HAVE_EIGEN
-        if (type == "eigen") {
-      if (options_->template get<bool>("compute_eigenvalues") && options_->template get<bool>("compute_eigenvectors")) {
-        eigenvalues_ = std::make_unique<std::vector<XT::Common::complex_t<K>>>(SIZE);
-        EigenDenseMatrix<K> tmp_matrix(matrix_);
-        EigenDenseMatrix<Common::complex_t<K>> tmp_eigenvectors(matrix_);
-        internal::compute_eigenvalues_and_right_eigenvectors_using_eigen(
-            tmp_matrix.backend(), *eigenvalues_, tmp_eigenvectors.backend());
-        eigenvectors_ = std::make_unique<Dune::FieldMatrix<XT::Common::complex_t<K>, SIZE, SIZE>>(
-            convert_to<Dune::FieldMatrix<XT::Common::complex_t<K>, SIZE, SIZE>>(tmp_eigenvectors));
-      } else {
-        if (options_->template get<bool>("compute_eigenvalues"))
-          eigenvalues_ = std::make_unique<std::vector<XT::Common::complex_t<K>>>(
-              internal::compute_eigenvalues_using_eigen(EigenDenseMatrix<K>(matrix_).backend()));
-        if (options_->template get<bool>("compute_eigenvectors")) {
+      if (type == "eigen") {
+        if (options_->template get<bool>("compute_eigenvalues")
+            && options_->template get<bool>("compute_eigenvectors")) {
+          eigenvalues_ = std::make_unique<std::vector<XT::Common::complex_t<K>>>(SIZE);
+          EigenDenseMatrix<K> tmp_matrix(matrix_);
+          EigenDenseMatrix<Common::complex_t<K>> tmp_eigenvectors(matrix_);
+          internal::compute_eigenvalues_and_right_eigenvectors_using_eigen(
+              tmp_matrix.backend(), *eigenvalues_, tmp_eigenvectors.backend());
           eigenvectors_ = std::make_unique<Dune::FieldMatrix<XT::Common::complex_t<K>, SIZE, SIZE>>(
-              convert_to<Dune::FieldMatrix<XT::Common::complex_t<K>, SIZE, SIZE>>(
-                  EigenDenseMatrix<XT::Common::complex_t<K>>(
-                      internal::compute_right_eigenvectors_using_eigen(EigenDenseMatrix<K>(matrix_).backend()))));
+              convert_to<Dune::FieldMatrix<XT::Common::complex_t<K>, SIZE, SIZE>>(tmp_eigenvectors));
+        } else {
+          if (options_->template get<bool>("compute_eigenvalues"))
+            eigenvalues_ = std::make_unique<std::vector<XT::Common::complex_t<K>>>(
+                internal::compute_eigenvalues_using_eigen(EigenDenseMatrix<K>(matrix_).backend()));
+          if (options_->template get<bool>("compute_eigenvectors")) {
+            eigenvectors_ = std::make_unique<Dune::FieldMatrix<XT::Common::complex_t<K>, SIZE, SIZE>>(
+                convert_to<Dune::FieldMatrix<XT::Common::complex_t<K>, SIZE, SIZE>>(
+                    EigenDenseMatrix<XT::Common::complex_t<K>>(
+                        internal::compute_right_eigenvectors_using_eigen(EigenDenseMatrix<K>(matrix_).backend()))));
+          }
         }
-      }
-    } else
-#endif // HAVE_EIGEN
-      if (type == "numpy") {
+      } else if (type == "numpy") {
         if (options_->template get<bool>("compute_eigenvalues")
             || options_->template get<bool>("compute_eigenvectors")) {
           eigenvalues_ = std::make_unique<std::vector<XT::Common::complex_t<K>>>(SIZE);
@@ -165,19 +158,19 @@ protected:
               matrix_, *eigenvalues_, *eigenvectors_);
         }
       } else if (type == "shifted_qr") {
-        if (options_->template get<bool>("compute_eigenvalues")
-            || options_->template get<bool>("compute_eigenvectors")) {
-          eigenvalues_ = std::make_unique<std::vector<XT::Common::complex_t<K>>>(SIZE);
-          eigenvectors_ = std::make_unique<Dune::FieldMatrix<XT::Common::complex_t<K>, SIZE, SIZE>>();
-          std::vector<XT::Common::real_t<K>> real_eigenvalues(SIZE);
-          auto real_eigenvectors = std::make_unique<Dune::FieldMatrix<XT::Common::real_t<K>, SIZE, SIZE>>();
-          internal::compute_real_eigenvalues_and_real_right_eigenvectors_using_qr(
-              matrix_, real_eigenvalues, *real_eigenvectors);
-          for (size_t ii = 0; ii < SIZE; ++ii) {
-            (*eigenvalues_)[ii] = real_eigenvalues[ii];
-            for (size_t jj = 0; jj < SIZE; ++jj)
-              (*eigenvectors_)[ii][jj] = (*real_eigenvectors)[ii][jj];
-          }
+        if (!(options_->template get<bool>("compute_eigenvalues")
+              || options_->template get<bool>("compute_eigenvectors")))
+          return;
+        eigenvalues_ = std::make_unique<std::vector<XT::Common::complex_t<K>>>(SIZE);
+        eigenvectors_ = std::make_unique<Dune::FieldMatrix<XT::Common::complex_t<K>, SIZE, SIZE>>();
+        std::vector<XT::Common::real_t<K>> real_eigenvalues(SIZE);
+        auto real_eigenvectors = std::make_unique<Dune::FieldMatrix<XT::Common::real_t<K>, SIZE, SIZE>>();
+        internal::compute_real_eigenvalues_and_real_right_eigenvectors_using_qr(
+            matrix_, real_eigenvalues, *real_eigenvectors);
+        for (size_t ii = 0; ii < SIZE; ++ii) {
+          (*eigenvalues_)[ii] = real_eigenvalues[ii];
+          for (size_t jj = 0; jj < SIZE; ++jj)
+            (*eigenvectors_)[ii][jj] = (*real_eigenvectors)[ii][jj];
         }
       } else
         DUNE_THROW(Common::Exceptions::internal_error,
@@ -202,7 +195,7 @@ class EigenSolver<Dune::XT::Common::FieldMatrix<K, SIZE, SIZE>, true>
 {
 public:
   template <class... Args, typename = Common::require_not_self_t<EigenSolver, Args...>>
-  EigenSolver(Args&&... args)
+  explicit EigenSolver(Args&&... args)
     : EigenSolver<Dune::FieldMatrix<K, SIZE, SIZE>>(std::forward<Args>(args)...)
   {
   }
@@ -220,7 +213,7 @@ class EigenSolver<Dune::XT::Common::FieldVector<K, 1>, true>
 
 public:
   template <class... Args>
-  EigenSolver(const Dune::XT::Common::FieldVector<K, 1>& vector, Args&&... args)
+  explicit EigenSolver(const Dune::XT::Common::FieldVector<K, 1>& vector, Args&&... args)
     : Storage(vector[0])
     , BaseType(Storage::access(), std::forward<Args>(args)...)
   {
@@ -239,7 +232,7 @@ class EigenSolver<Dune::FieldVector<K, 1>, true>
 
 public:
   template <class... Args>
-  EigenSolver(const Dune::FieldVector<K, 1>& vector, Args&&... args)
+  explicit EigenSolver(const Dune::FieldVector<K, 1>& vector, Args&&... args)
     : Storage(vector[0])
     , BaseType(Storage::access(), std::forward<Args>(args)...)
   {

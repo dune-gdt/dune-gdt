@@ -56,6 +56,11 @@ solve_tridiag_ldlt(const FirstVectorType& diag, const SecondVectorType& subdiag,
   size_t size = vec.size();
   thread_local auto L =
       eye_matrix<CommonSparseMatrix<ScalarType>>(size, diagonal_pattern(size, size) + diagonal_pattern(size, size, -1));
+  // the thread local matrix above is only created once per thread, so it has to be recreated whenever this thread
+  // solves a system of a different size
+  if (L.rows() != size)
+    L = eye_matrix<CommonSparseMatrix<ScalarType>>(size,
+                                                   diagonal_pattern(size, size) + diagonal_pattern(size, size, -1));
   for (size_t ii = 0; ii < size - 1; ++ii)
     L.set_entry(ii + 1, ii, V2::get_entry(subdiag, ii));
   // solve LDL^T x = rhs;
@@ -136,6 +141,27 @@ void cholesky_colwise(MatrixType& A)
   } // jj
 }
 
+template <class Field, class EntryType, class RowPtrType, class ColIdxType>
+Field csr_row_dot_product(const EntryType* entries,
+                          const ColIdxType* column_indices,
+                          const RowPtrType* row_pointers,
+                          const size_t ii,
+                          const size_t jj,
+                          Field L_ij)
+{
+  auto ll = row_pointers[ii];
+  auto kk = row_pointers[jj];
+  while (ll < row_pointers[ii + 1] && kk < row_pointers[jj + 1] && size_t(column_indices[kk]) < jj) {
+    if (column_indices[ll] < column_indices[kk])
+      ++ll;
+    else if (column_indices[ll] > column_indices[kk])
+      ++kk;
+    else
+      L_ij -= entries[ll++] * entries[kk++];
+  }
+  return L_ij;
+}
+
 template <class MatrixType>
 typename std::enable_if_t<Common::MatrixAbstraction<MatrixType>::storage_layout == Common::StorageLayout::csr, void>
 cholesky_csr(MatrixType& A)
@@ -149,16 +175,7 @@ cholesky_csr(MatrixType& A)
   for (size_t ii = 0; ii < size; ++ii) {
     for (size_t jj = 0; jj < ii; ++jj) {
       auto L_ij = M::get_entry(A, ii, jj);
-      auto ll = row_pointers[ii];
-      auto kk = row_pointers[jj];
-      while (ll < row_pointers[ii + 1] && kk < row_pointers[jj + 1] && size_t(column_indices[kk]) < jj) {
-        if (column_indices[ll] < column_indices[kk])
-          ++ll;
-        else if (column_indices[ll] > column_indices[kk])
-          ++kk;
-        else
-          L_ij -= entries[ll++] * entries[kk++];
-      }
+      L_ij = csr_row_dot_product(entries, column_indices, row_pointers, ii, jj, L_ij);
       L_ij /= M::get_entry(L, jj, jj);
       if (!XT::Common::is_zero(L_ij))
         M::set_entry(L, ii, jj, L_ij);

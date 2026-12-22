@@ -23,6 +23,25 @@ cmake_policy(SET CMP0167 NEW)
 include(cmake/DuneGdtVersioneer.cmake)
 include(cmake/VcpkgBootStrap.cmake)
 
+# Prefer the mold linker (https://github.com/rui314/mold) when it is installed: this project links a shared library,
+# ~520 test binaries and the Python bindings, and mold is dramatically faster at that than GNU ld/lld. CMAKE_LINKER_TYPE
+# (CMake >= 3.29) must be set before the first project()/enable_language() call to take effect, and only respected for
+# the GNU/Clang compiler frontends this project actually uses (mold does not support MSVC, so skip it on Windows).
+# CMAKE_HOST_WIN32 guards the native-Windows preset (windows-debug/windows-release, Visual Studio generator) that this
+# repo actually uses -- it is reliably set this early, unlike the target-oriented WIN32, which this project has no
+# toolchain file establishing pre-project() anyway. CMAKE_SYSTEM_NAME additionally covers a hypothetical
+# -DCMAKE_SYSTEM_NAME=Windows cross-compile (e.g. MinGW from Linux), which no preset here sets up today, but which would
+# otherwise slip past the host check since the host stays non-Windows in that scenario. Respect an explicit
+# -DCMAKE_LINKER_TYPE=... override instead of clobbering it.
+if(NOT CMAKE_LINKER_TYPE
+   AND NOT CMAKE_HOST_WIN32
+   AND NOT "${CMAKE_SYSTEM_NAME}" STREQUAL "Windows")
+  find_program(MOLD_LINKER mold)
+  if(MOLD_LINKER)
+    set(CMAKE_LINKER_TYPE MOLD)
+  endif()
+endif()
+
 project(
   dune-gdt
   VERSION ${PROJECT_VERSION}
@@ -38,7 +57,7 @@ list(APPEND CMAKE_MODULE_PATH ${dune-common_MODULE_PATH} "${PROJECT_SOURCE_DIR}/
 set(CMAKE_FIND_PACKAGE_TARGETS_GLOBAL ON)
 
 set(FEATURE_MODULES)
-set(GRID_LIBS Dune::ALUGrid Dune::Grid Dune::ISTL Dune::Geometry)
+set(GRID_LIBS Dune::ALUGrid Dune::Grid Dune::ISTL Dune::Geometry Dune::GridGlue)
 
 if("uggrid" IN_LIST VCPKG_MANIFEST_FEATURES)
   list(APPEND FEATURE_MODULES "dune-uggrid")
@@ -50,10 +69,9 @@ if("alberta" IN_LIST VCPKG_MANIFEST_FEATURES)
   find_library(TIRPC_LIB tirpc REQUIRED)
 endif()
 
-# let 'find_package' know where modules can be found once configured removed dune-grid-glue: our gridview wrapper will
-# need changes to work again. Seems Entity types on the glued view are different than in 2.7 removed dune-uggrid: lots
-# of undefined refs
-set(DUNE_SUBMODULES "dune-common;dune-geometry;dune-grid;dune-istl;dune-testtools;dune-localfunctions;dune-alugrid")
+# let 'find_package' know where modules can be found once configured removed dune-uggrid: lots of undefined refs
+set(DUNE_SUBMODULES
+    "dune-common;dune-geometry;dune-grid;dune-istl;dune-testtools;dune-localfunctions;dune-alugrid;dune-grid-glue")
 foreach(module IN LISTS FEATURE_MODULES DUNE_SUBMODULES)
   find_package(${module} CONFIG REQUIRED)
   list(APPEND CMAKE_MODULE_PATH ${${module}_MODULE_PATH})
@@ -71,10 +89,21 @@ endforeach()
 # that active venv and breaks the configure-time system-test extraction (`dune_extract_static.py: No module named
 # dune`).
 option(DXT_USE_UV_PYTHON "Resolve the Python interpreter via uv (pinned by .python-version)" ON)
-if(DXT_USE_UV_PYTHON)
-  find_program(UV_EXECUTABLE uv)
+
+# uv is a hard build requirement independent of DXT_USE_UV_PYTHON: the configure-time expansion of the templated test
+# suites runs through `uv run` (see dxt_codegen_command in DuneXTTesting.cmake), as do the Python test and coverage
+# targets. Fail here rather than let a missing binary surface much later as an opaque "no such file or directory" from
+# the codegen -- on a from-scratch vcpkg build that is half an hour of dependency compilation further in.
+find_program(UV_EXECUTABLE uv)
+if(NOT UV_EXECUTABLE)
+  message(
+    FATAL_ERROR
+      "uv was not found on PATH. It is required to expand the templated test suites and to run the Python test suites."
+      " Install it (https://docs.astral.sh/uv/getting-started/installation/); CI jobs get it from the"
+      " astral-sh/setup-uv action.")
 endif()
-if(UV_EXECUTABLE)
+
+if(DXT_USE_UV_PYTHON)
   # `uv python find` only locates an already-available interpreter; it does not download one. On a host/runner whose
   # system Python doesn't match the pinned (.python-version) interpreter, resolve it in two steps: try to find it, and
   # if that fails install it with `uv python install` (uv downloads a managed CPython) and find it again.
@@ -117,7 +146,7 @@ if(UV_EXECUTABLE)
       CACHE FILEPATH "Python interpreter provided by uv" FORCE)
   message(STATUS "Using uv-provided Python interpreter: ${_uv_python_executable}")
 else()
-  message(STATUS "uv disabled or unavailable (DXT_USE_UV_PYTHON=${DXT_USE_UV_PYTHON}); using default FindPython")
+  message(STATUS "DXT_USE_UV_PYTHON=OFF; using default FindPython")
 endif()
 
 find_package(Python COMPONENTS Interpreter Development)
