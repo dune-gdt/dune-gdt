@@ -19,6 +19,7 @@
 #include <dune/xt/common/exceptions.hh>
 #include <dune/xt/grid/grids.hh>
 #include <dune/xt/grid/gridprovider/cube.hh>
+#include <dune/xt/grid/view/periodic.hh>
 #include <dune/xt/la/container/pattern.hh>
 
 #include <dune/gdt/spaces/h1/continuous-lagrange.hh>
@@ -163,4 +164,31 @@ GTEST_TEST(sparsity_pattern, dispatcher_covers_remaining_branches)
 
   // an unknown stencil value falls through to the terminal else and throws
   EXPECT_THROW(make_sparsity_pattern(dg, static_cast<Stencil>(99)), XT::Common::Exceptions::wrong_input_given);
+}
+
+
+GTEST_TEST(sparsity_pattern, coupling_pattern_of_spaces_with_different_local_sizes)
+{
+  auto grid = XT::Grid::make_cube_grid<G>(0., 1., 3u);
+  // every intersection needs a neighbour, hence the periodic grid view
+  const auto grid_view = XT::Grid::make_periodic_grid_view(grid.leaf_view());
+  const auto test_space = make_discontinuous_lagrange_space(grid_view, 2);
+  const auto ansatz_space = make_discontinuous_lagrange_space(grid_view, 1);
+  const auto pattern = make_coupling_sparsity_pattern(test_space, ansatz_space, grid_view);
+
+  // each intersection couples all DoFs of the inside element (test space) and of the outside element (ansatz space)
+  XT::LA::SparsityPatternDefault expected(test_space.mapper().size());
+  for (auto&& inside : elements(grid_view))
+    for (auto&& intersection : intersections(grid_view, inside)) {
+      const auto indices_in = test_space.mapper().global_indices(inside);
+      const auto indices_out = ansatz_space.mapper().global_indices(intersection.outside());
+      ASSERT_NE(indices_in.size(), indices_out.size());
+      std::vector<size_t> indices(indices_in.begin(), indices_in.end());
+      indices.insert(indices.end(), indices_out.begin(), indices_out.end());
+      for (const size_t ii : indices)
+        for (const size_t jj : indices)
+          expected.insert(ii, jj);
+    }
+  expected.sort();
+  EXPECT_EQ(expected, pattern);
 }
