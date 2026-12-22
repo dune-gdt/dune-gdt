@@ -187,7 +187,10 @@ dune_enable_all_packages(
   dunext)
 
 if(NOT DXT_DONT_LINK_PYTHON_LIB)
-  target_link_libraries(dunext INTERFACE ${Python3_LIBRARIES})
+  # PUBLIC, not INTERFACE: dunext itself uses the Python C-API (dune/xt/la/eigen-solver/internal/numpy.cc), so it has to
+  # carry the dependency on libpython. An executable which only needs libpython through dunext does not record it when
+  # linked by mold with --as-needed, and then fails to start with an undefined symbol in libdunext.so.
+  target_link_libraries(dunext PUBLIC ${Python3_LIBRARIES})
 endif()
 target_include_directories(dunext SYSTEM INTERFACE $<BUILD_INTERFACE:${pybind11_INCLUDE_DIR}>
                                                    $<INSTALL_INTERFACE:${CMAKE_INSTALL_INCLUDEDIR}>)
