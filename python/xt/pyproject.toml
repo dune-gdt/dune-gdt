@@ -6,6 +6,10 @@ build-backend = "hatchling.build"
 name = "dune.xt"
 description = "Python for Dune-Gdt"
 readme = "README.md"
+# Lower bound implied by the environment markers used throughout this file (the `python_version < "3.11"` pymor pin and
+# the `python_version >= "3.13"` clangquill pin). Declared explicitly so `uv lock` resolves a deterministic, universal
+# lockfile instead of silently defaulting to `>=3.11` (which would drop the 3.10 markers from the resolution).
+requires-python = ">=3.10"
 # LICENSE.txt is bundled into the wheel via [project] license-files (hatchling copies it into the .dist-info); we
 # intentionally do not set a [project] license field, as the dual BSD-2-Clause / GPL-2.0+ license is not a single SPDX
 # expression.
@@ -20,9 +24,11 @@ dynamic = ["version", "dependencies"]
 Homepage = "https://zivgitlab.uni-muenster.de/ag-ohlberger/dune-community/dune-gdt"
 
 [project.optional-dependencies]
-# The examples were validated against pyMOR 2022.2.0 (the minimal version that installs in a 3.10 venv), so we keep that
-# exact pin only on older Python via an environment marker; on 3.11+ (e.g. the 3.13 used by the docs build/CI wheels)
-# pyMOR is left unpinned so a compatible newer release is resolved.
+# docs and examples were validated against pyMOR 2022.2.0 (the minimal version that installs in a 3.10 venv), so we keep
+# that exact pin only on older Python via an environment marker; on 3.11+ (e.g. the 3.13 used by the docs build/CI
+# wheels) pyMOR is pinned to the current release too (==2026.1.0) rather than left unconstrained, so a pyMOR release
+# with a breaking API change (e.g. #471, PolygonalDomain's boundary_types kwarg renamed to boundary_description in
+# 2026.1.0) doesn't silently break CI -- bumping this pin is now a deliberate, reviewed step instead.
 visualisation = ["k3d>=2.15.2", "vtk", "ipywidgets", "lxml", "xmljson", "matplotlib", "wurlitzer"]
 # clangquill parses the in-tree dune-gdt/dune-xt C++ headers with libclang and renders the MyST C++ API pages consumed by
 # the Sphinx build (see docs/source/conf.py); it replaces the previous Doxygen-based API setup. meshio is required by
@@ -32,16 +38,51 @@ docs = [
     "sphinxcontrib-bibtex",
     "furo",
     "myst-nb>=0.16",
-    "pymor",
+    'pymor==2022.2.0; python_version < "3.11"',
+    'pymor==2026.1.0; python_version >= "3.11"',
     # clangquill only supports Python >=3.13. Mark it so that resolving the project's extras (which `uv run --group test`
     # does in project mode, see cmake/modules/DuneXTTesting.cmake) stays satisfiable on the Python 3.12 test builds; the
     # docs themselves are built on 3.13. Without the marker the test resolution fails with an unsatisfiable requirement.
-    # >=0.6.0 for the hierarchical group_by="namespace" page layout (docs/source/conf.py).
-    'clangquill>=0.6.0; python_version >= "3.13"',
+    # >=1.0.0, historically >=0.14.0: 0.10.0 made clangquill_compile_commands required (the Sphinx extension no
+    # longer guesses compile flags) and 0.14.0 added clangquill_diagnostics_log, which docs/source/conf.py
+    # configures; on top of that comes the
+    # hierarchical group_by="namespace" page layout. All of it is set up in docs/source/conf.py. The floor deliberately
+    # drops the `<0.10.0` cap main added as a stopgap: that cap was there because nothing configured
+    # clangquill_compile_commands and the docs build died with "clangquill_compile_commands is not configured". conf.py
+    # now points clangquill at the database CMake exports into build/<preset>/ (CMAKE_EXPORT_COMPILE_COMMANDS is on in
+    # every preset), and the build_docs CI job produces one with a configure-only `cmake --preset=release`; an
+    # unconfigured tree fails the docs build with an actionable error instead of a guessed set of flags.
+    # 0.15.0 is a packaging-only release (Windows CI, vcpkg bootstrap for building clangquill itself); its src/ is
+    # byte-for-byte identical to 0.14.0's. 0.17.0 (there is no 0.16.0) is not: it changes how a header with no
+    # compile-database entry of its own gets its flags. The previous same-directory <stem>.cpp sibling lookup (of
+    # which this repository has none) is gone; every such header now goes through libclang's own interpolating
+    # database lookup instead (the nearest listed file's command, filename substituted), and clangquill reports a
+    # new warning -- "no compilation database entry for ...; libclang supplied the command of another file
+    # instead" -- whenever it does. It also makes a database entry's relative -I/-D paths resolve against that
+    # entry's own `directory` rather than the docs build's cwd, and drops flags whose only effect is to write a
+    # file (-o/-MF/-MD/...), which a parse should never do.
+    # 1.0.0 is a stabilisation release (mostly a Doxygen-comment-parsing rewrite; no removed config, no
+    # requires-python change). The one change on the exact path this project uses (a real compile_commands.json):
+    # tu_batch (left at its default here) used to be forced to 1 -- one fully isolated translation unit per header
+    # -- whenever compile_commands was set; now it groups headers by the compiler command the database resolves
+    # for them, so a CMake project's per-target headers batch together instead. Each header still gets its own
+    # borrowed-flags warning regardless of batching, and errors are documented as stable, but a batch-mate's
+    # preprocessor state can now leak into a header that is not self-contained, which the docs explicitly call out
+    # as a way warnings (not errors) can shift. Expect the diagnostics count to move, if at all, only on that axis;
+    # see the PR for CI-verified numbers rather than a guess here.
+    # 1.1.0 fixes clangquill/clangquill#348 (filed from this project's CI): clangquill_clang_resource_dir was only
+    # ever applied on the no-compile-database fallback path, so a header matched via a real compile_commands.json
+    # entry -- which is every ENABLE_HEADERCHECK-covered header here -- parsed with clangquill's bundled libclang
+    # and no builtin headers, failing on any transitively-included system header ('stddef.h' file not found, then
+    # size_t, ...). newton.hh hit exactly this in the PR #449 CI run. #349 appends -resource-dir to
+    # database-matched commands too (after the entry's own args, so our configured value wins); std/include_dirs/
+    # defines are unchanged, still database-first. The floor moves to 1.1.0 because that fix is the reason for this
+    # bump -- older clangquill will not build the C++ API pages under -W here.
+    'clangquill>=1.1.0; python_version >= "3.13"',
     "plotly",
     "meshio>=4.4",
 ]
-examples = ['pymor==2022.2.0; python_version < "3.11"', 'pymor; python_version >= "3.11"']
+examples = ['pymor==2022.2.0; python_version < "3.11"', 'pymor==2026.1.0; python_version >= "3.11"']
 infrastructure = [
     "pylicense3>=0.4.1",
     "pytest",
@@ -55,8 +96,6 @@ infrastructure = [
     "cmake_format==0.4.1",
     "codecov",
     "yapf==0.32",
-    "pytest-notebook==0.8.0",
-    "notebook",
     "jinja2",
     "docutils",
     "hypothesis",
@@ -128,6 +167,28 @@ test = [
   "lxml",
   "xmljson",
   "hatchling",
+  # oracle for the eigen-solver property test (WP5, #320): test/test_hypothesis_la_eigensolver.py
+  # compares dune.xt.la's bound EigenSolver against scipy.linalg.eigvalsh on random SPD matrices.
+  "scipy",
+  # only in the `visualisation` extra otherwise (#393), so HAVE_K3D was permanently False under ctest and every
+  # k3d-gated branch (dune.xt.functions/grid, common.vtk.plot) went untested. CI already runs ctest under xvfb-run.
+  "k3d>=2.15.2",
+  # common/vtk/plot.py imports this unconditionally once HAVE_K3D is True (DEFAULT_COLOR_MAP, the Colormap type
+  # check) -- without it, adding k3d above only swaps a "HAVE_K3D is False" skip for a "matplotlib missing"
+  # ModuleNotFoundError, which pytest.importorskip("dune.xt.functions"/"dune.xt.grid") in the test suite still
+  # silently turns into a skip. So the k3d-gated branches stayed just as untested until this was added too.
+  "matplotlib",
+]
+# Deps for docs_test_python (cmake/modules/DuneXTTesting.cmake), which runs docs/test_benchmark_plots.py -- a
+# pure-Python unit test suite for the benchmark-plots Sphinx extension (docs/source/_ext/benchmark_plots.py) that
+# needs neither the dune-gdt bindings nor a full docs build. docutils/sphinx are the extension's own imports; plotly
+# is what test_plot_html_renders_plotly's `pytest.importorskip("plotly")` guards on (#392: previously present only in
+# the `docs` extra, which nothing installed for testing, so that guard silently skipped forever).
+docs_test = [
+  "pytest",
+  "docutils",
+  "sphinx",
+  "plotly",
 ]
 
 # Migrated from the former setup.cfg [tool:pytest]. python_files is load-bearing: the test modules are named e.g.

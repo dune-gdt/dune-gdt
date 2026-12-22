@@ -72,6 +72,9 @@ public:
    * \note This local view borrows the space (it must not outlive spc, which holds for the usual case of local views
    *       created by a discrete function) instead of copying it: a per-element view has no business owning a copy of
    *       the space, and the copy used to make every local_function() call O(#grid elements) (review A3/D4).
+   *       In addition, a stateful global basis (e.g. the Raviart-Thomas basis, whose localized view reads the space's
+   *       per-element FE data) must see the live space, or every local function created before a grid adaptation reads
+   *       stale data afterwards.
    */
   ConstLocalDiscreteFunction(const SpaceType& spc, const ConstDofVectorType& dof_vector)
     : BaseType()

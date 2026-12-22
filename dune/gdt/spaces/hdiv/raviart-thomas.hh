@@ -38,6 +38,24 @@
 
 namespace Dune {
 namespace GDT {
+namespace internal {
+
+
+template <class CoefficientsType, class SwitchesType>
+void apply_raviart_thomas_switches(const CoefficientsType& coeffs,
+                                   const unsigned int intersection_index,
+                                   SwitchesType& local_switches)
+{
+  for (size_t ii = 0; ii < coeffs.size(); ++ii) {
+    const auto& local_key = coeffs.local_key(ii);
+    const auto DoF_subentity_index = local_key.subEntity();
+    if (local_key.codim() == 1 && DoF_subentity_index == intersection_index)
+      local_switches[DoF_subentity_index] *= -1.;
+  }
+} // ... apply_raviart_thomas_switches(...)
+
+
+} // namespace internal
 
 
 /**
@@ -50,6 +68,12 @@ namespace GDT {
  * The following dimensions/orders/elements are tested to fail:
  *
  * - 3d: mixed simplices and cubes (the mapper cannot handle non-conforming intersections/the switches are not corect)
+ *
+ * \note Order > 0 is a *hard* contract limit, unconditionally rejected by the constructor
+ *       (`DUNE_THROW_IF(order_ != 0, ...)` below): unlike the ContinuousLagrangeSpace order limit, this
+ *       is not a subtle mapper edge case but a simple "not implemented yet" -- the higher-order local
+ *       Raviart-Thomas finite elements and the matching basis/mapper plumbing do not exist in this
+ *       codebase at all. Lifting it means adding that machinery, not fixing an existing bug.
  */
 template <class GV, class R = double>
 class RaviartThomasSpace : public SpaceInterface<GV, GV::dimension, 1, R>
@@ -225,15 +249,11 @@ protected:
       core_->fe_data[element_index] = geometry_to_scaling_factors_map.at(geometry_type);
       auto& local_switches = core_->fe_data[element_index];
       for (auto&& intersection : intersections(core_->grid_view, entity)) {
-        if (intersection.neighbor() && element_index < core_->element_indices.global_index(intersection.outside(), 0)) {
-          const auto intersection_index = XT::Common::numeric_cast<unsigned int>(intersection.indexInInside());
-          for (size_t ii = 0; ii < coeffs.size(); ++ii) {
-            const auto& local_key = coeffs.local_key(ii);
-            const auto DoF_subentity_index = local_key.subEntity();
-            if (local_key.codim() == 1 && DoF_subentity_index == intersection_index)
-              local_switches[DoF_subentity_index] *= -1.;
-          }
-        }
+        if (!(intersection.neighbor()
+              && element_index < core_->element_indices.global_index(intersection.outside(), 0)))
+          continue;
+        const auto intersection_index = XT::Common::numeric_cast<unsigned int>(intersection.indexInInside());
+        internal::apply_raviart_thomas_switches(coeffs, intersection_index, local_switches);
       }
     }
     // update mapper, basis and communicator

@@ -85,7 +85,7 @@ class DiscontinuousLagrangeSpace
 public:
   using typename BaseType::GridViewType;
 
-  DiscontinuousLagrangeSpace(GridViewType grd_vw, const int order = 1, const bool dimws_glbl_mppng = false)
+  explicit DiscontinuousLagrangeSpace(GridViewType grd_vw, const int order = 1, const bool dimws_glbl_mppng = false)
     : BaseType(std::move(grd_vw), order, "DiscontinuousLagrangeSpace", XT::Common::default_logger_state())
     , dimwise_global_mapping((r == 1) ? false : dimws_glbl_mppng) // does not make sense in the scalar case
   {

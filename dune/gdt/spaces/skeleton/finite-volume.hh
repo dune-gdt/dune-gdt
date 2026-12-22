@@ -81,7 +81,7 @@ private:
   }; // struct Core
 
 public:
-  FiniteVolumeSkeletonSpace(GridViewType grd_vw)
+  explicit FiniteVolumeSkeletonSpace(GridViewType grd_vw)
     : BaseType()
     , core_(std::make_shared<Core>(std::move(grd_vw)))
   {

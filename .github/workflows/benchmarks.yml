@@ -23,7 +23,7 @@ jobs:
     timeout-minutes: 120
 
     steps:
-    - uses: actions/checkout@9c091bb21b7c1c1d1991bb908d89e4e9dddfe3e0 # v7.0.0
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       with:
         # the publish step pushes from a separate temp clone whose origin URL
         # already embeds ${GITHUB_TOKEN}, so this checkout's token is not used
@@ -43,7 +43,21 @@ jobs:
     - name: Install dependencies
       run: |
         sudo apt-get update
-        sudo apt-get install -y ninja-build
+        # mold is picked up automatically by the top-level CMakeLists.txt
+        # (CMAKE_LINKER_TYPE) when present, and links the benchmark binaries
+        # much faster than GNU ld/lld.
+        sudo apt-get install -y ninja-build mold
+
+    - name: Set up uv
+      # The configure step expands the templated test suites through `uv run` (see
+      # dxt_codegen_command in cmake/modules/DuneXTTesting.cmake), and CMakeLists.txt
+      # resolves the Python interpreter with `uv python find`. Without uv on PATH the
+      # configure dies ~30 minutes in, after vcpkg has built every dependency.
+      uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      with:
+        # this workflow only runs on pushes to main and workflow_dispatch, so the
+        # cache is never written from an untrusted fork
+        enable-cache: true
 
     - name: Configure CMake
       id: configure_cmake
@@ -61,7 +75,7 @@ jobs:
 
     - name: Upload benchmark reports artifact
       if: always()
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: benchmark-reports
         path: build/release/benchmarks/reports/*.json

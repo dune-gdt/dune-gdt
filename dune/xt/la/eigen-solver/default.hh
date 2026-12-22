@@ -35,22 +35,17 @@ template <class MatrixType>
 class EigenSolverOptions<MatrixType, true>
 {
 public:
-  static std::vector<std::string> types()
+  /// \sa EigenSolverOptions<Dune::FieldMatrix<K, SIZE, SIZE>, true>::types() on why this is cached.
+  static const std::vector<std::string>& types()
   {
-    std::vector<std::string> tps;
-    if (Common::Lapacke::available())
-      tps.emplace_back("lapack");
-    tps.emplace_back("shifted_qr");
+    static const std::vector<std::string> tps =
+        internal::assemble_solver_types({{"lapack", Common::Lapacke::available()}, {"shifted_qr", true}});
     return tps;
   }
 
   static Common::Configuration options(const std::string& type = "")
   {
-    const std::string actual_type = type.empty() ? types()[0] : type;
-    internal::ensure_eigen_solver_type(actual_type, types());
-    Common::Configuration opts = internal::default_eigen_solver_options();
-    opts["type"] = actual_type;
-    return opts;
+    return internal::eigen_solver_options_for_type(types(), type);
   }
 }; // class EigenSolverOptions<>
 
@@ -109,19 +104,19 @@ protected:
     } else
 #endif // HAVE_LAPACKE || HAVE_MKL
       if (type == "shifted_qr") {
-        if (options_->template get<bool>("compute_eigenvalues")
-            || options_->template get<bool>("compute_eigenvectors")) {
-          eigenvalues_ = std::make_unique<std::vector<ComplexType>>(rows);
-          eigenvectors_ = ComplexM::make_unique(rows, cols);
-          std::vector<RealType> real_eigenvalues(rows);
-          auto real_eigenvectors = RealM::make_unique(rows, cols);
-          internal::compute_real_eigenvalues_and_real_right_eigenvectors_using_qr(
-              matrix_, real_eigenvalues, *real_eigenvectors);
-          for (size_t ii = 0; ii < rows; ++ii) {
-            (*eigenvalues_)[ii] = real_eigenvalues[ii];
-            for (size_t jj = 0; jj < cols; ++jj)
-              ComplexM::set_entry(*eigenvectors_, ii, jj, RealM::get_entry(*real_eigenvectors, ii, jj));
-          }
+        if (!(options_->template get<bool>("compute_eigenvalues")
+              || options_->template get<bool>("compute_eigenvectors")))
+          return;
+        eigenvalues_ = std::make_unique<std::vector<ComplexType>>(rows);
+        eigenvectors_ = ComplexM::make_unique(rows, cols);
+        std::vector<RealType> real_eigenvalues(rows);
+        auto real_eigenvectors = RealM::make_unique(rows, cols);
+        internal::compute_real_eigenvalues_and_real_right_eigenvectors_using_qr(
+            matrix_, real_eigenvalues, *real_eigenvectors);
+        for (size_t ii = 0; ii < rows; ++ii) {
+          (*eigenvalues_)[ii] = real_eigenvalues[ii];
+          for (size_t jj = 0; jj < cols; ++jj)
+            ComplexM::set_entry(*eigenvectors_, ii, jj, RealM::get_entry(*real_eigenvectors, ii, jj));
         }
       } else
         DUNE_THROW(Common::Exceptions::internal_error,

@@ -124,7 +124,7 @@ public:
     bound_type c(
         m,
         ClassName.c_str(),
-        (XT::Common::to_camel_case(class_id) + " (" + macro_grid_id + "_" = micro_grid_id + " variant)").c_str());
+        (XT::Common::to_camel_case(class_id) + " (" + macro_grid_id + "_" + micro_grid_id + " variant)").c_str());
     // dim cannot be binded directly because it is static const
     c.def_property_readonly("dimension", [](type&) { return dim; });
     c.def("local_grid", py::overload_cast<size_t>(&type::local_grid));
@@ -144,12 +144,12 @@ public:
                         "ss = " << ss << "\n   self.num_subdomains() = " << self.num_subdomains());
           std::vector<size_t> neighboring_subdomains;
           for (auto&& macro_element : elements(self.macro_grid_view())) {
-            if (self.subdomain(macro_element) == ss) {
-              for (auto&& macro_intersection : intersections(self.macro_grid_view(), macro_element))
-                if (macro_intersection.neighbor())
-                  neighboring_subdomains.push_back(self.subdomain(macro_intersection.outside()));
-              break;
-            }
+            if (self.subdomain(macro_element) != ss)
+              continue;
+            for (auto&& macro_intersection : intersections(self.macro_grid_view(), macro_element))
+              if (macro_intersection.neighbor())
+                neighboring_subdomains.push_back(self.subdomain(macro_intersection.outside()));
+            break;
           }
           return neighboring_subdomains;
         },
@@ -158,25 +158,25 @@ public:
         "coupling_grid",
         [](type& self, const size_t ss, const size_t nn) {
           for (auto&& inside_macro_element : elements(self.macro_grid_view())) {
-            if (self.subdomain(inside_macro_element) == ss) {
-              // this is the subdomain we are interested in
-              bool found_correct_macro_intersection = false;
-              for (auto&& macro_intersection : intersections(self.macro_grid_view(), inside_macro_element)) {
-                if (macro_intersection.neighbor()) {
-                  const auto outside_macro_element = macro_intersection.outside();
-                  if (self.subdomain(outside_macro_element) == nn) {
-                    found_correct_macro_intersection = true;
-                    // these are the subdomains we are interested in
-                    auto cgv = Dune::XT::Grid::make_coupling_grid_view<type, ElementType, IntersectionType>(
-                        inside_macro_element, outside_macro_element, self, macro_intersection);
-                    return std::make_unique<Dune::XT::Grid::CouplingGridProvider<CouplingGridViewType>>(cgv);
-                  }
-                }
+            if (self.subdomain(inside_macro_element) != ss)
+              continue;
+            // this is the subdomain we are interested in
+            bool found_correct_macro_intersection = false;
+            for (auto&& macro_intersection : intersections(self.macro_grid_view(), inside_macro_element)) {
+              if (!macro_intersection.neighbor())
+                continue;
+              const auto outside_macro_element = macro_intersection.outside();
+              if (self.subdomain(outside_macro_element) == nn) {
+                found_correct_macro_intersection = true;
+                // these are the subdomains we are interested in
+                auto cgv = Dune::XT::Grid::make_coupling_grid_view<type, ElementType, IntersectionType>(
+                    inside_macro_element, outside_macro_element, self, macro_intersection);
+                return std::make_unique<Dune::XT::Grid::CouplingGridProvider<CouplingGridViewType>>(cgv);
               }
-              DUNE_THROW_IF(!found_correct_macro_intersection,
-                            XT::Common::Exceptions::index_out_of_range,
-                            "ss = " << ss << "\n   nn = " << nn);
             }
+            DUNE_THROW_IF(!found_correct_macro_intersection,
+                          XT::Common::Exceptions::index_out_of_range,
+                          "ss = " << ss << "\n   nn = " << nn);
           }
           DUNE_THROW(XT::Common::Exceptions::index_out_of_range,
                      "Did not find correct inside macro element!" << "\n   ss = " << ss << "\n   nn = " << nn);
@@ -264,18 +264,11 @@ struct MacroGridBasedBoundaryInfo
  * \note Available grid types for DD::Glued. So far, we only use Alugrid and Yasp
  */
 
-using AvailableGridGlueGridTypes = std::tuple<YASP_2D_EQUIDISTANT_OFFSET
-#if HAVE_DUNE_ALUGRID
-                                              ,
-                                              ALU_2D_SIMPLEX_CONFORMING,
-                                              ALU_2D_CUBE
-#endif
-                                              >;
+using AvailableGridGlueGridTypes = std::tuple<YASP_2D_EQUIDISTANT_OFFSET, ALU_2D_SIMPLEX_CONFORMING, ALU_2D_CUBE>;
 
 using GridGlue2dYaspYasp =
     Dune::XT::Grid::DD::Glued<YASP_2D_EQUIDISTANT_OFFSET, YASP_2D_EQUIDISTANT_OFFSET, Dune::XT::Grid::Layers::leaf>;
 using CouplingGridView2dYaspYasp = Dune::XT::Grid::CouplingGridView<GridGlue2dYaspYasp>;
-#if HAVE_DUNE_ALUGRID
 using GridGlue2dAluSimplexConformingAluSimplexConforming =
     Dune::XT::Grid::DD::Glued<ALU_2D_SIMPLEX_CONFORMING, ALU_2D_SIMPLEX_CONFORMING, Dune::XT::Grid::Layers::leaf>;
 using GridGlue2dAluConformingAluConforming =
@@ -284,15 +277,10 @@ using CouplingGridView2dAluSimplexConformingAluSimplexConforming =
     Dune::XT::Grid::CouplingGridView<GridGlue2dAluSimplexConformingAluSimplexConforming>;
 using CouplingGridView2dAluConformingAluConforming =
     Dune::XT::Grid::CouplingGridView<GridGlue2dAluConformingAluConforming>;
-#endif
 
-using AvailableCouplingGridViewTypes = std::tuple<CouplingGridView2dYaspYasp
-#if HAVE_DUNE_ALUGRID
-                                                  ,
+using AvailableCouplingGridViewTypes = std::tuple<CouplingGridView2dYaspYasp,
                                                   CouplingGridView2dAluSimplexConformingAluSimplexConforming,
-                                                  CouplingGridView2dAluConformingAluConforming
-#endif
-                                                  >;
+                                                  CouplingGridView2dAluConformingAluConforming>;
 
 
 template <class GridTypes = AvailableGridGlueGridTypes>

@@ -28,6 +28,13 @@
           ]
         }
       ]
+    },
+    "gmsh": {
+      "description":
+        "Build the gmsh CLI (docs build only: pymor's discretize_gmsh shells out to it for the gmsh tutorial notebook, see .vcpkg-overlays/README.md)",
+      "dependencies": [
+        "gmsh"
+      ]
     }
   },
   "dependencies": [
@@ -38,6 +45,7 @@
     "dune-localfunctions",
     "dune-testtools",
     "dune-alugrid",
+    "dune-grid-glue",
     "pybind11",
     "boost-core",
     "boost-assign",
@@ -54,14 +62,22 @@
     "exprtk",
     "gtest",
     "nanobench",
-    "pybind11",
     "eigen3",
     "tbb",
-    "openblas",
+    {
+      "name": "openblas",
+      "features": [
+        "dynamic-arch"
+      ],
+      "platform": "!windows | mingw"
+    },
+    {
+      "name": "openblas",
+      "platform": "windows & !mingw"
+    },
     "suitesparse",
     "lapack"
   ],
-  "builtin-baseline": "d015e31e90838a4c9dfa3eed45979bc70d9357fc",
   "overrides": [
     {
       "name": "eigen3",
