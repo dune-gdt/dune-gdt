@@ -70,11 +70,10 @@ private:
  *       would require pybind11 type casting for these (should happen in <dune/xt/common/matrix/bindings/hh>).
  *
  * \attention This backend needs the GIL, so selecting it inside a parallel grid walk serializes that walk on a single
- *            thread. Worse, if the walk was entered from a binding that does *not* release the GIL (Operator::assemble
- *            and Solver::apply, among others, hold it) the calling thread waits on tbb::parallel_for while the workers
- *            wait for the GIL, and the process deadlocks. "numpy" is never selected by default -- it is not
- *            EigenSolverOptions<>::types()[0] in any configuration -- so this only bites callers who explicitly ask
- *            for it. Do not, from inside a parallel walk.
+ *            thread. Worse, if the walk was entered from a binding that does *not* release the GIL, the calling thread
+ *            waits on tbb::parallel_for while the workers wait for the GIL, and the process deadlocks. "numpy" is never
+ *            selected by default -- it is not EigenSolverOptions<>::types()[0] in any configuration -- so this only
+ *            bites callers who explicitly ask for it. Do not, from inside a parallel walk.
  */
 template <class K, int SIZE>
 void compute_eigenvalues_and_right_eigenvectors_of_a_fieldmatrix_using_numpy(

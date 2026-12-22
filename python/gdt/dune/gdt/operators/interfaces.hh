@@ -213,7 +213,11 @@ public:
     // ... and discrete fucntions
     //    addbind_vector_or_function_methods<SF, RF>(c);   // <-- does not work yet (GridFunction -> DiscreteFunction)
 
-    c.def("assemble", [](T& self, const bool parallel) { self.assemble(parallel); }, "parallel"_a = false);
+    c.def(
+        "assemble",
+        [](T& self, const bool parallel) { self.assemble(parallel); },
+        "parallel"_a = false,
+        py::call_guard<py::gil_scoped_release>());
 
     c.def("invert_options", [](T& self) { return self.invert_options(); });
     c.def("invert_options", [](T& self, const std::string& tpe) { return self.invert_options(tpe); }, "type"_a);

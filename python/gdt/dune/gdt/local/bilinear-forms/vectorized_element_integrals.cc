@@ -188,6 +188,8 @@ public:
     namespace py = pybind11;
     LOG_(debug) << "apply2(test_basis.size()=" << test_basis.size(param)
                 << ", ansatz_basis.size()=" << ansatz_basis.size(param) << ", param=" << param << ")" << std::endl;
+    // the callers release the GIL around the assembly, but numpy arrays are created below
+    const py::gil_scoped_acquire gil;
     // prepare integand
     const auto& element = ansatz_basis.element();
     assert(test_basis.element() == element && "This must not happen!");
