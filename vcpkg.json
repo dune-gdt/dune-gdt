@@ -76,6 +76,7 @@
       "platform": "windows & !mingw"
     },
     "suitesparse",
+    "superlu",
     "lapack"
   ],
   "overrides": [
