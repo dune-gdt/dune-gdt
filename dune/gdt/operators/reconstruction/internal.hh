@@ -325,8 +325,10 @@ public:
             DUNE_THROW(Dune::MathError, "The lapack backend reported '" << info << "'!");
 #endif // HAVE_MKL || HAVE_LAPACKE
         } else {
-          static auto eigensolver_options = hyperbolic_default_eigensolver_options<MatrixType>();
-          const auto eigensolver = EigenSolverType((*jacobian_)[dd], &eigensolver_options);
+          // const and copied by the solver, since the solver writes to options which are given by pointer (we may be
+          // called from several threads at once)
+          static const auto eigensolver_options = hyperbolic_default_eigensolver_options<MatrixType>();
+          const auto eigensolver = EigenSolverType((*jacobian_)[dd], eigensolver_options);
           (*eigenvectors_)[dd] = eigensolver.real_eigenvectors();
           eigenvalues_[dd] = eigensolver.real_eigenvalues();
         }
@@ -460,8 +462,9 @@ public:
             } catch (const Dune::MathError&) {
               // Our own eigensolver failed, try the default one instead (Lapacke, Eigen or Numpy, if none of these is
               // available, we solve again using our own eigensolver, which will throw the error again.
-              static auto eigensolver_options = hyperbolic_default_eigensolver_options<LocalMatrixType>();
-              const auto eigensolver = EigenSolverType((*jacobian_)[dd].block(jj), &eigensolver_options);
+              // (const and copied by the solver, see above)
+              static const auto eigensolver_options = hyperbolic_default_eigensolver_options<LocalMatrixType>();
+              const auto eigensolver = EigenSolverType((*jacobian_)[dd].block(jj), eigensolver_options);
               eigenvectors_[dd].block(jj) = eigensolver.real_eigenvectors();
               eigenvalues_[dd][jj] = eigensolver.real_eigenvalues();
             }
