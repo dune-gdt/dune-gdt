@@ -35,8 +35,7 @@ Headers mirror the core modules: an extension of `dune/common/fvector.hh` lives 
 ## Building
 
 **CMake presets plus vcpkg manifest mode. Not `dunecontrol`, and there is no Makefile.**
-`dunecontrol` survives only in `deps/Dockerfile` and `.vcsetup/`, both of which are stale and
-unused by CI — do not follow them.
+`dunecontrol` survives only in `.vcsetup/`, which is stale and unused by CI — do not follow it.
 
 [`uv`](https://docs.astral.sh/uv/) is a hard requirement even for a pure C++ build:
 configuring fails with a `FATAL_ERROR` without it, because the templated test suites are
