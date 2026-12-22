@@ -8,11 +8,10 @@
 # Authors:
 #   René Fritze (2026)
 # ~~~
-"""#466: assemble() releases the GIL, so integrands which call back into Python have to reacquire it.
+"""#466: assemble() releases the GIL, integrands which call back into Python have to reacquire it."""
 
-The vectorized local integrals create numpy arrays in C++ and are thus the sharpest check: without the GIL they crash,
-and if assemble(parallel=True) held it, the worker threads would wait for it forever.
-"""
+import sys
+import threading
 
 import numpy as np
 import pytest
@@ -20,21 +19,50 @@ import pytest
 from dune.xt.grid import Cube, Dim, make_cube_grid
 from dune.xt.functions import GridFunction as GF
 
-parallel_or_not = pytest.mark.parametrize("parallel", [False, True])
+
+def _other_thread_runs_during(func):
+    """Whether another Python thread gets to run while func (a single call into C++) is executed."""
+    go, has_run = threading.Lock(), threading.Event()
+
+    def other():
+        with go:
+            has_run.set()
+
+    go.acquire()
+    thread = threading.Thread(target=other)
+    switch_interval = sys.getswitchinterval()
+    # from here on the interpreter does not switch threads by itself, only if someone releases the GIL
+    sys.setswitchinterval(1000)
+    try:
+        thread.start()
+        go.release()
+        func()
+        return has_run.is_set()
+    finally:
+        sys.setswitchinterval(switch_interval)
+        thread.join()
 
 
-@pytest.fixture
-def grid():
+def _make_grid(num_elements):
     return make_cube_grid(
-        Dim(1), Cube(), lower_left=[0], upper_right=[1], num_elements=[16]
+        Dim(1), Cube(), lower_left=[0], upper_right=[1], num_elements=[num_elements]
     )
 
 
 @pytest.fixture
-def space(grid):
+def grid():
+    return _make_grid(16)
+
+
+def _make_space(grid):
     from dune.gdt import DiscontinuousLagrangeSpace
 
     return DiscontinuousLagrangeSpace(grid, order=0)
+
+
+@pytest.fixture
+def space(grid):
+    return _make_space(grid)
 
 
 def _operator(grid, space, local_form):
@@ -62,8 +90,35 @@ def _mass_operator(grid, space):
     )
 
 
-@parallel_or_not
-def test_operator_with_vectorized_python_integrand(grid, space, parallel):
+def _mass_functional(grid, space):
+    from dune.gdt import (
+        LocalElementIntegralFunctional,
+        LocalElementProductIntegrand,
+        VectorFunctional,
+    )
+
+    functional = VectorFunctional(grid, source_space=space)
+    functional += LocalElementIntegralFunctional(
+        LocalElementProductIntegrand(GF(grid, 1)).with_ansatz(GF(grid, 1))
+    )
+    return functional
+
+
+@pytest.mark.parametrize("make", [_mass_operator, _mass_functional])
+def test_assemble_releases_the_gil(make):
+    # large enough for the other thread to wake up while we assemble
+    grid = _make_grid(20000)
+    assert _other_thread_runs_during(make(grid, _make_space(grid)).assemble)
+
+
+def test_lincomb_assemble_releases_the_gil():
+    grid = _make_grid(20000)
+    space = _make_space(grid)
+    lhs, rhs = _mass_operator(grid, space), _mass_operator(grid, space)
+    assert _other_thread_runs_during((lhs + rhs).assemble)
+
+
+def test_operator_with_vectorized_python_integrand(grid, space):
     from dune.gdt import VectorizedLocalElementIntegralBilinearForm
 
     def integrand(element, points, test_basis, ansatz_basis, mu):
@@ -72,15 +127,14 @@ def test_operator_with_vectorized_python_integrand(grid, space, parallel):
     op = _operator(
         grid, space, VectorizedLocalElementIntegralBilinearForm(grid, integrand, 0)
     )
-    op.assemble(parallel=parallel)
+    op.assemble()
     # the P0 basis is constant one, so this is the mass matrix: the element volumes on the diagonal
     assert np.allclose(
         [op.matrix.get_entry(ii, ii) for ii in range(space.num_DoFs)], 1 / 16
     )
 
 
-@parallel_or_not
-def test_functional_with_vectorized_python_integrand(grid, space, parallel):
+def test_functional_with_vectorized_python_integrand(grid, space):
     from dune.gdt import VectorFunctional, VectorizedLocalElementIntegralFunctional
 
     def integrand(element, points, basis, mu):
@@ -88,7 +142,7 @@ def test_functional_with_vectorized_python_integrand(grid, space, parallel):
 
     functional = VectorFunctional(grid, source_space=space)
     functional += VectorizedLocalElementIntegralFunctional(grid, integrand, 0)
-    functional.assemble(parallel=parallel)
+    functional.assemble()
     assert np.allclose(np.array(functional.vector), 1 / 16)
 
 
