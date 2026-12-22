@@ -192,3 +192,14 @@ GTEST_TEST(sparsity_pattern, coupling_pattern_of_spaces_with_different_local_siz
   expected.sort();
   EXPECT_EQ(expected, pattern);
 }
+
+
+GTEST_TEST(sparsity_pattern, coupling_pattern_rejects_an_ansatz_space_larger_than_the_test_space)
+{
+  auto grid = XT::Grid::make_cube_grid<G>(0., 1., 3u);
+  const auto grid_view = XT::Grid::make_periodic_grid_view(grid.leaf_view());
+  const auto test_space = make_discontinuous_lagrange_space(grid_view, 1);
+  const auto ansatz_space = make_discontinuous_lagrange_space(grid_view, 2);
+  EXPECT_THROW(make_coupling_sparsity_pattern(test_space, ansatz_space, grid_view),
+               XT::Common::Exceptions::shapes_do_not_match);
+}

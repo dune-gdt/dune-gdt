@@ -232,13 +232,22 @@ XT::LA::SparsityPatternDefault make_sparsity_pattern(const SpaceInterface<GV, r,
 
 
 /**
- *  \brief TODO
+ *  \brief Computes the pattern of all couplings between the elements (test space) and their neighbors (ansatz space)
+ *         across the intersections of the given grid view.
+ *
+ *  \note The indices of both spaces are used as rows and as columns, while the pattern has as many rows as the test
+ *        space has DoFs. The ansatz space must thus not be larger than the test space.
  */
 template <class TGV, size_t t_r, size_t t_rC, class TR, class AGV, size_t a_r, size_t a_rC, class AR, class GV>
 XT::LA::SparsityPatternDefault make_coupling_sparsity_pattern(const SpaceInterface<TGV, t_r, t_rC, TR>& test_space,
                                                               const SpaceInterface<AGV, a_r, a_rC, AR>& ansatz_space,
                                                               const GV& grid_view)
 {
+  DUNE_THROW_IF(ansatz_space.mapper().size() > test_space.mapper().size(),
+                XT::Common::Exceptions::shapes_do_not_match,
+                "The ansatz space must not be larger than the test space!"
+                    << "\n   test_space.mapper().size() = " << test_space.mapper().size()
+                    << "\n   ansatz_space.mapper().size() = " << ansatz_space.mapper().size());
   XT::LA::SparsityPatternDefault pattern(test_space.mapper().size());
   DynamicVector<size_t> global_indices_in(test_space.mapper().max_local_size());
   DynamicVector<size_t> global_indices_out(ansatz_space.mapper().max_local_size());
