@@ -166,6 +166,18 @@ struct GluedDdGridTest : public ::testing::Test
     }
   } // ... couplings_are_of_correct_size(...)
 
+  void glues_can_be_prepared()
+  {
+    setup();
+    ASSERT_NE(macro_grid_, nullptr) << "This should not happen!";
+    DD::Glued<MacroGridType, LocalGridType, local_layer> dd_grid(
+        *macro_grid_,
+        Expectations::num_local_refinements(),
+        /*prepare_glues=*/true,
+        /*allow_for_broken_orientation_of_coupling_intersections=*/true);
+    EXPECT_EQ(dd_grid_->num_subdomains(), dd_grid.num_subdomains());
+  } // ... glues_can_be_prepared(...)
+
   void visualize_is_callable()
   {
     setup();

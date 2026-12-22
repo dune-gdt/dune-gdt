@@ -924,9 +924,12 @@ private:
                                   const MacroIntersectionType& macro_intersection,
                                   const bool allow_for_broken_orientation_of_coupling_intersections)
   {
-    for (auto local_entity_level : XT::Common::value_range(local_grids_[macro_entity_index]->grid().maxLevel() + 1))
-      for (auto local_neighbor_level :
-           XT::Common::value_range(local_grids_[macro_neighbor_index]->grid().maxLevel() + 1))
+    // the leaf view is denoted by level -1, see max_local_level() and coupling()
+    const int first_level = (layer == Layers::leaf) ? -1 : 0;
+    const int last_entity_level = max_local_level(macro_entity_index);
+    const int last_neighbor_level = max_local_level(macro_neighbor_index);
+    for (int local_entity_level = first_level; local_entity_level <= last_entity_level; ++local_entity_level)
+      for (int local_neighbor_level = first_level; local_neighbor_level <= last_neighbor_level; ++local_neighbor_level)
         setup_glue_for_local_levels(entity_glues,
                                     macro_entity,
                                     macro_neighbor,
