@@ -146,6 +146,8 @@ public:
              const XT::Common::Parameter& param = {}) const override final
   {
     namespace py = pybind11;
+    // the callers release the GIL around the assembly, but numpy arrays are created below
+    const py::gil_scoped_acquire gil;
     // prepare integand
     const auto& element = basis.element();
     // prepare storage

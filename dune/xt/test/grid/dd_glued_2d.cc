@@ -132,6 +132,10 @@ TYPED_TEST(GluedDdGridTest, setup_works)
 {
   this->setup();
 }
+TYPED_TEST(GluedDdGridTest, glues_can_be_prepared)
+{
+  this->glues_can_be_prepared();
+}
 TYPED_TEST(GluedDdGridTest, visualize_is_callable)
 {
   this->visualize_is_callable();

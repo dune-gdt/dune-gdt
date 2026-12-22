@@ -76,6 +76,7 @@
       "platform": "windows & !mingw"
     },
     "suitesparse",
+    "superlu",
     "lapack"
   ],
   "overrides": [
@@ -83,6 +84,11 @@
       "name": "eigen3",
       "version": "3.4.0",
       "port-version": 5
+    },
+    {
+      "name": "superlu",
+      "version": "5.3.0",
+      "port-version": 1
     }
   ]
 }

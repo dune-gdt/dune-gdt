@@ -56,13 +56,19 @@ auto bind_Solver(pybind11::module& m)
   // one binding that still used plain py::init<M>().
   c.def(py::init([](const M& matrix) { return std::make_unique<C>(matrix); }), py::keep_alive<1, 2>());
 
-  c.def("apply", [](const C& self, const V& rhs, V& solution) { self.apply(rhs, solution); }, "rhs"_a, "solution"_a);
+  c.def(
+      "apply",
+      [](const C& self, const V& rhs, V& solution) { self.apply(rhs, solution); },
+      "rhs"_a,
+      "solution"_a,
+      py::call_guard<py::gil_scoped_release>());
   c.def(
       "apply",
       [](const C& self, const V& rhs, V& solution, const std::string& type) { self.apply(rhs, solution, type); },
       "rhs"_a,
       "solution"_a,
-      "type"_a);
+      "type"_a,
+      py::call_guard<py::gil_scoped_release>());
   c.def(
       "apply",
       [](const C& self, const V& rhs, V& solution, const Common::Configuration& options) {
@@ -70,7 +76,8 @@ auto bind_Solver(pybind11::module& m)
       },
       "rhs"_a,
       "solution"_a,
-      "options"_a);
+      "options"_a,
+      py::call_guard<py::gil_scoped_release>());
 
   m.def("make_solver", [](const M& matrix) { return C(matrix); }, pybind11::keep_alive<0, 1>());
 
