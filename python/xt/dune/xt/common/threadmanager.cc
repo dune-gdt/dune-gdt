@@ -9,6 +9,8 @@
 
 #include "config.h"
 
+#include <limits>
+
 #include <pybind11/pybind11.h>
 
 #include <dune/xt/common/exceptions.hh>
@@ -27,7 +29,9 @@ PYBIND11_MODULE(_common_threadmanager, m)
   m.def(
       "set_max_threads",
       [](const size_t count) {
-        DUNE_THROW_IF(count == 0, XT::Common::Exceptions::wrong_input_given, "count has to be at least 1!");
+        DUNE_THROW_IF(count == 0 || count > static_cast<size_t>(std::numeric_limits<int>::max()),
+                      XT::Common::Exceptions::wrong_input_given,
+                      "count has to be at least 1 and to fit into an int, is " << count << "!");
         XT::Common::threadManager().set_max_threads(count);
       },
       "count"_a,

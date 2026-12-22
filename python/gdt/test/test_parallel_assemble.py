@@ -65,8 +65,9 @@ def test_number_of_threads():
     try:
         set_max_threads(3)
         assert max_threads() == 3
-        with pytest.raises(DuneError):
-            set_max_threads(0)
+        for wrong_count in (0, 2**31):
+            with pytest.raises(DuneError):
+                set_max_threads(wrong_count)
         assert max_threads() == 3
     finally:
         set_max_threads(previous)
