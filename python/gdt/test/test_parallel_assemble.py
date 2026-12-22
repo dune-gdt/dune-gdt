@@ -17,6 +17,7 @@ import numpy as np
 import pytest
 
 from dune.xt.common import DuneError, max_threads, set_max_threads
+from dune.xt.functions import GenericGridFunction
 from dune.xt.functions import GridFunction as GF
 from dune.xt.grid import Cube, Dim, make_cube_grid
 
@@ -107,6 +108,36 @@ def test_python_integrand_is_called_from_several_threads(four_threads):
     functional.assemble(parallel=True)
     assert np.allclose(np.array(functional.vector), 1 / 200)
     assert len(thread_ids) > 1
+
+
+def test_state_per_thread_in_generic_grid_function(four_threads):
+    from dune.gdt import (
+        BilinearForm,
+        LocalElementIntegralBilinearForm,
+        LocalElementProductIntegrand,
+    )
+
+    # keeping a single value for all threads instead gives a wrong result
+    centers = {}
+
+    def post_bind(element):
+        centers[threading.get_ident()] = np.array(element.center)[0]
+
+    grid = _grid(400)
+    weight = GenericGridFunction(
+        grid,
+        order=0,
+        post_bind=post_bind,
+        evaluate=lambda x, mu: [centers[threading.get_ident()]],
+        dim_range=Dim(1),
+    )
+    form = BilinearForm(grid)
+    form += LocalElementIntegralBilinearForm(
+        LocalElementProductIntegrand(GF(grid, weight))
+    )
+    one = GF(grid, 1.0)
+    for _ in range(10):
+        assert abs(form.apply2(one, one) - 0.5) < 1e-10
 
 
 if __name__ == "__main__":

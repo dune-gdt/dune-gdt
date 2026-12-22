@@ -53,6 +53,7 @@ polynomial degree of a Python function automatically.
 # wurlitzer: display dune's output in the notebook
 %load_ext wurlitzer
 
+import threading
 import time
 
 import numpy as np
@@ -162,14 +163,14 @@ if HAVE_GENERIC_FUNCTION:
         """
         d = grid.dimension
         blocks = np.asarray(blocks[:d])
-        state = {"value": values[0]}
+        state = {}  # one entry per thread, see the note below
 
         def post_bind(element):
             cell = np.minimum((np.asarray(element.center) * blocks).astype(int), blocks - 1)
-            state["value"] = values[int(np.ravel_multi_index(tuple(cell), tuple(blocks)))]
+            state[threading.get_ident()] = values[int(np.ravel_multi_index(tuple(cell), tuple(blocks)))]
 
         def evaluate(x, mu):
-            value = float(state["value"])
+            value = float(state[threading.get_ident()])
             return [[value if i == j else 0.0 for j in range(d)] for i in range(d)]
 
         # dim_range disambiguates the scalar/vector/matrix GenericGridFunction overloads sharing
@@ -191,6 +192,14 @@ if HAVE_GENERIC_FUNCTION:
         grid, kappa_checkerboard, f_expression, penalty_parameter=16
     )
     _ = visualize_function(u_h_checkerboard)
+```
+
+```{note}
+The grid walk uses one thread by default. After `dune.xt.common.set_max_threads(n)`, several threads
+walk the grid at the same time and share the closure, so one thread would overwrite the value of
+another one between its `post_bind` and `evaluate` calls, and the result would silently be wrong.
+This is why the state above is stored per thread. `threading.local()` does not work here: Python may
+discard its contents between two callbacks, since the threads are not created by Python.
 ```
 
 ## 3: overhead of a Python callback vs. a parsed expression

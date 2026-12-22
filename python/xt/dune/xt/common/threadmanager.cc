@@ -33,5 +33,8 @@ PYBIND11_MODULE(_common_threadmanager, m)
       "count"_a,
       "Sets the number of threads a parallel grid walk is distributed to. This applies to assemble(parallel=True) and "
       "walk(parallel=True), as well as to everything which always walks the grid in parallel, such as "
-      "Operator.apply() or BilinearForm.apply2(). Not to be called while a grid walk is running.");
+      "Operator.apply() or BilinearForm.apply2(). Not to be called while a grid walk is running.\n\n"
+      "Python callbacks are then called from several threads: state which is shared between them, such as a value "
+      "stored in post_bind and read in evaluate of a GenericGridFunction, has to be kept per thread, for instance in a "
+      "dict with threading.get_ident() as key. threading.local() does not work.");
 }
