@@ -20,10 +20,9 @@ the ones that hold independently of the concrete mesh:
     it is invariant under a uniform scaling of the domain and under uniform refinement (both leave the mesh
     self-similar), and strictly positive in every dimension;
   * the eigen-solver-based estimate_inverse_inequality_constant / estimate_combined_inverse_trace_inequality_constant
-    are finite and strictly positive wherever the generalized eigen-solver dependency (LAPACKE) is available.
+    are finite and strictly positive.
 """
 
-import functools
 import math
 
 import pytest
@@ -53,43 +52,6 @@ def _scaled_spec(spec, factor):
         num_elements=spec.num_elements,
         impl=spec.impl,
     )
-
-
-@functools.lru_cache(maxsize=1)
-def _inverse_inequality_available():
-    """Whether the generalized eigen-solver backing the inverse/trace estimators is present (LAPACKE).
-
-    Mirrors the ``XT::Common::Lapacke::available()`` guard of the C++ test: on a build without LAPACKE both
-    estimators throw, and the two properties below are skipped rather than reported as failures.
-    """
-    if not GRID_COMBINATIONS:
-        return False
-    try:
-        from dune.gdt import (
-            ContinuousLagrangeSpace,
-            estimate_inverse_inequality_constant,
-        )
-        from dune.xt.common import DuneError
-        from dune.xt.test.hypothesis_strategies import GridSpec
-
-        grid = GridSpec(
-            dim=2,
-            element="cube",
-            lower_left=(0.0, 0.0),
-            upper_right=(1.0, 1.0),
-            num_elements=(2, 2),
-        ).make_grid()
-        space = ContinuousLagrangeSpace(grid, order=1)
-        estimate_inverse_inequality_constant(space)
-        return True
-    except DuneError:
-        return False
-
-
-_needs_eigen_solver = pytest.mark.skipif(
-    not _inverse_inequality_available(),
-    reason="the generalized eigen-solver dependency (LAPACKE) is unavailable in this build",
-)
 
 
 # the C++ default intersection_diameter callback special-cases d == 1 (averaging the two adjacent element
@@ -136,7 +98,6 @@ def test_equivalence_constant_is_refinement_invariant(spec):
 # Un-quarantined: #376 disabled this property because it segfaulted the whole pytest process on a 3d ALUGrid cube.
 # The cause was never the estimator -- the space was left holding a grid view whose grid had already been freed (see
 # the py::keep_alive in python/gdt/dune/gdt/spaces/), so it draws the crashing product again.
-@_needs_eigen_solver
 @given(spec=grid_specs(max_elements_per_dim=3), order=st.integers(1, 2))
 def test_inverse_inequality_constants_are_positive_and_finite(spec, order):
     from dune.gdt import (
