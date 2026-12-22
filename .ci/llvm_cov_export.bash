@@ -51,7 +51,9 @@ objects=()
 for f in "${candidates[@]}"; do
   # cheap ELF magic check before the (slower) section scan
   [[ "$(head -c 4 "${f}" 2> /dev/null)" == $'\x7fELF' ]] || continue
-  if "${objdump}" --section-headers "${f}" 2> /dev/null | grep -q '__llvm_covmap'; then
+  # no pipe into grep -q here: it exits on the first match, and with pipefail the SIGPIPE this may give objdump would
+  # make us drop an instrumented binary
+  if grep -q '__llvm_covmap' < <("${objdump}" --section-headers "${f}" 2> /dev/null); then
     objects+=("${f}")
   fi
 done

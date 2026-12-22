@@ -224,7 +224,7 @@ jobs:
     - name: Set up uv
       # Both legs run the Python test suite, which the ctest xt_test_python /
       # gdt_test_python tests execute via `uv run` (no manually-managed venv).
-      uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+      uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       with:
         # gate the uv cache to trusted runs (pushes/merge queue and same-repo
         # PRs); disable it for external-fork PRs so a fork cannot poison the cache
@@ -278,11 +278,9 @@ jobs:
       #
       # This deliberately installs only the cmake/modules subtree (its
       # generated per-directory script, which needs no built targets and so can
-      # run right after configure) rather than the whole build tree with a
-      # plain `cmake --install`: the latter also runs
-      # DunePybindxiInstallPythonPackage.cmake's install(CODE) rule, which
-      # shells out to `pip wheel` and therefore needs the compiled bindings
-      # that only exist much later in this workflow.
+      # run right after configure) rather than the whole build tree: a plain
+      # `cmake --install` also installs the built libraries, so it can only run
+      # after the Build step (see "Test full install" below).
       #
       # The grep is the regression test for issue #401: install(CODE) text is
       # not run at configure time but by the generated cmake_install.cmake,
@@ -310,6 +308,21 @@ jobs:
       # Cap the library build at the memory-bounded -j too: ninja would otherwise
       # default to nproc+2, and the heavy template TUs can exhaust the 16 GB runner.
       run: cmake --build --preset=${{ matrix.preset }} --parallel -- -j ${{ needs.config.outputs.linux_build_jobs }}
+
+    - name: Test full install
+      # Regression test for issue #493: a plain `cmake --install` of the whole
+      # build tree -- exactly what a packager's `vcpkg_cmake_install()` runs --
+      # must succeed after a default build. The python wheel rule from
+      # DunePybindxiInstallPythonPackage.cmake is in the EXCLUDE_FROM_ALL
+      # `python` component, so it must not run here; it used to, and aborted on
+      # an empty program name.
+      run: |
+        prefix="$(mktemp -d)"
+        cmake --install "build/${{ matrix.preset }}" --prefix "${prefix}"
+        if find "${prefix}" -name '*.whl' | grep -q .; then
+          echo "::error::a plain cmake --install built a python wheel; that rule belongs to the opt-in python component"
+          exit 1
+        fi
 
     - name: Build test binaries
       run: |
@@ -375,7 +388,7 @@ jobs:
 
     - name: Upload lcov reports as artifact
       if: ${{ matrix.coverage_llvm }}
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: clang22-lcov-coverage
         path: |
@@ -388,7 +401,7 @@ jobs:
       # line with untaken branches as a partial). The line-only variant is kept as
       # an artifact; switching the upload to it is a one-filename change.
       if: ${{ matrix.coverage_llvm }}
-      uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
+      uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
       with:
         # OIDC (id-token) auth instead of an upload token; see job permissions.
         use_oidc: true
@@ -405,7 +418,7 @@ jobs:
 
     - name: Upload Python coverage to Codecov
       if: ${{ matrix.coverage_llvm }}
-      uses: codecov/codecov-action@fb8b3582c8e4def4969c97caa2f19720cb33a72f # v7.0.0
+      uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
       with:
         use_oidc: true
         files: ${{ github.workspace }}/build/${{ matrix.preset }}/coverage-python.xml
@@ -451,7 +464,7 @@ jobs:
 
     - name: Upload error logs (in case of failure)
       if: always() && (steps.configure_cmake.conclusion == 'failure')
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: linux_vcpkg_error-log_${{ matrix.preset }}
         path: |
@@ -573,7 +586,7 @@ jobs:
       # Companion downloadable artifact, mirroring the build-linux job's
       # "Upload error logs" step.
       if: failure()
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: wheels_vcpkg_error-log_${{ matrix.python-version }}
         path: |
@@ -644,7 +657,7 @@ jobs:
         done
 
     - name: Upload wheels
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: wheels_${{ matrix.python-version }}
         path: build/wheelhouse/final/
@@ -709,7 +722,7 @@ jobs:
     # uv provides and manages the Python interpreter itself, so there is no
     # separate actions/setup-python step; all execution below goes through uv.
     - name: Set up uv
-      uses: astral-sh/setup-uv@20cfd1bf945f4377ade1205e4dbc17946fc9a30d # v10.0.1
+      uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
       with:
         # gate the uv cache to trusted runs (pushes/merge queue and same-repo
         # PRs); disable it for external-fork PRs so a fork cannot poison the cache
@@ -719,7 +732,7 @@ jobs:
       # the normal path: build_wheels ran in this same workflow run (code change,
       # push or merge queue) and uploaded the artifact
       if: needs.build_wheels.result == 'success'
-      uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: wheels_${{ env.PYTHON_VERSION }}
         path: wheelhouse/
@@ -752,7 +765,7 @@ jobs:
       # check, so without it a failed resolve (no main build found) would still run
       # this with an empty run-id and mask the real error.
       if: needs.build_wheels.result == 'skipped' && steps.last_main.outcome == 'success'
-      uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: wheels_${{ env.PYTHON_VERSION }}
         path: wheelhouse/
@@ -772,7 +785,7 @@ jobs:
         # pymor's gmsh discretizer used in example__gmsh_grid -- comes from the
         # vcpkg `gmsh` manifest feature the configure step below requests
         # instead of apt, to keep dependency provenance in one place; see
-        # .vcpkg-overlays/README.md for why that needed a portfile.cmake change
+        # the vcpkg-registry README for why that needed a portfile.cmake change
         # (upstream vcpkg's own gmsh port builds an unusable placeholder CLI).
         sudo apt-get install -y xvfb ninja-build
 
@@ -849,7 +862,7 @@ jobs:
 
     - name: Upload vcpkg error logs (in case of failure)
       if: failure() && steps.configure_cmake.outcome == 'failure'
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: docs_vcpkg_error-log
         path: |
@@ -918,7 +931,7 @@ jobs:
         # without one and would otherwise scan build/*/ for the newest build tree
         CLANGQUILL_COMPILE_COMMANDS: ${{ github.workspace }}/build/clang22-debug
         # the vcpkg `gmsh` feature requested in the configure step above installs
-        # the CLI here (vcpkg_copy_tools in .vcpkg-overlays/ports/gmsh/portfile.cmake);
+        # the CLI here (vcpkg_copy_tools in the registry's gmsh portfile.cmake);
         # pymor's discretize_gmsh (example__gmsh_grid) shells out to a bare `gmsh`
         # on PATH, not a configurable path
         GMSH_TOOLS_DIR: ${{ github.workspace }}/build/clang22-debug/vcpkg_installed/x64-linux-shared/tools/gmsh
@@ -964,7 +977,7 @@ jobs:
       # job -- which is exactly when this artifact is wanted, hence always(): the
       # log survives the failure and carries the context the one-line warnings lack.
       if: always()
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: clangquill_diagnostics
         path: build/clangquill-diagnostics.log
@@ -972,7 +985,7 @@ jobs:
 
     - name: Upload built docs HTML
       if: always()
-      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7.0.1
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       with:
         name: docs_html
         path: build/docs_html
@@ -1001,7 +1014,7 @@ jobs:
 
     steps:
     - name: Download built docs HTML
-      uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         name: docs_html
         path: docs_html
@@ -1013,7 +1026,7 @@ jobs:
 
     - name: Deploy to GitHub Pages
       id: deployment
-      uses: actions/deploy-pages@cd2ce8fcbc39b97be8ca5fce6e763baed58fa128 # v5.0.0
+      uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
 
   test_publish:
     name: Publish to Test PyPI
@@ -1030,7 +1043,7 @@ jobs:
 
     steps:
     - name: Download wheels
-      uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         pattern: wheels_*
         merge-multiple: true
@@ -1039,7 +1052,7 @@ jobs:
         ls -l wheels/*
       shell: bash
     - name: Upload wheels to PyPI
-      uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # v1.14.2
+      uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
       id: upload-pypi_on_tag
       with:
         packages-dir: wheels/
@@ -1059,7 +1072,7 @@ jobs:
 
     steps:
     - name: Download wheels
-      uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8.0.1
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
       with:
         pattern: wheels_*
         merge-multiple: true
@@ -1068,7 +1081,7 @@ jobs:
         ls -l wheels/*
       shell: bash
     - name: Upload wheels to PyPI
-      uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # v1.14.2
+      uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
       with:
         packages-dir: wheels/
         verbose: true
