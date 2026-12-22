@@ -713,12 +713,13 @@ public:
              ++out_in_coupling_intersection_it) {
           ++out_in_num_coupling_intersections;
           const auto& coupling_intersection = *out_in_coupling_intersection_it;
+          // the glue is reversed: its inside belongs to the macro neighbor, its outside to the macro entity
           const auto local_entity = coupling_intersection.inside();
-          const size_t local_entity_index = local_grid_view.indexSet().index(local_entity);
+          const size_t local_entity_index = local_neighbor_grid_view.indexSet().index(local_entity);
           outside_inside_coupling_visualization[macro_neighbor_index][local_entity_index] =
               static_cast<double>(macro_neighbor_index);
           const auto local_neighbor = coupling_intersection.outside();
-          const size_t local_neighbor_index = local_neighbor_grid_view.indexSet().index(local_neighbor);
+          const size_t local_neighbor_index = local_grid_view.indexSet().index(local_neighbor);
           outside_inside_coupling_visualization[macro_entity_index][local_neighbor_index] =
               static_cast<double>(macro_entity_index);
         }
