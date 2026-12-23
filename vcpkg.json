@@ -29,6 +29,13 @@
         }
       ]
     },
+    "umfpack": {
+      "description":
+        "Enable the UMFPACK sparse direct solver (GPL-2.0-or-later, therefore not enabled by any preset)",
+      "dependencies": [
+        "suitesparse-umfpack"
+      ]
+    },
     "gmsh": {
       "description":
         "Build the gmsh CLI (docs build only: pymor's discretize_gmsh shells out to it for the gmsh tutorial notebook, see .vcpkg-overlays/README.md)",
