@@ -11,5 +11,5 @@ target.h                        = [6.25e-02 3.12e-02]
 norm.L_infty_L_2                = [7.28e-02 6.00e-02]
 quantity.rel_mass_conserv_error = [0 0]
 quantity.num_timesteps          = [3.26e+02 6.61e+02]
-quantity.CFL                    = [7.79e-02 7.63e-02]
+quantity.CFL                    = [9.88e-02 9.68e-02]
 
