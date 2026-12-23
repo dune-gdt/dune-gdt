@@ -1,7 +1,7 @@
 {
  "meta": {
-  "date": "2026-12-23T18:32:59Z",
-  "git_revision": "38960a98c2ca86206f6ba24389736adecd7da89b"
+  "date": "2026-12-23T23:40:09Z",
+  "git_revision": "4e85e5bb1825f1bf616de974256753d518fa23b7"
  },
     "results": [
         {
@@ -19,8 +19,8 @@
             "epochIterations": 0,
             "warmup": 1,
             "relative": 0,
-            "median(elapsed)": 0.082080469,
-            "medianAbsolutePercentError(elapsed)": 0.00184822120350331,
+            "median(elapsed)": 0.082570498,
+            "medianAbsolutePercentError(elapsed)": 0.00174042128742284,
             "median(instructions)": 0,
             "medianAbsolutePercentError(instructions)": 0,
             "median(cpucycles)": 0,
@@ -28,11 +28,11 @@
             "median(pagefaults)": 0,
             "median(branchinstructions)": 0,
             "median(branchmisses)": 0,
-            "totalTime": 0.411988335,
+            "totalTime": 0.412708943,
             "measurements": [
                 {
                     "iterations": 1,
-                    "elapsed": 0.082138999,
+                    "elapsed": 0.082714456,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -42,7 +42,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 0.081929046,
+                    "elapsed": 0.082464401,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -52,7 +52,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 0.082080469,
+                    "elapsed": 0.081945194,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -62,7 +62,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 0.084002166,
+                    "elapsed": 0.082570498,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -72,7 +72,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 0.081837655,
+                    "elapsed": 0.083014394,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -97,8 +97,8 @@
             "epochIterations": 0,
             "warmup": 1,
             "relative": 0,
-            "median(elapsed)": 0.080525378,
-            "medianAbsolutePercentError(elapsed)": 0.00210607423138843,
+            "median(elapsed)": 0.080587388,
+            "medianAbsolutePercentError(elapsed)": 0.00283217709344033,
             "median(instructions)": 0,
             "medianAbsolutePercentError(instructions)": 0,
             "median(cpucycles)": 0,
@@ -106,11 +106,11 @@
             "median(pagefaults)": 0,
             "median(branchinstructions)": 0,
             "median(branchmisses)": 0,
-            "totalTime": 0.404459713,
+            "totalTime": 0.403096906,
             "measurements": [
                 {
                     "iterations": 1,
-                    "elapsed": 0.080525378,
+                    "elapsed": 0.080587388,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -120,7 +120,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 0.080484201,
+                    "elapsed": 0.080816274,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -130,7 +130,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 0.081540108,
+                    "elapsed": 0.08136271,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -140,7 +140,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 0.080356142,
+                    "elapsed": 0.080469789,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -150,7 +150,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 0.081553884,
+                    "elapsed": 0.079860745,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -175,8 +175,8 @@
             "epochIterations": 0,
             "warmup": 1,
             "relative": 0,
-            "median(elapsed)": 1.303989786,
-            "medianAbsolutePercentError(elapsed)": 0.00330010455838525,
+            "median(elapsed)": 1.301523244,
+            "medianAbsolutePercentError(elapsed)": 0.00106581185085099,
             "median(instructions)": 0,
             "medianAbsolutePercentError(instructions)": 0,
             "median(cpucycles)": 0,
@@ -184,11 +184,11 @@
             "median(pagefaults)": 0,
             "median(branchinstructions)": 0,
             "median(branchmisses)": 0,
-            "totalTime": 6.531421514,
+            "totalTime": 6.534281712,
             "measurements": [
                 {
                     "iterations": 1,
-                    "elapsed": 1.306754541,
+                    "elapsed": 1.327145277,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -198,7 +198,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 1.303989786,
+                    "elapsed": 1.300941399,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -208,7 +208,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 1.323395666,
+                    "elapsed": 1.301523244,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -218,7 +218,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 1.297580883,
+                    "elapsed": 1.300137542,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -228,7 +228,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 1.299700638,
+                    "elapsed": 1.30453425,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -253,8 +253,8 @@
             "epochIterations": 0,
             "warmup": 1,
             "relative": 0,
-            "median(elapsed)": 1.295817045,
-            "medianAbsolutePercentError(elapsed)": 0.0028130958970458,
+            "median(elapsed)": 1.296509921,
+            "medianAbsolutePercentError(elapsed)": 0.00176528777806462,
             "median(instructions)": 0,
             "medianAbsolutePercentError(instructions)": 0,
             "median(cpucycles)": 0,
@@ -262,11 +262,11 @@
             "median(pagefaults)": 0,
             "median(branchinstructions)": 0,
             "median(branchmisses)": 0,
-            "totalTime": 6.480747911,
+            "totalTime": 6.487671757,
             "measurements": [
                 {
                     "iterations": 1,
-                    "elapsed": 1.293525284,
+                    "elapsed": 1.296509921,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -276,7 +276,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 1.299851697,
+                    "elapsed": 1.302380629,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -286,7 +286,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 1.295817045,
+                    "elapsed": 1.295738284,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -296,7 +296,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 1.292081299,
+                    "elapsed": 1.298817682,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -306,7 +306,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 1.299472586,
+                    "elapsed": 1.294225241,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -331,8 +331,8 @@
             "epochIterations": 0,
             "warmup": 1,
             "relative": 0,
-            "median(elapsed)": 6.954829733,
-            "medianAbsolutePercentError(elapsed)": 0.00192463716620867,
+            "median(elapsed)": 6.901432422,
+            "medianAbsolutePercentError(elapsed)": 0.00080566690130127,
             "median(instructions)": 0,
             "medianAbsolutePercentError(instructions)": 0,
             "median(cpucycles)": 0,
@@ -340,11 +340,11 @@
             "median(pagefaults)": 0,
             "median(branchinstructions)": 0,
             "median(branchmisses)": 0,
-            "totalTime": 34.761033707,
+            "totalTime": 34.506715537,
             "measurements": [
                 {
                     "iterations": 1,
-                    "elapsed": 6.934013779,
+                    "elapsed": 6.90080697,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -354,7 +354,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 6.968519875,
+                    "elapsed": 6.889168572,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -364,7 +364,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 6.954829733,
+                    "elapsed": 6.901432422,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -374,7 +374,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 6.962200398,
+                    "elapsed": 6.906997161,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -384,7 +384,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 6.941469922,
+                    "elapsed": 6.908310412,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -409,8 +409,8 @@
             "epochIterations": 0,
             "warmup": 1,
             "relative": 0,
-            "median(elapsed)": 6.913003412,
-            "medianAbsolutePercentError(elapsed)": 0.000844987539610593,
+            "median(elapsed)": 6.903834464,
+            "medianAbsolutePercentError(elapsed)": 0.00123983075516109,
             "median(instructions)": 0,
             "medianAbsolutePercentError(instructions)": 0,
             "median(cpucycles)": 0,
@@ -418,11 +418,11 @@
             "median(pagefaults)": 0,
             "median(branchinstructions)": 0,
             "median(branchmisses)": 0,
-            "totalTime": 34.609043394,
+            "totalTime": 34.510021732,
             "measurements": [
                 {
                     "iterations": 1,
-                    "elapsed": 6.907653714,
+                    "elapsed": 6.909529246,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -432,7 +432,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 6.936282964,
+                    "elapsed": 6.920615212,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -442,7 +442,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 6.907166942,
+                    "elapsed": 6.895285477,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -452,7 +452,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 6.913003412,
+                    "elapsed": 6.903834464,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -462,7 +462,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 6.944936362,
+                    "elapsed": 6.880757333,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -487,8 +487,8 @@
             "epochIterations": 0,
             "warmup": 1,
             "relative": 0,
-            "median(elapsed)": 0.037195172,
-            "medianAbsolutePercentError(elapsed)": 0.0273954084821836,
+            "median(elapsed)": 0.036654779,
+            "medianAbsolutePercentError(elapsed)": 0.00592858491487607,
             "median(instructions)": 0,
             "medianAbsolutePercentError(instructions)": 0,
             "median(cpucycles)": 0,
@@ -496,11 +496,11 @@
             "median(pagefaults)": 0,
             "median(branchinstructions)": 0,
             "median(branchmisses)": 0,
-            "totalTime": 0.185881655,
+            "totalTime": 0.183034809,
             "measurements": [
                 {
                     "iterations": 1,
-                    "elapsed": 0.036203366,
+                    "elapsed": 0.036873386,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -510,7 +510,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 0.036005115,
+                    "elapsed": 0.036977621,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -520,7 +520,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 0.037650535,
+                    "elapsed": 0.036063547,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -530,7 +530,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 0.037195172,
+                    "elapsed": 0.036654779,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -540,7 +540,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 0.038827467,
+                    "elapsed": 0.036465476,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -565,8 +565,8 @@
             "epochIterations": 0,
             "warmup": 1,
             "relative": 0,
-            "median(elapsed)": 0.033532038,
-            "medianAbsolutePercentError(elapsed)": 0.0065042904080783,
+            "median(elapsed)": 0.033429478,
+            "medianAbsolutePercentError(elapsed)": 0.0130967326437893,
             "median(instructions)": 0,
             "medianAbsolutePercentError(instructions)": 0,
             "median(cpucycles)": 0,
@@ -574,11 +574,11 @@
             "median(pagefaults)": 0,
             "median(branchinstructions)": 0,
             "median(branchmisses)": 0,
-            "totalTime": 0.167813043,
+            "totalTime": 0.166850958,
             "measurements": [
                 {
                     "iterations": 1,
-                    "elapsed": 0.033532038,
+                    "elapsed": 0.032977576,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -588,7 +588,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 0.033174859,
+                    "elapsed": 0.033429478,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -598,7 +598,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 0.033497402,
+                    "elapsed": 0.033873105,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -608,7 +608,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 0.033751568,
+                    "elapsed": 0.032974911,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -618,7 +618,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 0.033857176,
+                    "elapsed": 0.033595888,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -643,8 +643,8 @@
             "epochIterations": 0,
             "warmup": 1,
             "relative": 0,
-            "median(elapsed)": 1.578112865,
-            "medianAbsolutePercentError(elapsed)": 0.0015046671050693,
+            "median(elapsed)": 1.581890597,
+            "medianAbsolutePercentError(elapsed)": 0.00192411800942586,
             "median(instructions)": 0,
             "medianAbsolutePercentError(instructions)": 0,
             "median(cpucycles)": 0,
@@ -652,11 +652,11 @@
             "median(pagefaults)": 0,
             "median(branchinstructions)": 0,
             "median(branchmisses)": 0,
-            "totalTime": 7.890544772,
+            "totalTime": 7.916130848,
             "measurements": [
                 {
                     "iterations": 1,
-                    "elapsed": 1.579512719,
+                    "elapsed": 1.578445808,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -666,7 +666,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 1.578112865,
+                    "elapsed": 1.590741929,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -676,7 +676,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 1.58274874,
+                    "elapsed": 1.580112305,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -686,7 +686,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 1.575741898,
+                    "elapsed": 1.584940209,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -696,7 +696,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 1.57442855,
+                    "elapsed": 1.581890597,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -721,8 +721,8 @@
             "epochIterations": 0,
             "warmup": 1,
             "relative": 0,
-            "median(elapsed)": 1.51082133,
-            "medianAbsolutePercentError(elapsed)": 0.00142938637336125,
+            "median(elapsed)": 1.512889169,
+            "medianAbsolutePercentError(elapsed)": 0.00317117509521641,
             "median(instructions)": 0,
             "medianAbsolutePercentError(instructions)": 0,
             "median(cpucycles)": 0,
@@ -730,11 +730,11 @@
             "median(pagefaults)": 0,
             "median(branchinstructions)": 0,
             "median(branchmisses)": 0,
-            "totalTime": 7.551531638,
+            "totalTime": 7.556375806,
             "measurements": [
                 {
                     "iterations": 1,
-                    "elapsed": 1.51082133,
+                    "elapsed": 1.504041561,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -744,7 +744,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 1.512176731,
+                    "elapsed": 1.505480813,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -754,7 +754,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 1.50611046,
+                    "elapsed": 1.512889169,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -764,7 +764,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 1.513758252,
+                    "elapsed": 1.517702068,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -774,7 +774,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 1.508664865,
+                    "elapsed": 1.516262195,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
