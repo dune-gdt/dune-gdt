@@ -56,6 +56,16 @@ struct AdaptiveRungeKuttaTimeStepperTest : public ::testing::Test
       EXPECT_NEAR(stepper.current_solution().dofs().vector()[ii], std::exp(-1.), 1e-5);
   }
 
+  double solve_exponential_decay(const double initial_dt, const double tol)
+  {
+    DF initial_values(*space_);
+    for (size_t ii = 0; ii < space_->mapper().size(); ++ii)
+      initial_values.dofs().vector()[ii] = 1.; // u(0) = 1
+    AdaptiveRungeKuttaTimeStepper<OperatorType, DF> stepper(*op_, initial_values, /*r=*/-1., /*t_0=*/0., tol);
+    stepper.solve(/*t_end=*/1., initial_dt, /*num_save_steps=*/size_t(-1), /*num_output_steps=*/0);
+    return stepper.current_solution().dofs().vector()[0];
+  }
+
   std::unique_ptr<XT::Grid::GridProvider<G>> grid_provider_;
   std::unique_ptr<FiniteVolumeSpace<GV>> space_;
   std::unique_ptr<OperatorType> op_;
@@ -88,4 +98,18 @@ TEST_F(AdaptiveRungeKuttaTimeStepperTest, non_fsal_user_provided_tableau)
   const X b_2{25. / 216., 0., 1408. / 2565., 2197. / 4104., -1. / 5., 0.};
   const X c{0., 1. / 4., 3. / 8., 12. / 13., 1., 1. / 2.};
   check_solves_exponential_decay<TimeStepperMethods::adaptive_rungekutta_other>(A, b_1, b_2, c);
+}
+
+TEST_F(AdaptiveRungeKuttaTimeStepperTest, solves_exponential_decay)
+{
+  const double exact = std::exp(-1.);
+  EXPECT_NEAR(solve_exponential_decay(/*initial_dt=*/1e-2, /*tol=*/1e-6), exact, 1e-4);
+}
+
+/// A too large initial dt forces the error estimator to reject and repeat steps, exercising the rollback of the
+/// current solution to the previous time step.
+TEST_F(AdaptiveRungeKuttaTimeStepperTest, recovers_from_rejected_steps)
+{
+  const double exact = std::exp(-1.);
+  EXPECT_NEAR(solve_exponential_decay(/*initial_dt=*/10., /*tol=*/1e-6), exact, 1e-4);
 }
