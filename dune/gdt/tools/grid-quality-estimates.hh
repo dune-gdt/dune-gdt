@@ -125,9 +125,9 @@ double estimate_inverse_inequality_constant(const SpaceInterface<GV, r>& space)
     basis->bind(element);
     const double h = XT::Grid::diameter(element);
     auto H1_product_matrix = XT::LA::convert_to<XT::LA::CommonDenseMatrix<double>>(
-        LocalElementIntegralBilinearForm<E, r>(LocalLaplaceIntegrand<E, r>()).apply2(*basis, *basis));
+        make_local_element_integral_bilinear_form(LocalLaplaceIntegrand<E, r>()).apply2(*basis, *basis));
     auto L2_product_matrix = XT::LA::convert_to<XT::LA::CommonDenseMatrix<double>>(
-        LocalElementIntegralBilinearForm<E, r>(LocalProductIntegrand<E, r>()).apply2(*basis, *basis));
+        make_local_element_integral_bilinear_form(LocalProductIntegrand<E, r>()).apply2(*basis, *basis));
     // the smalles nonzero eigenvalue is (C_I / h)^2
     const double min_ev = internal::smallest_nonzero_generalized_eigenvalue(
         H1_product_matrix, L2_product_matrix, element, "H1/L2 element product");
@@ -160,7 +160,7 @@ double estimate_combined_inverse_trace_inequality_constant(const SpaceInterface<
       internal::add_matrix_to_matrix(L2_face_product_matrix, tmp_L2_face_product_matrix, basis->size(), basis->size());
     }
     auto L2_element_product_matrix = XT::LA::convert_to<XT::LA::CommonDenseMatrix<double>>(
-        LocalElementIntegralBilinearForm<E, r>(LocalProductIntegrand<E, r>(1.)).apply2(*basis, *basis));
+        make_local_element_integral_bilinear_form(LocalProductIntegrand<E, r>(1.)).apply2(*basis, *basis));
     // the smalles nonzero eigenvalue is (C_M (1 + C_I)) / h
     const double min_ev = internal::smallest_nonzero_generalized_eigenvalue(
         L2_face_product_matrix, L2_element_product_matrix, element, "L2 face/element product");

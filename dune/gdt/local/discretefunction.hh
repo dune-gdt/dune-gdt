@@ -68,11 +68,14 @@ public:
   using typename BaseType::SingleDerivativeRangeReturnType;
   using typename BaseType::SingleDerivativeRangeType;
 
-  // The space is held by reference (not copied): a stateful global basis (e.g. the Raviart-Thomas
-  // basis, whose localized view reads the space's per-element FE data) must see the *live* space,
-  // or every local function created before a grid adaptation reads stale data afterwards. The
-  // caller guarantees the space outlives this local function, as it already does for the DoF
-  // vector (whose mapper is the same space's).
+  /**
+   * \note This local view borrows the space (it must not outlive spc, which holds for the usual case of local views
+   *       created by a discrete function) instead of copying it: a per-element view has no business owning a copy of
+   *       the space, and the copy used to make every local_function() call O(#grid elements) (review A3/D4).
+   *       In addition, a stateful global basis (e.g. the Raviart-Thomas basis, whose localized view reads the space's
+   *       per-element FE data) must see the live space, or every local function created before a grid adaptation reads
+   *       stale data afterwards.
+   */
   ConstLocalDiscreteFunction(const SpaceType& spc, const ConstDofVectorType& dof_vector)
     : BaseType()
     , space_(spc)
@@ -327,12 +330,6 @@ public:
   LocalDiscreteFunction(const SpaceType& spc, DofVectorType& dof_vector)
     : BaseType(spc, dof_vector)
     , dof_vector_(dof_vector.localize())
-  {
-  }
-
-  LocalDiscreteFunction(const SpaceType& spc, DofVectorType& dof_vector, const ElementType& ent)
-    : BaseType(spc, dof_vector, ent)
-    , dof_vector_(dof_vector.localize(ent))
   {
   }
 
