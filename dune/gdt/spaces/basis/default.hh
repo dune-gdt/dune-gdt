@@ -171,8 +171,10 @@ private:
           return;
         }
       current_local_fe_.access().basis().evaluate(point_in_reference_element, result);
+      // some bases only enlarge the result, ensure the same size as for a cache hit
+      result.resize(size_);
       if (cache.size() < max_cached_points_per_geometry_type)
-        cache.emplace_back(point_in_reference_element, std::vector<RangeType>(result.begin(), result.begin() + size_));
+        cache.emplace_back(point_in_reference_element, result);
     } // ... evaluate(...)
 
     /**
@@ -196,9 +198,10 @@ private:
         }
       if (!found_in_cache) {
         current_local_fe_.access().basis().jacobian(point_in_reference_element, result);
+        // some bases only enlarge the result, ensure the same size as for a cache hit
+        result.resize(size_);
         if (cache.size() < max_cached_points_per_geometry_type)
-          cache.emplace_back(point_in_reference_element,
-                             std::vector<DerivativeRangeType>(result.begin(), result.begin() + size_));
+          cache.emplace_back(point_in_reference_element, result);
       }
       // Apply transformation:
       // Let f: E -> R^r be a basis function, and g: E' -> E be the mapping from reference to actual element, then f

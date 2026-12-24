@@ -15,6 +15,7 @@
 #ifndef DUNE_GDT_LOCAL_ASSEMBLER_TWO_FORM_ASSEMBLERS_HH
 #define DUNE_GDT_LOCAL_ASSEMBLER_TWO_FORM_ASSEMBLERS_HH
 
+#include <iterator>
 #include <tuple>
 #include <vector>
 
@@ -42,7 +43,9 @@ namespace internal {
  * \attention The global matrix is only complete after finalize() has been called on every copy of the assembler
  * functor. Walker::walk() (and thus MatrixOperator::assemble()) takes care of that. If you use Walker::walk_range()
  *            directly, you have to call Walker::prepare() before and Walker::finalize() afterwards, contributions are
- *            silently lost otherwise.
+ *            silently lost otherwise. In particular, do not append further functors to the walker in between (this
+ *            replaces the functor copies), and do not read the matrix in the finalize() of another functor (the order
+ * in which a walker finalizes its functors does not have to match the order they were appended in).
  */
 template <class Matrix>
 class MatrixScatterBuffer
@@ -60,8 +63,17 @@ public:
 
   void flush(Matrix& matrix)
   {
-    for (const auto& [ii, jj, value] : entries_)
-      matrix.add_to_entry(ii, jj, value);
+    size_t num_applied = 0;
+    try {
+      for (const auto& [ii, jj, value] : entries_) {
+        matrix.add_to_entry(ii, jj, value);
+        ++num_applied;
+      }
+    } catch (...) {
+      // e.g. due to an entry missing in the pattern: a repeated flush must not add the first ones again
+      entries_.erase(entries_.begin(), std::next(entries_.begin(), num_applied));
+      throw;
+    }
     entries_.clear();
   }
 

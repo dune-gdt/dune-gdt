@@ -18,6 +18,7 @@
 #include <dune/xt/grid/gridprovider/cube.hh>
 #include <dune/xt/grid/type_traits.hh>
 #include <dune/xt/grid/walker.hh>
+#include <dune/xt/la/container/common.hh>
 #include <dune/xt/la/container/istl.hh>
 
 #include <dune/gdt/local/assembler/bilinear-form-assemblers.hh>
@@ -98,30 +99,80 @@ GTEST_TEST(shared_state_contracts, copies_taken_during_adaptation_take_part_in_t
 }
 
 
-// Looking shape functions up in the cache of the localized basis has to yield the same as evaluating them.
-GTEST_TEST(shared_state_contracts, cached_shape_functions_match_evaluated_ones)
+template <class SpaceType>
+void check_cached_shape_functions(const SpaceType& space)
 {
-  auto grid_provider = XT::Grid::make_cube_grid<G>(0., 1., 2u);
-  const ContinuousLagrangeSpace<GV> space(grid_provider.leaf_view(), 1);
   auto basis = space.basis().localize();
   using BasisType = std::decay_t<decltype(*basis)>;
-  const FieldVector<double, 2> point(0.25);
+  const FieldVector<double, 2> point{0.25, 0.6};
   for (auto&& element : elements(space.grid_view())) {
     basis->bind(element);
+    // compute the expected values without the cache
+    const auto& shape_functions = basis->finite_element().basis();
+    const auto expected_values = shape_functions.evaluate(point);
+    auto expected_jacobians = shape_functions.jacobian(point);
+    const auto J_inv_T = element.geometry().jacobianInverseTransposed(point);
+    for (auto& jacobian : expected_jacobians)
+      for (auto& row : jacobian) {
+        const auto reference_row = row;
+        J_inv_T.mv(reference_row, row);
+      }
     // twice, the second one is a lookup in any case
     for (size_t ii = 0; ii < 2; ++ii) {
       std::vector<typename BasisType::RangeType> values(17);
       std::vector<typename BasisType::DerivativeRangeType> jacobians(17);
       basis->evaluate(point, values);
       basis->jacobians(point, jacobians);
-      EXPECT_EQ(basis->size(), values.size());
-      EXPECT_EQ(basis->size(), jacobians.size());
-      double sum = 0.;
+      ASSERT_EQ(basis->size(), values.size());
+      ASSERT_EQ(basis->size(), jacobians.size());
       for (size_t jj = 0; jj < basis->size(); ++jj)
-        sum += values[jj][0];
-      EXPECT_NEAR(1., sum, 1e-14);
+        for (size_t rr = 0; rr < BasisType::r; ++rr) {
+          EXPECT_DOUBLE_EQ(expected_values[jj][rr], values[jj][rr]);
+          for (size_t dd = 0; dd < 2; ++dd)
+            EXPECT_DOUBLE_EQ(expected_jacobians[jj][rr][dd], jacobians[jj][rr][dd]);
+        }
     }
   }
+} // ... check_cached_shape_functions(...)
+
+
+// Looking shape functions up in the cache of the localized basis has to yield the same as evaluating them.
+GTEST_TEST(shared_state_contracts, cached_shape_functions_match_evaluated_ones)
+{
+  auto grid_provider = XT::Grid::make_cube_grid<G>(0., 1., 2u);
+  check_cached_shape_functions(ContinuousLagrangeSpace<GV>(grid_provider.leaf_view(), 1));
+  // the vector-valued basis never shrinks the result on its own
+  check_cached_shape_functions(DiscontinuousLagrangeSpace<GV, 2>(grid_provider.leaf_view(), 1));
+}
+
+
+// If merging the staged contributions fails, trying again must not add those twice which made it into the matrix.
+GTEST_TEST(shared_state_contracts, matrix_scatter_buffer_does_not_repeat_contributions_after_failed_flush)
+{
+  struct ThrowingOnceMatrix : public XT::LA::CommonDenseMatrix<double>
+  {
+    using XT::LA::CommonDenseMatrix<double>::CommonDenseMatrix;
+
+    void add_to_entry(const size_t ii, const size_t jj, const double& value)
+    {
+      if (ii == 1 && !has_thrown) {
+        has_thrown = true;
+        throw std::runtime_error("missing entry");
+      }
+      XT::LA::CommonDenseMatrix<double>::add_to_entry(ii, jj, value);
+    }
+
+    bool has_thrown{false};
+  };
+
+  ThrowingOnceMatrix matrix(3, 3, 0.);
+  Dune::GDT::internal::MatrixScatterBuffer<ThrowingOnceMatrix> buffer;
+  for (size_t ii = 0; ii < 3; ++ii)
+    buffer.stage(ii, ii, 1., matrix);
+  EXPECT_THROW(buffer.flush(matrix), std::runtime_error);
+  buffer.flush(matrix);
+  for (size_t ii = 0; ii < 3; ++ii)
+    EXPECT_DOUBLE_EQ(1., matrix.get_entry(ii, ii));
 }
 
 
