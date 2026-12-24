@@ -50,7 +50,7 @@ namespace internal {
 template <class Matrix>
 class MatrixScatterBuffer
 {
-  static_assert(XT::LA::is_matrix<Matrix>::value, "");
+  static_assert(XT::LA::is_matrix<Matrix>::value);
   using FieldType = typename Matrix::ScalarType;
 
 public:
@@ -198,7 +198,7 @@ public:
   } // ... apply_local(...)
 
   //! merges this functor's pending contributions into the global matrix, \sa internal::MatrixScatterBuffer
-  void finalize() override final
+  void finalize() final
   {
     scatter_.flush(global_matrix_);
   }
@@ -368,7 +368,7 @@ public:
   } // ... apply_local(...)
 
   //! merges this functor's pending contributions into the global matrix, \sa internal::MatrixScatterBuffer
-  void finalize() override final
+  void finalize() final
   {
     scatter_.flush(global_matrix_);
   }
@@ -498,7 +498,7 @@ public:
   } // ... apply_local(...)
 
   //! merges this functor's pending contributions into the global matrix, \sa internal::MatrixScatterBuffer
-  void finalize() override final
+  void finalize() final
   {
     scatter_.flush(global_matrix_);
   }

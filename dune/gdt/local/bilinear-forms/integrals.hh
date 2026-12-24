@@ -214,7 +214,7 @@ public:
 
   StaticLocalElementIntegralBilinearForm(ThisType&& source) noexcept = default;
 
-  std::unique_ptr<BaseType> copy() const override final
+  std::unique_ptr<BaseType> copy() const final
   {
     return std::make_unique<ThisType>(*this);
   }
@@ -224,7 +224,7 @@ public:
   void apply2(const LocalTestBasisType& test_basis,
               const LocalAnsatzBasisType& ansatz_basis,
               DynamicMatrix<F>& result,
-              const XT::Common::Parameter& param = {}) const override final
+              const XT::Common::Parameter& param = {}) const final
   {
     // prepare integand
     const auto& element = ansatz_basis.element();

@@ -12,6 +12,10 @@
 #include <type_traits>
 #include <vector>
 
+#include <dune/common/exceptions.hh>
+#include <dune/common/fmatrix.hh>
+#include <dune/common/fvector.hh>
+
 #include <dune/grid/common/rangegenerators.hh>
 
 #include <dune/xt/grid/grids.hh>
@@ -99,6 +103,22 @@ GTEST_TEST(shared_state_contracts, copies_taken_during_adaptation_take_part_in_t
 }
 
 
+template <int size>
+void expect_double_eq(const FieldVector<double, size>& expected, const FieldVector<double, size>& actual)
+{
+  for (int ii = 0; ii < size; ++ii)
+    EXPECT_DOUBLE_EQ(expected[ii], actual[ii]);
+}
+
+
+template <int rows, int cols>
+void expect_double_eq(const FieldMatrix<double, rows, cols>& expected, const FieldMatrix<double, rows, cols>& actual)
+{
+  for (int ii = 0; ii < rows; ++ii)
+    expect_double_eq(expected[ii], actual[ii]);
+}
+
+
 template <class SpaceType>
 void check_cached_shape_functions(const SpaceType& space)
 {
@@ -125,12 +145,10 @@ void check_cached_shape_functions(const SpaceType& space)
       basis->jacobians(point, jacobians);
       ASSERT_EQ(basis->size(), values.size());
       ASSERT_EQ(basis->size(), jacobians.size());
-      for (size_t jj = 0; jj < basis->size(); ++jj)
-        for (size_t rr = 0; rr < BasisType::r; ++rr) {
-          EXPECT_DOUBLE_EQ(expected_values[jj][rr], values[jj][rr]);
-          for (size_t dd = 0; dd < 2; ++dd)
-            EXPECT_DOUBLE_EQ(expected_jacobians[jj][rr][dd], jacobians[jj][rr][dd]);
-        }
+      for (size_t jj = 0; jj < basis->size(); ++jj) {
+        expect_double_eq(expected_values[jj], values[jj]);
+        expect_double_eq(expected_jacobians[jj], jacobians[jj]);
+      }
     }
   }
 } // ... check_cached_shape_functions(...)
@@ -157,7 +175,7 @@ GTEST_TEST(shared_state_contracts, matrix_scatter_buffer_does_not_repeat_contrib
     {
       if (ii == 1 && !has_thrown) {
         has_thrown = true;
-        throw std::runtime_error("missing entry");
+        DUNE_THROW(InvalidStateException, "missing entry");
       }
       XT::LA::CommonDenseMatrix<double>::add_to_entry(ii, jj, value);
     }
@@ -169,7 +187,7 @@ GTEST_TEST(shared_state_contracts, matrix_scatter_buffer_does_not_repeat_contrib
   Dune::GDT::internal::MatrixScatterBuffer<ThrowingOnceMatrix> buffer;
   for (size_t ii = 0; ii < 3; ++ii)
     buffer.stage(ii, ii, 1., matrix);
-  EXPECT_THROW(buffer.flush(matrix), std::runtime_error);
+  EXPECT_THROW(buffer.flush(matrix), InvalidStateException);
   buffer.flush(matrix);
   for (size_t ii = 0; ii < 3; ++ii)
     EXPECT_DOUBLE_EQ(1., matrix.get_entry(ii, ii));

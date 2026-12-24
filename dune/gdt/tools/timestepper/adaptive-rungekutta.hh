@@ -217,8 +217,6 @@ public:
     , tol_(tol)
     , scale_factor_min_(scale_factor_min)
     , scale_factor_max_(scale_factor_max)
-    , u_tmp_(BaseType::current_solution().copy_as_discrete_function())
-    , u_backup_(BaseType::current_solution().copy_as_discrete_function())
     , A_(A)
     , b_1_(b_1)
     , b_2_(b_2)
@@ -381,8 +379,8 @@ private:
   const RangeFieldType tol_;
   const RangeFieldType scale_factor_min_;
   const RangeFieldType scale_factor_max_;
-  std::unique_ptr<DiscreteFunctionType> u_tmp_;
-  std::unique_ptr<DiscreteFunctionType> u_backup_;
+  std::unique_ptr<DiscreteFunctionType> u_tmp_{BaseType::current_solution().copy_as_discrete_function()};
+  std::unique_ptr<DiscreteFunctionType> u_backup_{BaseType::current_solution().copy_as_discrete_function()};
   const MatrixType A_;
   const VectorType b_1_;
   const VectorType b_2_;

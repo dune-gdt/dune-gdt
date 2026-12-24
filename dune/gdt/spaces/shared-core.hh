@@ -17,9 +17,7 @@
 
 #include <dune/gdt/spaces/interface.hh>
 
-namespace Dune {
-namespace GDT {
-namespace internal {
+namespace Dune::GDT::internal {
 
 
 /**
@@ -125,13 +123,11 @@ public:
     return *core_->local_finite_elements;
   }
 
-protected:
+private:
   std::shared_ptr<Core> core_;
 }; // class SpaceWithSharedCore
 
 
-} // namespace internal
-} // namespace GDT
-} // namespace Dune
+} // namespace Dune::GDT::internal
 
 #endif // DUNE_GDT_SPACES_SHARED_CORE_HH
