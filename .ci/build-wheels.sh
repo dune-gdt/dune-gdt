@@ -53,6 +53,19 @@ cd "${DUNE_SRC_DIR}"
 # the statistics are part of the restored cache
 ccache -z
 
+# Building the DUNE modules also installs their python packages into the venv activated above, which the configure step
+# below needs ("No module named dune"). Restoring one of them from an archive skips that, so vcpkg always has to build
+# them. That takes about 2.5 minutes, all other packages come from the archives.
+drop_dune_archives() {
+  local archive
+  while IFS= read -r archive; do
+    if unzip -Z1 "${archive}" 2>/dev/null | grep -E '^share/dune-[^/]+/vcpkg_abi_info\.txt$' > /dev/null; then
+      rm -f "${archive}"
+    fi
+  done < <(find "${WHEEL_DIR}/vcpkg-archives" -type f -name '*.zip')
+}
+drop_dune_archives
+
 # Route every compile through ccache via the compiler launcher rather than
 # PATH symlinks: the manylinux container puts gcc-toolset ahead of /usr/local/bin
 # in PATH, so ccache symlinks there are never reached. Passing the launcher as a
@@ -71,6 +84,8 @@ ccache -z
 cmake --preset wheelbuilder-release -DDXT_DONT_LINK_PYTHON_LIB=1 -DDXT_USE_UV_PYTHON=OFF \
   -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
   -DCMAKE_CXX_SCAN_FOR_MODULES=OFF
+# do not save them either
+drop_dune_archives
 cmake --build --preset wheelbuilder-release --target bindings -- -j "$(nproc --ignore 1)" -l "$(nproc --ignore 1)"
 
 DUNE_BUILD_DIR="${DUNE_SRC_DIR}/build/wheelbuilder-release"
