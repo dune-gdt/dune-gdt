@@ -154,8 +154,12 @@ jobs:
         # the build (external-looking "runner received a shutdown signal" / exit 143
         # failures, see PR #329's discussion), while clang-22 already builds the
         # coverage leg's equally template-heavy bindings comfortably.
+        # It also enables the optional umfpack vcpkg feature on top of the preset's
+        # own features, so that the tests, which loop over all available solver
+        # types, cover UMFPACK. The coverage leg tests the default without it.
         - preset: clang22-debug
           coverage_llvm: false
+          vcpkg_features: "alberta;uggrid;umfpack"
         # the coverage leg: the release build compiled with clang-22's native
         # source-based coverage (-fprofile-instr-generate -fcoverage-mapping),
         # exported to lcov format via llvm-profdata/llvm-cov (see
@@ -166,6 +170,7 @@ jobs:
         # PR #318 for the side-by-side measurement).
         - preset: clang22-release_coverage
           coverage_llvm: true
+          vcpkg_features: "alberta;uggrid"
     env:
       # Compiler-level cache. Unlike the build/ cache (keyed on the vcpkg/preset
       # hash), the ccache survives manifest changes and partial rebuilds, so the
@@ -224,7 +229,7 @@ jobs:
     - name: Set up uv
       # Both legs run the Python test suite, which the ctest xt_test_python /
       # gdt_test_python tests execute via `uv run` (no manually-managed venv).
-      uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       with:
         # gate the uv cache to trusted runs (pushes/merge queue and same-repo
         # PRs); disable it for external-fork PRs so a fork cannot poison the cache
@@ -263,7 +268,7 @@ jobs:
       # lives in the clang22-release_coverage preset (see CMakePresets.json), so
       # nothing extra is injected here.
       run: >
-        cmake --preset=${{ matrix.preset }} -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache
+        cmake --preset=${{ matrix.preset }} -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DVCPKG_MANIFEST_FEATURES="${{ matrix.vcpkg_features }}"
 
     - name: Test install
       # Regression test for issue #388: nothing else in this workflow ever runs
@@ -722,7 +727,7 @@ jobs:
     # uv provides and manages the Python interpreter itself, so there is no
     # separate actions/setup-python step; all execution below goes through uv.
     - name: Set up uv
-      uses: astral-sh/setup-uv@68559e99cc807c1eb7e9238fd43a15bba460eec2 # v10.3.3
+      uses: astral-sh/setup-uv@1db35dd8eee11c5894872e0b383ae6c406cf738d # v10.4.0
       with:
         # gate the uv cache to trusted runs (pushes/merge queue and same-repo
         # PRs); disable it for external-fork PRs so a fork cannot poison the cache

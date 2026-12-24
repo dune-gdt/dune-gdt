@@ -119,7 +119,7 @@ public:
 
     if (std::is_same<CommunicatorType, XT::SequentialCommunication>::value) {
 #if HAVE_SUPERLU
-      ret.insert(ret.begin(), "superlu");
+      ret.emplace_back("superlu");
 #endif
 #if HAVE_UMFPACK
       ret.emplace_back("umfpack");

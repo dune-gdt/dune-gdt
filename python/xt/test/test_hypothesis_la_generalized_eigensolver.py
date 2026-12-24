@@ -17,15 +17,12 @@ off zero by driving the LAPACKE dsygv code path from Python.
 Each `<Matrix>GeneralizedEigenSolver` dune.xt.la binding (see python/xt/dune/xt/la/bindings.cc)
 is exercised for every matrix class
 dune.xt.test.hypothesis_strategies.discover_generalized_eigen_solver_types() finds -- so this
-automatically covers whichever combination a given build actually bound, and the test self-skips
-when LAPACKE is not linked (GeneralizedEigenSolverOptions::types() throws in that case, caught
-by _has_lapack_backend() at module load time).
+automatically covers whichever combination a given build actually bound. LAPACKE itself is a hard
+requirement of the build, so a missing "lapack" type is a failure here, not a reason to skip.
 
 The generalized eigensolver has no pure-C++ fallback: the only available type is "lapack"
 (dune/xt/la/generalized-eigen-solver/default.hh), which calls LAPACKE_dsygv through
-Dune::XT::Common::Lapacke::dsygv (dune/xt/common/lapacke.cc). Linking LAPACKE (via the
-OpenBLAS fallback added to cmake/modules/FindLAPACKE.cmake under #349) therefore unlocks both
-this test and the C++ coverage it measures.
+Dune::XT::Common::Lapacke::dsygv (dune/xt/common/lapacke.cc).
 
 Beyond the eigenvalue accessors, the assertion-option tests below drive the
 GeneralizedEigenSolverBase::post_checks() branches in internal/base.hh -- the largest 0% block
@@ -53,30 +50,7 @@ from dune.xt.test.hypothesis_strategies import (
 scipy_linalg = pytest.importorskip("scipy.linalg")
 
 
-def _has_lapack_backend(cls):
-    """Return True iff cls's GeneralizedEigenSolver reports a usable 'lapack' type.
-
-    GeneralizedEigenSolverOptions::types() (dune/xt/la/generalized-eigen-solver/default.hh)
-    throws Dune::Exception (surfaced as DuneError in Python) when LAPACKE is not linked (the
-    types list would be empty). We catch precisely that here so the module-level
-    MATRIX_CLASSES list stays empty and the test class is skipped cleanly instead of failing
-    at import time; any other exception propagates so a real bug is not silently hidden.
-    """
-    import dune.xt.la as la
-    from dune.xt.common import DuneError
-
-    solver_cls = getattr(la, cls.__name__ + "GeneralizedEigenSolver", None)
-    if solver_cls is None:
-        return False
-    try:
-        return "lapack" in solver_cls.types()
-    except DuneError:
-        return False
-
-
-MATRIX_CLASSES = [
-    cls for cls in discover_generalized_eigen_solver_types() if _has_lapack_backend(cls)
-]
+MATRIX_CLASSES = list(discover_generalized_eigen_solver_types())
 
 
 @st.composite
@@ -140,7 +114,7 @@ def solver_with_asserts(cls, lhs_arr, rhs_arr, **assert_opts):
 
 @pytest.mark.skipif(
     not MATRIX_CLASSES,
-    reason="no generalized eigen-solver with lapack backend available",
+    reason="no generalized eigen-solver bound in this build",
 )
 @pytest.mark.parametrize("cls", MATRIX_CLASSES, ids=lambda c: c.__name__)
 class TestGeneralizedEigenSolverAgainstScipy:
@@ -244,7 +218,7 @@ class TestGeneralizedEigenSolverAgainstScipy:
 
 @pytest.mark.skipif(
     not MATRIX_CLASSES,
-    reason="no generalized eigen-solver with lapack backend available",
+    reason="no generalized eigen-solver bound in this build",
 )
 @pytest.mark.parametrize("cls", MATRIX_CLASSES, ids=lambda c: c.__name__)
 class TestGeneralizedEigenSolverBindings:

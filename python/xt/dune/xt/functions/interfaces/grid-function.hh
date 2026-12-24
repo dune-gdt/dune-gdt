@@ -134,7 +134,8 @@ public:
         },
         "grid"_a,
         "filename"_a,
-        "subsampling"_a = true);
+        "subsampling"_a = true,
+        py::call_guard<py::gil_scoped_release>());
     // our operators
     c.def(
         "__add__",

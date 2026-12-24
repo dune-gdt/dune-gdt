@@ -29,6 +29,13 @@
         }
       ]
     },
+    "umfpack": {
+      "description":
+        "Enable the UMFPACK sparse direct solver (GPL-2.0-or-later, therefore not enabled by any preset)",
+      "dependencies": [
+        "suitesparse-umfpack"
+      ]
+    },
     "gmsh": {
       "description":
         "Build the gmsh CLI (docs build only: pymor's discretize_gmsh shells out to it for the gmsh tutorial notebook, see .vcpkg-overlays/README.md)",
@@ -76,6 +83,7 @@
       "platform": "windows & !mingw"
     },
     "suitesparse",
+    "superlu",
     "lapack"
   ],
   "overrides": [
@@ -83,6 +91,11 @@
       "name": "eigen3",
       "version": "3.4.0",
       "port-version": 5
+    },
+    {
+      "name": "superlu",
+      "version": "5.3.0",
+      "port-version": 1
     }
   ]
 }

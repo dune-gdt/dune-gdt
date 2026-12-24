@@ -435,8 +435,6 @@ public:
                  "max_local_level(macro_neighbor): " << max_local_level(macro_neighbor) << "\n"
                                                      << "   local_level_macro_neighbor:      "
                                                      << local_level_macro_neighbor);
-    int local_entity_grid_level = local_level_macro_entity;
-    int local_neighbor_grid_level = local_level_macro_neighbor;
     // in case of local level views, the local_level_macro... have to be non-negative
     if (layer == Layers::level) {
       if (local_level_macro_entity < 0)
@@ -453,10 +451,9 @@ public:
       if (local_level_macro_neighbor != -1)
         DUNE_THROW(XT::Common::Exceptions::you_are_using_this_wrong,
                    "local_level_macro_neighbor has to be -1 (is " << local_level_macro_neighbor << ")!");
-      // since the local leaf views may have been adapted, we use their respective sizes as keys for the glue map
-      local_entity_grid_level *= local_grid(macro_entity).leaf_view().indexSet().size(0);
-      local_neighbor_grid_level *= local_grid(macro_neighbor).leaf_view().indexSet().size(0);
     }
+    const int local_entity_grid_level = glue_key(macro_entity, local_level_macro_entity);
+    const int local_neighbor_grid_level = glue_key(macro_neighbor, local_level_macro_neighbor);
     const auto entity_index = macro_index_set.index(macro_entity);
     const auto neighbor_index = macro_index_set.index(macro_neighbor);
     auto& glues_for_this_entity_neighbor = glues_[entity_index][neighbor_index];
@@ -713,12 +710,13 @@ public:
              ++out_in_coupling_intersection_it) {
           ++out_in_num_coupling_intersections;
           const auto& coupling_intersection = *out_in_coupling_intersection_it;
+          // the glue is reversed: its inside belongs to the macro neighbor, its outside to the macro entity
           const auto local_entity = coupling_intersection.inside();
-          const size_t local_entity_index = local_grid_view.indexSet().index(local_entity);
+          const size_t local_entity_index = local_neighbor_grid_view.indexSet().index(local_entity);
           outside_inside_coupling_visualization[macro_neighbor_index][local_entity_index] =
               static_cast<double>(macro_neighbor_index);
           const auto local_neighbor = coupling_intersection.outside();
-          const size_t local_neighbor_index = local_neighbor_grid_view.indexSet().index(local_neighbor);
+          const size_t local_neighbor_index = local_grid_view.indexSet().index(local_neighbor);
           outside_inside_coupling_visualization[macro_entity_index][local_neighbor_index] =
               static_cast<double>(macro_entity_index);
         }
@@ -850,6 +848,15 @@ private:
     }
   };
 
+  // The key of the given local level in the map of glues. Since the local leaf views (denoted by level -1) may have
+  // been adapted, we use their respective sizes.
+  int glue_key(const MacroEntityType& macro_entity, const int local_level) const
+  {
+    if (layer == Layers::leaf)
+      return -1 * local_grid(macro_entity).leaf_view().indexSet().size(0);
+    return local_level;
+  }
+
   template <class MacroIntersectionType>
   std::shared_ptr<GlueType> create_glue(const MacroEntityType& macro_entity,
                                         const MacroEntityType& macro_neighbor,
@@ -910,7 +917,8 @@ private:
                        << "  " << brocken_intersections << "/" << glue->size() << " intersections with wrong"
                        << "orientation!");
     }
-    entity_glues[macro_neighbor_index][local_entity_level][local_neighbor_level] = glue;
+    entity_glues[macro_neighbor_index][glue_key(macro_entity, local_entity_level)]
+                [glue_key(macro_neighbor, local_neighbor_level)] = glue;
   } // ... setup_glue_for_local_levels(...)
 
   // Creates the glues between all local levels of a single macro entity/neighbor pair and stores them.
@@ -923,9 +931,12 @@ private:
                                   const MacroIntersectionType& macro_intersection,
                                   const bool allow_for_broken_orientation_of_coupling_intersections)
   {
-    for (auto local_entity_level : XT::Common::value_range(local_grids_[macro_entity_index]->grid().maxLevel() + 1))
-      for (auto local_neighbor_level :
-           XT::Common::value_range(local_grids_[macro_neighbor_index]->grid().maxLevel() + 1))
+    // the leaf view is denoted by level -1, see max_local_level() and coupling()
+    const int first_level = (layer == Layers::leaf) ? -1 : 0;
+    const int last_entity_level = max_local_level(macro_entity_index);
+    const int last_neighbor_level = max_local_level(macro_neighbor_index);
+    for (int local_entity_level = first_level; local_entity_level <= last_entity_level; ++local_entity_level)
+      for (int local_neighbor_level = first_level; local_neighbor_level <= last_neighbor_level; ++local_neighbor_level)
         setup_glue_for_local_levels(entity_glues,
                                     macro_entity,
                                     macro_neighbor,

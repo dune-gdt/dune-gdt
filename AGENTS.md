@@ -35,8 +35,7 @@ Headers mirror the core modules: an extension of `dune/common/fvector.hh` lives 
 ## Building
 
 **CMake presets plus vcpkg manifest mode. Not `dunecontrol`, and there is no Makefile.**
-`dunecontrol` survives only in `deps/Dockerfile` and `.vcsetup/`, both of which are stale and
-unused by CI — do not follow them.
+`dunecontrol` survives only in `.vcsetup/`, which is stale and unused by CI — do not follow it.
 
 [`uv`](https://docs.astral.sh/uv/) is a hard requirement even for a pure C++ build:
 configuring fails with a `FATAL_ERROR` without it, because the templated test suites are
@@ -47,6 +46,11 @@ Presets live in `CMakePresets.json`; the build tree is always `build/<preset>`. 
 Linux ones are `debug`, `release` and `release_coverage` (gcc/Ninja), `clang-debug` /
 `clang-release`, and `clang22-debug` / `clang22-release_coverage` (what CI's matrix runs).
 All of them use C++20 and set `CMAKE_EXPORT_COMPILE_COMMANDS=ON`.
+
+Optional dependencies are vcpkg features (see `vcpkg.json`). The presets enable `alberta` and
+`uggrid`. `umfpack` has to be requested, because UMFPACK is GPL-2.0-or-later; a value on the
+command line replaces the preset's list:
+`cmake --preset=release -DVCPKG_MANIFEST_FEATURES="alberta;uggrid;umfpack"`.
 
 Cap the compile concurrency — an unbounded `--parallel` will OOM a 16 GB machine. These are
 the same limits CI derives in the `config` job of `.github/workflows/non_docker_build.yml`:

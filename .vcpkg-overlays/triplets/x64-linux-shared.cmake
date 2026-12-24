@@ -35,3 +35,13 @@ set(VCPKG_BUILD_TYPE release)
 if(PORT STREQUAL "openblas")
   set(VCPKG_LIBRARY_LINKAGE static)
 endif()
+
+# superlu: vcpkg.json pins 5.3.0, the newest version which works here. 7.0.1 dropped the "complex" typedef dune-istl
+# 2.10 needs. The 7.0.0 and 6.0.1 tarballs ship a stale SRC/superlu_config.h which takes precedence over the generated
+# one: 7.0.0 then needs METIS without linking it (the Python bindings fail to load), 6.0.1 uses 64 bit indices contrary
+# to its installed headers and crashes. 6.0.0 prints a debug message on each solve. 5.3.0 is not valid C23, the default
+# of gcc 15 and newer.
+if(PORT STREQUAL "superlu")
+  set(VCPKG_C_FLAGS "-std=gnu17")
+  set(VCPKG_CXX_FLAGS "")
+endif()

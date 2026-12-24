@@ -158,10 +158,11 @@ public:
         "coeff"_a = 1.,
         py::keep_alive<1, 2>());
     c.def("op", (typename type::OperatorType & (type::*)(const size_t)) & type::op, "index"_a, py::keep_alive<0, 1>());
-    c.def("assemble",
-          (typename type::OperatorType & (type::*)(const bool)) & type::assemble,
-          "parallel"_a = false,
-          py::keep_alive<0, 1>());
+    c.def(
+        "assemble",
+        [](type& self, const bool parallel) { self.assemble(parallel); },
+        "parallel"_a = false,
+        py::call_guard<py::gil_scoped_release>());
 
     // our operators, only those that are not yet present in OperatorInterface or ConstLincombOperator
     // (function ptr signature required for the right return type)

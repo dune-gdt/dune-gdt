@@ -35,19 +35,3 @@ updates:
     github-actions-dependencies:
       patterns:
       - "*"
-
-- package-ecosystem: docker
-  directory: ./
-  schedule:
-    interval: weekly
-  cooldown:
-    default-days: 7
-  allow:
-  - dependency-type: all
-  commit-message:
-    prefix: ':arrow_up:'
-  open-pull-requests-limit: 50
-  groups:
-    docker-dependencies:
-      patterns:
-      - "*"
