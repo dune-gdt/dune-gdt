@@ -38,6 +38,11 @@ namespace internal {
  * walker calls finalize() on every functor copy sequentially after the walk, so the bulk of the scatter is merged
  * lock-free; buffers overflowing the size cap are flushed during the walk, where thread safety rests on the internal
  * locking of Matrix::add_to_entry.
+ *
+ * \attention The global matrix is only complete after finalize() has been called on every copy of the assembler
+ * functor. Walker::walk() (and thus MatrixOperator::assemble()) takes care of that. If you use Walker::walk_range()
+ *            directly, you have to call Walker::prepare() before and Walker::finalize() afterwards, contributions are
+ *            silently lost otherwise.
  */
 template <class Matrix>
 class MatrixScatterBuffer

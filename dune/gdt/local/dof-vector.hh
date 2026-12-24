@@ -296,6 +296,9 @@ public:
    * \note Accessing the same global DoF through overlapping local views from several threads concurrently is not safe
    *       (the returned reference bypasses any synchronization of the underlying vector) -- the caller has to ensure
    *       exclusive access, e.g. by thread-local accumulation or by scheduling threads on disjoint DoFs.
+   * \note Disjoint DoFs are only sufficient for vectors with a fixed storage layout. Accessing a missing entry of a
+   *       sparse vector (e.g. XT::LA::CommonSparseVector) inserts it and thereby moves other entries, such a vector
+   * must not be accessed from several threads at all while one of them might insert.
    **/
   ScalarType& operator[](const size_t ii)
   {

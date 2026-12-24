@@ -88,7 +88,14 @@ public:
   {
   }
 
-  SpaceInterface(const ThisType& other) = default;
+  /// \note The copy does not inherit the state of an ongoing adaptation cycle of other: post_adapt() is only called on
+  ///       other, the copy would thus ignore the next call to adapt(). Updating a space twice in one cycle is harmless.
+  SpaceInterface(const ThisType& other)
+    : Logger(other)
+    , dof_communicator_(other.dof_communicator_)
+    , adapted_(false)
+  {
+  }
 
   SpaceInterface(ThisType&& source) noexcept = default;
 

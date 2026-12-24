@@ -167,9 +167,7 @@ private:
       auto& cache = shape_values_cache_[geometry_type_];
       for (const auto& [cached_point, cached_values] : cache)
         if (cached_point == point_in_reference_element) {
-          if (result.size() < size_)
-            result.resize(size_);
-          std::copy(cached_values.begin(), cached_values.end(), result.begin());
+          result = cached_values;
           return;
         }
       current_local_fe_.access().basis().evaluate(point_in_reference_element, result);
@@ -192,9 +190,7 @@ private:
       auto& cache = shape_jacobians_cache_[geometry_type_];
       for (const auto& [cached_point, cached_jacobians] : cache)
         if (cached_point == point_in_reference_element) {
-          if (result.size() < size_)
-            result.resize(size_);
-          std::copy(cached_jacobians.begin(), cached_jacobians.end(), result.begin());
+          result = cached_jacobians;
           found_in_cache = true;
           break;
         }
