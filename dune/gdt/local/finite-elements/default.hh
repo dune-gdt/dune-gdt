@@ -218,14 +218,14 @@ public:
     {
       // common case: the FE already exists, a shared lock suffices (references into the map remain valid while other
       // threads insert)
-      std::shared_lock<std::shared_mutex> read_guard(mutex_);
+      std::shared_lock read_guard(mutex_);
       const auto it = fes_.find(key);
       if (it != fes_.end())
         return *it->second;
     }
     // the FE (probably) needs to be created, we need exclusive access; someone else may have created it while we were
     // waiting to acquire the lock, so we have to check again
-    std::lock_guard<std::shared_mutex> write_guard(mutex_);
+    std::scoped_lock write_guard(mutex_);
     auto it = fes_.find(key);
     if (it == fes_.end()) {
       // create first, insert afterwards: a throwing factory must not leave an empty entry behind

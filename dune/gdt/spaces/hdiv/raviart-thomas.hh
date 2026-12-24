@@ -108,7 +108,6 @@ private:
          const std::array<bool, 3>& logging_state)
       : grid_view(std::move(grd_vw))
       , order(ord)
-      , local_finite_elements()
       , element_indices(grid_view)
       , fe_data()
       , mapper(grid_view, local_finite_elements, order)
@@ -124,7 +123,7 @@ private:
 
     const GridViewType grid_view;
     const int order;
-    const LocalRaviartThomasFiniteElementFamily<D, d, R> local_finite_elements;
+    const LocalRaviartThomasFiniteElementFamily<D, d, R> local_finite_elements{};
     FiniteVolumeMapper<GV> element_indices;
     std::vector<DynamicVector<R>> fe_data;
     MapperImplementation mapper;

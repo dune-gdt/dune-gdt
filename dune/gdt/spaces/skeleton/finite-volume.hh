@@ -66,16 +66,16 @@ private:
    */
   struct Core
   {
-    Core(GridViewType grd_vw)
+    explicit Core(GridViewType grd_vw)
       : grid_view(std::move(grd_vw))
-      , local_finite_elements(std::make_unique<const LocalLagrangeFiniteElementFamily<D, d, R, 1>>())
       , mapper(grid_view)
       , basis(grid_view)
     {
     }
 
     const GridViewType grid_view;
-    std::unique_ptr<const LocalLagrangeFiniteElementFamily<D, d, R, 1>> local_finite_elements;
+    std::unique_ptr<const LocalLagrangeFiniteElementFamily<D, d, R, 1>> local_finite_elements{
+        std::make_unique<const LocalLagrangeFiniteElementFamily<D, d, R, 1>>()};
     MapperImplementation mapper;
     GlobalBasisImplementation basis;
   }; // struct Core

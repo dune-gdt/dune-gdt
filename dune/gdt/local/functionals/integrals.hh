@@ -169,16 +169,14 @@ public:
 
   StaticLocalElementIntegralFunctional(ThisType&& source) noexcept = default;
 
-  std::unique_ptr<BaseType> copy() const override final
+  std::unique_ptr<BaseType> copy() const final
   {
     return std::make_unique<ThisType>(*this);
   }
 
   using BaseType::apply;
 
-  void apply(const LocalBasisType& basis,
-             DynamicVector<F>& result,
-             const XT::Common::Parameter& param = {}) const override final
+  void apply(const LocalBasisType& basis, DynamicVector<F>& result, const XT::Common::Parameter& param = {}) const final
   {
     // prepare integand
     const auto& element = basis.element();
