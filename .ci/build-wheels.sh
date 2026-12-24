@@ -10,9 +10,12 @@ export CCACHE_DIR="${WHEEL_DIR}/cache"
 # when the pinned manylinux image is refreshed (a fresh pull changes file
 # timestamps but not the compiler binary).
 export CCACHE_COMPILERCHECK=content
-# The release bindings are template- and LTO-heavy; their object cache outgrows
-# ccache's 5 GB default. The runner volume has ample headroom (volume=150gb).
-export CCACHE_MAXSIZE=10G
+# One full build takes 2.4 GB. The limit leaves room for that and keeps outdated
+# objects from piling up, the cache counts against the quota for GitHub Actions caches.
+export CCACHE_MAXSIZE=5G
+# vcpkg's own binary cache, see VCPKG_BINARY_SOURCES in .github/workflows/non_docker_build.yml
+mkdir -p "${WHEEL_DIR}/vcpkg-archives"
+export VCPKG_BINARY_SOURCES="clear;files,${WHEEL_DIR}/vcpkg-archives,readwrite"
 # Create final wheel dir, but not tmp here
 mkdir -p "${WHEEL_DIR}/final" || true
 
@@ -47,6 +50,21 @@ pipx install --force "cmake<4"
 # "ninja --version ... no such file or directory".
 "${PYTHON_BIN}" -m pip install auditwheel wheel build ninja
 cd "${DUNE_SRC_DIR}"
+# the statistics are part of the restored cache
+ccache -z
+
+# Building the DUNE modules also installs their python packages into the venv activated above, which the configure step
+# below needs ("No module named dune"). Restoring one of them from an archive skips that, so vcpkg always has to build
+# them. That takes about 2.5 minutes, all other packages come from the archives.
+drop_dune_archives() {
+  local archive
+  while IFS= read -r archive; do
+    if unzip -Z1 "${archive}" 2>/dev/null | grep -E '^share/dune-[^/]+/vcpkg_abi_info\.txt$' > /dev/null; then
+      rm -f "${archive}"
+    fi
+  done < <(find "${WHEEL_DIR}/vcpkg-archives" -type f -name '*.zip')
+}
+drop_dune_archives
 
 # Route every compile through ccache via the compiler launcher rather than
 # PATH symlinks: the manylinux container puts gcc-toolset ahead of /usr/local/bin
@@ -66,6 +84,8 @@ cd "${DUNE_SRC_DIR}"
 cmake --preset wheelbuilder-release -DDXT_DONT_LINK_PYTHON_LIB=1 -DDXT_USE_UV_PYTHON=OFF \
   -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
   -DCMAKE_CXX_SCAN_FOR_MODULES=OFF
+# do not save them either
+drop_dune_archives
 cmake --build --preset wheelbuilder-release --target bindings -- -j "$(nproc --ignore 1)" -l "$(nproc --ignore 1)"
 
 DUNE_BUILD_DIR="${DUNE_SRC_DIR}/build/wheelbuilder-release"
