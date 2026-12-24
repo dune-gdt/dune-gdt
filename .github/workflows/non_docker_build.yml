@@ -15,17 +15,17 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
-# Which caches a run restores and saves. All caches share the repository's quota
-# (10 GB by default) and GitHub evicts the least recently used ones, so only runs
-# whose caches can be restored later on may save any:
-# - main: restored by everyone,
-# - a pull request: restored by later runs of the same pull request.
-# A cache saved by the merge queue is never restored, since each entry has its own
-# ref. Saving those (~5 GB per run) kept evicting the ones of main. PRs from forks
-# save nothing, so that they cannot poison a cache.
+# All caches share the repository's quota (10 GB by default), GitHub evicts the least
+# recently used ones. The compiler caches of one run take about 5 GB. So only main
+# saves them, everything else just restores them: a second set, be it from the merge
+# queue or from a pull request, evicts those of main, and then each build starts from
+# scratch.
+# The archives of the vcpkg packages are small (~100 MB per job), a pull request may
+# save them, too. Not the merge queue, nothing can restore what it saves since each
+# entry has its own ref, and not PRs from forks, so that they cannot poison a cache.
 env:
-  CACHE_SLOT: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || 'main' }}
-  CACHE_SAVE: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+  SAVE_CCACHE: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+  SAVE_VCPKG: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'push' && github.ref == 'refs/heads/main' }}
 
 # Permissions are declared per job (least privilege) rather than at workflow level,
 # as recommended by SonarCloud rule githubactions:S8264. The build jobs only need
@@ -260,14 +260,12 @@ jobs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ github.workspace }}/.ccache
-        # Never hits: caches are immutable, so each run which may save one uses a new
-        # key, and deletes its predecessor afterwards (see "Save ccache").
+        # Never hits: caches are immutable, so each run on main saves one with a new key
+        # and deletes its predecessor afterwards (see "Save ccache").
         # Keyed per preset because the instrumented release objects must not
         # pollute the debug leg's cache (different compile flags).
-        key: ${{ runner.os }}-ccache-${{ matrix.preset }}-${{ env.CACHE_SLOT }}-${{ github.run_id }}-${{ github.run_attempt }}
-        # A pull request prefers its own cache, everything else starts from main's.
+        key: ${{ runner.os }}-ccache-${{ matrix.preset }}-main-${{ github.run_id }}-${{ github.run_attempt }}
         restore-keys: |
-          ${{ runner.os }}-ccache-${{ matrix.preset }}-${{ env.CACHE_SLOT }}-
           ${{ runner.os }}-ccache-${{ matrix.preset }}-main
 
     - name: Restore vcpkg archives
@@ -295,7 +293,7 @@ jobs:
 
     - name: Prepare vcpkg archives
       id: vcpkg_digest
-      if: env.CACHE_SAVE == 'true'
+      if: env.SAVE_VCPKG == 'true'
       # a problem with the cache must not fail the build
       continue-on-error: true
       run: |
@@ -304,7 +302,7 @@ jobs:
     - name: Save vcpkg archives
       # only if vcpkg had to build something
       if: >-
-        env.CACHE_SAVE == 'true' && steps.vcpkg_digest.outcome == 'success' && !startsWith(steps.vcpkg_archives.outputs.cache-matched-key, format('{0}-vcpkg-{1}-{2}-', runner.os, matrix.preset, steps.vcpkg_digest.outputs.digest))
+        env.SAVE_VCPKG == 'true' && steps.vcpkg_digest.outcome == 'success' && !startsWith(steps.vcpkg_archives.outputs.cache-matched-key, format('{0}-vcpkg-{1}-{2}-', runner.os, matrix.preset, steps.vcpkg_digest.outputs.digest))
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/vcpkg-archives
@@ -478,17 +476,17 @@ jobs:
       # Always persist the compiler cache (even when the build or tests fail) so
       # the next run starts warm. Only requires that configure succeeded, since
       # that is what populates the cache directory.
-      if: always() && env.CACHE_SAVE == 'true' && steps.configure_cmake.outcome == 'success'
+      if: always() && env.SAVE_CCACHE == 'true' && steps.configure_cmake.outcome == 'success'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ github.workspace }}/.ccache
-        key: ${{ runner.os }}-ccache-${{ matrix.preset }}-${{ env.CACHE_SLOT }}-${{ github.run_id }}-${{ github.run_attempt }}
+        key: ${{ runner.os }}-ccache-${{ matrix.preset }}-main-${{ github.run_id }}-${{ github.run_attempt }}
 
     - name: Delete the previous ccache
-      if: always() && env.CACHE_SAVE == 'true' && steps.configure_cmake.outcome == 'success'
+      if: always() && env.SAVE_CCACHE == 'true' && steps.configure_cmake.outcome == 'success'
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        PREFIX: ${{ runner.os }}-ccache-${{ matrix.preset }}-${{ env.CACHE_SLOT }}
+        PREFIX: ${{ runner.os }}-ccache-${{ matrix.preset }}-main
       continue-on-error: true
       run: ./.ci/prune_actions_caches.bash "${PREFIX}" "${PREFIX}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
 
@@ -566,9 +564,8 @@ jobs:
       with:
         path: build/wheelhouse/cache
         # same scheme as build-linux's ccache (see its "Restore ccache" step)
-        key: ${{ runner.os }}-wheels-ccache-${{ matrix.python-version }}-${{ env.CACHE_SLOT }}-${{ github.run_id }}-${{ github.run_attempt }}
+        key: ${{ runner.os }}-wheels-ccache-${{ matrix.python-version }}-main-${{ github.run_id }}-${{ github.run_attempt }}
         restore-keys: |
-          ${{ runner.os }}-wheels-ccache-${{ matrix.python-version }}-${{ env.CACHE_SLOT }}-
           ${{ runner.os }}-wheels-ccache-${{ matrix.python-version }}-main
 
     - name: Restore vcpkg archives
@@ -597,7 +594,7 @@ jobs:
 
     - name: Prepare vcpkg archives
       id: vcpkg_digest
-      if: env.CACHE_SAVE == 'true'
+      if: env.SAVE_VCPKG == 'true'
       # a problem with the cache must not fail the build
       continue-on-error: true
       run: |
@@ -608,7 +605,7 @@ jobs:
     - name: Save vcpkg archives
       # only if vcpkg had to build something
       if: >-
-        env.CACHE_SAVE == 'true' && steps.vcpkg_digest.outcome == 'success' && !startsWith(steps.vcpkg_archives.outputs.cache-matched-key, format('{0}-vcpkg-wheels-{1}-', runner.os, steps.vcpkg_digest.outputs.digest))
+        env.SAVE_VCPKG == 'true' && steps.vcpkg_digest.outcome == 'success' && !startsWith(steps.vcpkg_archives.outputs.cache-matched-key, format('{0}-vcpkg-wheels-{1}-', runner.os, steps.vcpkg_digest.outputs.digest))
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/wheelhouse/vcpkg-archives
@@ -647,17 +644,17 @@ jobs:
     - name: Save wheel-build ccache
       # Persist the compiler cache even when the build fails so the next run stays
       # warm.
-      if: always() && env.CACHE_SAVE == 'true'
+      if: always() && env.SAVE_CCACHE == 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/wheelhouse/cache
-        key: ${{ runner.os }}-wheels-ccache-${{ matrix.python-version }}-${{ env.CACHE_SLOT }}-${{ github.run_id }}-${{ github.run_attempt }}
+        key: ${{ runner.os }}-wheels-ccache-${{ matrix.python-version }}-main-${{ github.run_id }}-${{ github.run_attempt }}
 
     - name: Delete the previous wheel-build ccache
-      if: always() && env.CACHE_SAVE == 'true'
+      if: always() && env.SAVE_CCACHE == 'true'
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        PREFIX: ${{ runner.os }}-wheels-ccache-${{ matrix.python-version }}-${{ env.CACHE_SLOT }}
+        PREFIX: ${{ runner.os }}-wheels-ccache-${{ matrix.python-version }}-main
       continue-on-error: true
       run: ./.ci/prune_actions_caches.bash "${PREFIX}" "${PREFIX}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
 
@@ -910,7 +907,7 @@ jobs:
 
     - name: Prepare vcpkg archives
       id: vcpkg_digest
-      if: env.CACHE_SAVE == 'true'
+      if: env.SAVE_VCPKG == 'true'
       # a problem with the cache must not fail the build
       continue-on-error: true
       run: |
@@ -919,7 +916,7 @@ jobs:
     - name: Save vcpkg archives
       # only if vcpkg had to build something
       if: >-
-        env.CACHE_SAVE == 'true' && steps.vcpkg_digest.outcome == 'success' && !startsWith(steps.vcpkg_archives.outputs.cache-matched-key, format('{0}-vcpkg-docs-{1}-', runner.os, steps.vcpkg_digest.outputs.digest))
+        env.SAVE_VCPKG == 'true' && steps.vcpkg_digest.outcome == 'success' && !startsWith(steps.vcpkg_archives.outputs.cache-matched-key, format('{0}-vcpkg-docs-{1}-', runner.os, steps.vcpkg_digest.outputs.digest))
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/vcpkg-archives
