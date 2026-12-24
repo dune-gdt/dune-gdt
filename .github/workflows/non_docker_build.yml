@@ -15,6 +15,18 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+# Which caches a run restores and saves. All caches share the repository's quota
+# (10 GB by default) and GitHub evicts the least recently used ones, so only runs
+# whose caches can be restored later on may save any:
+# - main: restored by everyone,
+# - a pull request: restored by later runs of the same pull request.
+# A cache saved by the merge queue is never restored, since each entry has its own
+# ref. Saving those (~5 GB per run) kept evicting the ones of main. PRs from forks
+# save nothing, so that they cannot poison a cache.
+env:
+  CACHE_SLOT: ${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.number) || 'main' }}
+  CACHE_SAVE: ${{ github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository || github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+
 # Permissions are declared per job (least privilege) rather than at workflow level,
 # as recommended by SonarCloud rule githubactions:S8264. The build jobs only need
 # read access to repo contents; deploy_docs and test_publish/publish declare the
@@ -137,9 +149,8 @@ jobs:
       # actually exchanges this token, but job-level permissions are shared by the
       # whole matrix, so the scope is declared once here.
       id-token: write
-      # needed by the push-to-main leg to delete the previous "main" ccache
-      # snapshot via `gh cache delete` before re-saving it (see "Refresh the
-      # shared main ccache slot" below). Unused by pull_request/merge_group runs.
+      # needed to delete the previous ccache after saving a new one (see "Delete
+      # the previous ccache" below)
       actions: write
     strategy:
       # one leg's failure must not cancel the other: a broken debug build should
@@ -160,6 +171,8 @@ jobs:
         - preset: clang22-debug
           coverage_llvm: false
           vcpkg_features: "alberta;uggrid;umfpack"
+          # one full build takes an estimated 2.5 GB
+          ccache_maxsize: "3G"
         # the coverage leg: the release build compiled with clang-22's native
         # source-based coverage (-fprofile-instr-generate -fcoverage-mapping),
         # exported to lcov format via llvm-profdata/llvm-cov (see
@@ -171,12 +184,19 @@ jobs:
         - preset: clang22-release_coverage
           coverage_llvm: true
           vcpkg_features: "alberta;uggrid"
+          # one full build takes about 1 GB
+          ccache_maxsize: "2G"
     env:
       # Compiler-level cache. Unlike the build/ cache (keyed on the vcpkg/preset
       # hash), the ccache survives manifest changes and partial rebuilds, so the
       # ~520 test-binary translation units stay warm across runs.
       CCACHE_DIR: ${{ github.workspace }}/.ccache
-      CCACHE_MAXSIZE: "2G"
+      # large enough for one full build, or the objects of main get evicted
+      CCACHE_MAXSIZE: ${{ matrix.ccache_maxsize }}
+      # vcpkg's own binary cache: one archive per package, looked up by the ABI hash
+      # of the package, so an outdated archive is never used. vcpkg rebuilds the
+      # package if it cannot read the archive.
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/build/vcpkg-archives,readwrite
 
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -196,7 +216,8 @@ jobs:
     # The build/ tree and .vcpkg-root toolchain are intentionally NOT cached: a
     # corrupted restore was repeatedly failing the build (vcpkg configure dying
     # early on a half-written toolchain/installed tree). Each run bootstraps vcpkg
-    # and configures from scratch; the compiler ccache below keeps recompiles cheap.
+    # and configures from scratch, but restores the archives of vcpkg's binary cache
+    # (see VCPKG_BINARY_SOURCES) and the compiler ccache below.
     - name: Install dependencies
       run: |
         sudo apt-get update
@@ -239,26 +260,25 @@ jobs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ github.workspace }}/.ccache
-        # run_id makes every save a unique (always-miss) key so each run writes a
-        # fresh cache; the restore-keys below then pull the best available ccache.
+        # Never hits: caches are immutable, so each run which may save one uses a new
+        # key, and deletes its predecessor afterwards (see "Save ccache").
         # Keyed per preset because the instrumented release objects must not
         # pollute the debug leg's cache (different compile flags).
-        key: ${{ runner.os }}-ccache-${{ matrix.preset }}-${{ github.run_id }}
-        # The "-main" slot is a single long-lived entry kept fresh by every push to
-        # main (see "Refresh/Save the shared main ccache slot" below) and is
-        # readable from any ref (default-branch caches are always in scope). Try it
-        # first: push/merge_group builds run on refs with no history of their own
-        # (a merge-queue ref is created fresh each time), so without this fallback
-        # they restore nothing and silently compile ~520 test binaries plus the
-        # Python bindings from scratch -- which is what blew the coverage leg's
-        # 240-minute timeout on main and in PR #240's repeated merge-queue
-        # attempts (every one of the per-run_id blobs below had already been
-        # evicted from the repo's shared cache quota by the time it was needed).
-        # The per-run_id prefix is kept as a second fallback for same-branch PR
-        # re-runs, where it usually still hits.
+        key: ${{ runner.os }}-ccache-${{ matrix.preset }}-${{ env.CACHE_SLOT }}-${{ github.run_id }}-${{ github.run_attempt }}
+        # A pull request prefers its own cache, everything else starts from main's.
         restore-keys: |
+          ${{ runner.os }}-ccache-${{ matrix.preset }}-${{ env.CACHE_SLOT }}-
           ${{ runner.os }}-ccache-${{ matrix.preset }}-main
-          ${{ runner.os }}-ccache-${{ matrix.preset }}-
+
+    - name: Restore vcpkg archives
+      id: vcpkg_archives
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: build/vcpkg-archives
+        # never hits: the key depends on the packages, see "Prepare vcpkg archives"
+        key: ${{ runner.os }}-vcpkg-${{ matrix.preset }}-none
+        restore-keys: |
+          ${{ runner.os }}-vcpkg-${{ matrix.preset }}-
 
     - name: Configure CMake
       id: configure_cmake
@@ -267,8 +287,28 @@ jobs:
       # (build/ is no longer cached). The source-based coverage instrumentation
       # lives in the clang22-release_coverage preset (see CMakePresets.json), so
       # nothing extra is injected here.
-      run: >
+      run: |
+        # the statistics are part of the restored cache
+        ccache --zero-stats
+        mkdir -p build/vcpkg-archives
         cmake --preset=${{ matrix.preset }} -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -DVCPKG_MANIFEST_FEATURES="${{ matrix.vcpkg_features }}"
+
+    - name: Prepare vcpkg archives
+      id: vcpkg_digest
+      if: env.CACHE_SAVE == 'true'
+      # a problem with the cache must not fail the build
+      continue-on-error: true
+      run: |
+        ./.ci/prune_vcpkg_archives.bash build/vcpkg-archives build/${{ matrix.preset }}/vcpkg_installed
+
+    - name: Save vcpkg archives
+      # only if vcpkg had to build something
+      if: >-
+        env.CACHE_SAVE == 'true' && steps.vcpkg_digest.outcome == 'success' && steps.vcpkg_archives.outputs.cache-matched-key != format('{0}-vcpkg-{1}-{2}', runner.os, matrix.preset, steps.vcpkg_digest.outputs.digest)
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: build/vcpkg-archives
+        key: ${{ runner.os }}-vcpkg-${{ matrix.preset }}-${{ steps.vcpkg_digest.outputs.digest }}
 
     - name: Test install
       # Regression test for issue #388: nothing else in this workflow ever runs
@@ -324,7 +364,7 @@ jobs:
       run: |
         prefix="$(mktemp -d)"
         cmake --install "build/${{ matrix.preset }}" --prefix "${prefix}"
-        if find "${prefix}" -name '*.whl' | grep -q .; then
+        if [[ -n "$(find "${prefix}" -name '*.whl' -print -quit)" ]]; then
           echo "::error::a plain cmake --install built a python wheel; that rule belongs to the opt-in python component"
           exit 1
         fi
@@ -346,7 +386,9 @@ jobs:
       # xt_test_python / gdt_test_python tests need the compiled modules present.
       # bindings_jobs (cpu/2) caps these memory-heavy pybind11 TUs below the wider
       # linux_build_jobs used elsewhere, to stay under the 16 GB runner.
-      run: cmake --build --preset=${{ matrix.preset }} --target bindings --parallel -- -j ${{ needs.config.outputs.bindings_jobs }}
+      run: |
+        cmake --build --preset=${{ matrix.preset }} --target bindings --parallel -- -j ${{ needs.config.outputs.bindings_jobs }}
+        ccache --show-stats
 
     - name: Test with CTest
       # Runs both the C++ suite and the Python (pytest) suite — the latter is now
@@ -435,37 +477,20 @@ jobs:
     - name: Save ccache
       # Always persist the compiler cache (even when the build or tests fail) so
       # the next run starts warm. Only requires that configure succeeded, since
-      # that is what populates the cache directory. The fork-trust gate is repeated
-      # here as defence-in-depth + to satisfy the cache-poisoning lint on a
-      # standalone save step; the job-level `if` already blocks fork PRs.
-      if: always() && steps.configure_cmake.outcome == 'success' && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      # that is what populates the cache directory.
+      if: always() && env.CACHE_SAVE == 'true' && steps.configure_cmake.outcome == 'success'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ github.workspace }}/.ccache
-        key: ${{ runner.os }}-ccache-${{ matrix.preset }}-${{ github.run_id }}
+        key: ${{ runner.os }}-ccache-${{ matrix.preset }}-${{ env.CACHE_SLOT }}-${{ github.run_id }}-${{ github.run_attempt }}
 
-    - name: Refresh the shared "main" ccache slot
-      # actions/cache has no "overwrite" -- an existing key can only be replaced by
-      # deleting it first -- so this deletes the previous "-main" snapshot right
-      # before the save step below re-creates it under the same fixed key. That
-      # keeps exactly one long-lived entry per preset here instead of growing one
-      # per run (the github.run_id key above), which is what was exhausting the
-      # repo's shared cache storage quota and getting this leg's cache evicted
-      # before push/merge_group builds could ever restore it. Only main's own push
-      # maintains this slot; PRs and the merge queue only ever read it (via the
-      # restore-keys fallback above).
-      if: always() && steps.configure_cmake.outcome == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    - name: Delete the previous ccache
+      if: always() && env.CACHE_SAVE == 'true' && steps.configure_cmake.outcome == 'success'
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        PREFIX: ${{ runner.os }}-ccache-${{ matrix.preset }}-${{ env.CACHE_SLOT }}
       continue-on-error: true
-      run: gh cache delete "${{ runner.os }}-ccache-${{ matrix.preset }}-main" --repo "${GITHUB_REPOSITORY}"
-
-    - name: Save the shared "main" ccache slot
-      if: always() && steps.configure_cmake.outcome == 'success' && github.event_name == 'push' && github.ref == 'refs/heads/main'
-      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: ${{ github.workspace }}/.ccache
-        key: ${{ runner.os }}-ccache-${{ matrix.preset }}-main
+      run: ./.ci/prune_actions_caches.bash "${PREFIX}" "${PREFIX}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
 
     - name: Upload error logs (in case of failure)
       if: always() && (steps.configure_cmake.conclusion == 'failure')
@@ -500,9 +525,8 @@ jobs:
     timeout-minutes: 300
     permissions:
       contents: read
-      # needed by the push-to-main leg to delete the previous "main" wheel-ccache
-      # snapshot via `gh cache delete` before re-saving it (see "Refresh the
-      # shared main wheel-build ccache slot" below).
+      # needed to delete the previous ccache after saving a new one (see "Delete
+      # the previous wheel-build ccache" below)
       actions: write
     strategy:
       matrix:
@@ -541,25 +565,27 @@ jobs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/wheelhouse/cache
-        # Unique per-run key so the save below always writes a fresh cache; the
-        # restore-keys below fall back to the best available cache for this
-        # Python version. Same "-main" slot pattern as build-linux's ccache (see
-        # its "Restore ccache" step for why): try the single long-lived entry kept
-        # fresh by every push to main first, since push/merge_group builds run on
-        # refs with no cache history of their own and the per-run_id blobs churn
-        # through the repo's shared cache quota fast enough to be gone by the time
-        # a later run needs them.
-        key: ${{ runner.os }}-wheels-ccache-${{ matrix.python-version }}-${{ github.run_id }}
+        # same scheme as build-linux's ccache (see its "Restore ccache" step)
+        key: ${{ runner.os }}-wheels-ccache-${{ matrix.python-version }}-${{ env.CACHE_SLOT }}-${{ github.run_id }}-${{ github.run_attempt }}
         restore-keys: |
+          ${{ runner.os }}-wheels-ccache-${{ matrix.python-version }}-${{ env.CACHE_SLOT }}-
           ${{ runner.os }}-wheels-ccache-${{ matrix.python-version }}-main
-          ${{ runner.os }}-wheels-ccache-${{ matrix.python-version }}-
+
+    - name: Restore vcpkg archives
+      id: vcpkg_archives
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: build/wheelhouse/vcpkg-archives
+        # never hits: the key depends on the packages, see "Prepare vcpkg archives"
+        key: ${{ runner.os }}-vcpkg-wheels-none
+        restore-keys: |
+          ${{ runner.os }}-vcpkg-wheels-
 
     # The vcpkg toolchain (.vcpkg-root) and installed packages
     # (build/wheelbuilder-release/vcpkg_installed) are intentionally NOT cached: a
     # corrupted restore was repeatedly failing the wheel build early (vcpkg
-    # configure dying on a half-written toolchain/installed tree). vcpkg rebuilds
-    # the dependencies from scratch each run; the wheel ccache above still keeps
-    # the dune-xt/dune-gdt recompiles cheap.
+    # configure dying on a half-written toolchain/installed tree). vcpkg creates
+    # both from scratch each run, using the package archives restored above.
     - run: |
         ./.ci/make_docker_wheels.bash
       env:
@@ -568,6 +594,25 @@ jobs:
         # provide a unique build number so every upload gets a distinct version
         CI: "true"
         GITHUB_RUN_NUMBER: ${{ github.run_number }}
+
+    - name: Prepare vcpkg archives
+      id: vcpkg_digest
+      if: env.CACHE_SAVE == 'true'
+      # a problem with the cache must not fail the build
+      continue-on-error: true
+      run: |
+        # written as root by the container
+        sudo chmod -R a+rX build/wheelhouse/vcpkg-archives
+        sudo --preserve-env=GITHUB_OUTPUT ./.ci/prune_vcpkg_archives.bash build/wheelhouse/vcpkg-archives build/wheelbuilder-release/vcpkg_installed
+
+    - name: Save vcpkg archives
+      # only if vcpkg had to build something
+      if: >-
+        env.CACHE_SAVE == 'true' && steps.vcpkg_digest.outcome == 'success' && steps.vcpkg_archives.outputs.cache-matched-key != format('{0}-vcpkg-wheels-{1}', runner.os, steps.vcpkg_digest.outputs.digest)
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: build/wheelhouse/vcpkg-archives
+        key: ${{ runner.os }}-vcpkg-wheels-${{ steps.vcpkg_digest.outputs.digest }}
 
     - name: Dump vcpkg build error logs
       # On failure, surface vcpkg's per-port error logs directly in the job log
@@ -601,32 +646,20 @@ jobs:
 
     - name: Save wheel-build ccache
       # Persist the compiler cache even when the build fails so the next run stays
-      # warm. The job-level `if` already blocks fork PRs; the same trust gate is
-      # repeated here as defence-in-depth (and to satisfy the cache-poisoning lint
-      # on a standalone save step).
-      if: always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository)
+      # warm.
+      if: always() && env.CACHE_SAVE == 'true'
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/wheelhouse/cache
-        key: ${{ runner.os }}-wheels-ccache-${{ matrix.python-version }}-${{ github.run_id }}
+        key: ${{ runner.os }}-wheels-ccache-${{ matrix.python-version }}-${{ env.CACHE_SLOT }}-${{ github.run_id }}-${{ github.run_attempt }}
 
-    - name: Refresh the shared "main" wheel-build ccache slot
-      # Same delete-then-save pattern as build-linux's "Refresh the shared main
-      # ccache slot" step: keeps exactly one long-lived entry per Python version
-      # here instead of growing one per run, so it survives the repo's shared
-      # cache quota long enough for push/merge_group builds to actually restore it.
-      if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
+    - name: Delete the previous wheel-build ccache
+      if: always() && env.CACHE_SAVE == 'true'
       env:
         GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        PREFIX: ${{ runner.os }}-wheels-ccache-${{ matrix.python-version }}-${{ env.CACHE_SLOT }}
       continue-on-error: true
-      run: gh cache delete "${{ runner.os }}-wheels-ccache-${{ matrix.python-version }}-main" --repo "${GITHUB_REPOSITORY}"
-
-    - name: Save the shared "main" wheel-build ccache slot
-      if: always() && github.event_name == 'push' && github.ref == 'refs/heads/main'
-      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-      with:
-        path: build/wheelhouse/cache
-        key: ${{ runner.os }}-wheels-ccache-${{ matrix.python-version }}-main
+      run: ./.ci/prune_actions_caches.bash "${PREFIX}" "${PREFIX}-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
 
     - name: Report wheel sizes
       # Surface the size of every built wheel in the job summary. PyPI refuses any
@@ -699,6 +732,8 @@ jobs:
       # the documentation notebooks are executed against the freshly built wheels
       # (current, git-derived version), not the stale dune-gdt release on PyPI
       PYTHON_VERSION: "3.13"
+      # see build-linux
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/build/vcpkg-archives,readwrite
 
     steps:
     - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -814,6 +849,16 @@ jobs:
         sudo apt-get install -y clang-22 llvm-22
         clang-22 --version
 
+    - name: Restore vcpkg archives
+      id: vcpkg_archives
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: build/vcpkg-archives
+        # never hits: the key depends on the packages, see "Prepare vcpkg archives"
+        key: ${{ runner.os }}-vcpkg-docs-none
+        restore-keys: |
+          ${{ runner.os }}-vcpkg-docs-
+
     - name: Configure CMake (exports the compilation database)
       id: configure_cmake
       # docs/source/conf.py parses the in-tree C++ headers with clangquill, which
@@ -833,11 +878,8 @@ jobs:
       # successfully because nothing has created a venv at that point either.
       # It does need uv (see "Set up uv") and ninja (installed above) on PATH.
       #
-      # The cost is real: the configure runs vcpkg's manifest install, which
-      # builds every dependency from source (~30 min on this runner, measured
-      # against build-linux's own configure step). The vcpkg tree is deliberately
-      # not cached anywhere in this repository (see build-linux's "Install
-      # dependencies" comment), so there is nothing to restore.
+      # The configure runs vcpkg's manifest install. That takes ~30 min if the
+      # archives restored above do not match and every dependency has to be built.
       #
       # `clang22-debug` (see CMakePresets.json) compiles with clang-22/clang++-22
       # -- see "Install Clang 22" above for why that toolchain choice matters here.
@@ -854,6 +896,7 @@ jobs:
       # which would otherwise build it for every other clang22-debug/-release
       # job too.
       run: |
+        mkdir -p build/vcpkg-archives
         cmake --preset=clang22-debug -DVCPKG_MANIFEST_FEATURES="alberta;uggrid;gmsh"
         db="${GITHUB_WORKSPACE}/build/clang22-debug/compile_commands.json"
         if [[ ! -s "${db}" ]]; then
@@ -864,6 +907,23 @@ jobs:
         # minutes of notebook execution.
         python3 -c "import json,sys; sys.exit(0 if json.load(open(sys.argv[1])) else 1)" "${db}" \
           || { echo "::error::${db} holds no entries"; exit 1; }
+
+    - name: Prepare vcpkg archives
+      id: vcpkg_digest
+      if: env.CACHE_SAVE == 'true'
+      # a problem with the cache must not fail the build
+      continue-on-error: true
+      run: |
+        ./.ci/prune_vcpkg_archives.bash build/vcpkg-archives build/clang22-debug/vcpkg_installed
+
+    - name: Save vcpkg archives
+      # only if vcpkg had to build something
+      if: >-
+        env.CACHE_SAVE == 'true' && steps.vcpkg_digest.outcome == 'success' && steps.vcpkg_archives.outputs.cache-matched-key != format('{0}-vcpkg-docs-{1}', runner.os, steps.vcpkg_digest.outputs.digest)
+      uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: build/vcpkg-archives
+        key: ${{ runner.os }}-vcpkg-docs-${{ steps.vcpkg_digest.outputs.digest }}
 
     - name: Upload vcpkg error logs (in case of failure)
       if: failure() && steps.configure_cmake.outcome == 'failure'

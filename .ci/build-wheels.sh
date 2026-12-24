@@ -10,9 +10,12 @@ export CCACHE_DIR="${WHEEL_DIR}/cache"
 # when the pinned manylinux image is refreshed (a fresh pull changes file
 # timestamps but not the compiler binary).
 export CCACHE_COMPILERCHECK=content
-# The release bindings are template- and LTO-heavy; their object cache outgrows
-# ccache's 5 GB default. The runner volume has ample headroom (volume=150gb).
-export CCACHE_MAXSIZE=10G
+# One full build takes 2.4 GB. The limit leaves room for that and keeps outdated
+# objects from piling up, the cache counts against the quota for GitHub Actions caches.
+export CCACHE_MAXSIZE=5G
+# vcpkg's own binary cache, see VCPKG_BINARY_SOURCES in .github/workflows/non_docker_build.yml
+mkdir -p "${WHEEL_DIR}/vcpkg-archives"
+export VCPKG_BINARY_SOURCES="clear;files,${WHEEL_DIR}/vcpkg-archives,readwrite"
 # Create final wheel dir, but not tmp here
 mkdir -p "${WHEEL_DIR}/final" || true
 
@@ -47,6 +50,8 @@ pipx install --force "cmake<4"
 # "ninja --version ... no such file or directory".
 "${PYTHON_BIN}" -m pip install auditwheel wheel build ninja
 cd "${DUNE_SRC_DIR}"
+# the statistics are part of the restored cache
+ccache -z
 
 # Route every compile through ccache via the compiler launcher rather than
 # PATH symlinks: the manylinux container puts gcc-toolset ahead of /usr/local/bin
