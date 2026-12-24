@@ -6,8 +6,8 @@
 #   prune_vcpkg_archives.bash <archive dir> <vcpkg_installed dir>
 #
 # Removes the archives of all packages which are not part of the given install tree, so that the cache does not grow
-# with every change of a dependency or of the runner's toolchain, and appends "digest=<hash of the remaining set>" to
-# ${GITHUB_OUTPUT}. The digest goes into the cache key: caches are immutable, a new set of archives needs a new key.
+# with every change of a dependency or of the runner's toolchain, and appends "digest=<hash of the remaining archives>" to
+# ${GITHUB_OUTPUT}. The digest goes into the cache key, to only save the archives if they differ from the restored ones.
 
 set -euo pipefail
 
@@ -36,6 +36,7 @@ if [[ "${present}" -eq 0 ]]; then
   exit 1
 fi
 
-digest="$(find "${archives}" -type f -name '*.zip' -printf '%f\n' | sort | sha256sum | cut -c1-16)"
+# Includes the contents: vcpkg replaces an unreadable archive by one of the same name, which has to be saved.
+digest="$(cd "${archives}" && find . -type f -name '*.zip' -exec sha256sum {} + | sort | sha256sum | cut -c1-16)"
 echo "kept ${present} vcpkg archives ($(du -sh "${archives}" | cut -f1)), removed ${removed}, digest ${digest}"
 echo "digest=${digest}" >> "${GITHUB_OUTPUT:-/dev/stdout}"

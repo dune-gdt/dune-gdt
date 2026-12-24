@@ -275,7 +275,7 @@ jobs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/vcpkg-archives
-        # never hits: the key depends on the packages, see "Prepare vcpkg archives"
+        # never hits, the newest archives are restored by the prefix below
         key: ${{ runner.os }}-vcpkg-${{ matrix.preset }}-none
         restore-keys: |
           ${{ runner.os }}-vcpkg-${{ matrix.preset }}-
@@ -304,11 +304,11 @@ jobs:
     - name: Save vcpkg archives
       # only if vcpkg had to build something
       if: >-
-        env.CACHE_SAVE == 'true' && steps.vcpkg_digest.outcome == 'success' && steps.vcpkg_archives.outputs.cache-matched-key != format('{0}-vcpkg-{1}-{2}', runner.os, matrix.preset, steps.vcpkg_digest.outputs.digest)
+        env.CACHE_SAVE == 'true' && steps.vcpkg_digest.outcome == 'success' && !startsWith(steps.vcpkg_archives.outputs.cache-matched-key, format('{0}-vcpkg-{1}-{2}-', runner.os, matrix.preset, steps.vcpkg_digest.outputs.digest))
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/vcpkg-archives
-        key: ${{ runner.os }}-vcpkg-${{ matrix.preset }}-${{ steps.vcpkg_digest.outputs.digest }}
+        key: ${{ runner.os }}-vcpkg-${{ matrix.preset }}-${{ steps.vcpkg_digest.outputs.digest }}-${{ github.run_id }}-${{ github.run_attempt }}
 
     - name: Test install
       # Regression test for issue #388: nothing else in this workflow ever runs
@@ -576,7 +576,7 @@ jobs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/wheelhouse/vcpkg-archives
-        # never hits: the key depends on the packages, see "Prepare vcpkg archives"
+        # never hits, the newest archives are restored by the prefix below
         key: ${{ runner.os }}-vcpkg-wheels-none
         restore-keys: |
           ${{ runner.os }}-vcpkg-wheels-
@@ -608,11 +608,11 @@ jobs:
     - name: Save vcpkg archives
       # only if vcpkg had to build something
       if: >-
-        env.CACHE_SAVE == 'true' && steps.vcpkg_digest.outcome == 'success' && steps.vcpkg_archives.outputs.cache-matched-key != format('{0}-vcpkg-wheels-{1}', runner.os, steps.vcpkg_digest.outputs.digest)
+        env.CACHE_SAVE == 'true' && steps.vcpkg_digest.outcome == 'success' && !startsWith(steps.vcpkg_archives.outputs.cache-matched-key, format('{0}-vcpkg-wheels-{1}-', runner.os, steps.vcpkg_digest.outputs.digest))
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/wheelhouse/vcpkg-archives
-        key: ${{ runner.os }}-vcpkg-wheels-${{ steps.vcpkg_digest.outputs.digest }}
+        key: ${{ runner.os }}-vcpkg-wheels-${{ steps.vcpkg_digest.outputs.digest }}-${{ github.run_id }}-${{ github.run_attempt }}
 
     - name: Dump vcpkg build error logs
       # On failure, surface vcpkg's per-port error logs directly in the job log
@@ -854,7 +854,7 @@ jobs:
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/vcpkg-archives
-        # never hits: the key depends on the packages, see "Prepare vcpkg archives"
+        # never hits, the newest archives are restored by the prefix below
         key: ${{ runner.os }}-vcpkg-docs-none
         restore-keys: |
           ${{ runner.os }}-vcpkg-docs-
@@ -919,11 +919,11 @@ jobs:
     - name: Save vcpkg archives
       # only if vcpkg had to build something
       if: >-
-        env.CACHE_SAVE == 'true' && steps.vcpkg_digest.outcome == 'success' && steps.vcpkg_archives.outputs.cache-matched-key != format('{0}-vcpkg-docs-{1}', runner.os, steps.vcpkg_digest.outputs.digest)
+        env.CACHE_SAVE == 'true' && steps.vcpkg_digest.outcome == 'success' && !startsWith(steps.vcpkg_archives.outputs.cache-matched-key, format('{0}-vcpkg-docs-{1}-', runner.os, steps.vcpkg_digest.outputs.digest))
       uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: build/vcpkg-archives
-        key: ${{ runner.os }}-vcpkg-docs-${{ steps.vcpkg_digest.outputs.digest }}
+        key: ${{ runner.os }}-vcpkg-docs-${{ steps.vcpkg_digest.outputs.digest }}-${{ github.run_id }}-${{ github.run_attempt }}
 
     - name: Upload vcpkg error logs (in case of failure)
       if: failure() && steps.configure_cmake.outcome == 'failure'
