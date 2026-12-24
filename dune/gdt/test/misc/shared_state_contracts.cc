@@ -13,6 +13,7 @@
 #include <vector>
 
 #include <dune/common/exceptions.hh>
+#include <dune/common/fmatrix.hh>
 #include <dune/common/fvector.hh>
 
 #include <dune/grid/common/rangegenerators.hh>
@@ -110,6 +111,14 @@ void expect_double_eq(const FieldVector<double, size>& expected, const FieldVect
 }
 
 
+template <int rows, int cols>
+void expect_double_eq(const FieldMatrix<double, rows, cols>& expected, const FieldMatrix<double, rows, cols>& actual)
+{
+  for (int ii = 0; ii < rows; ++ii)
+    expect_double_eq(expected[ii], actual[ii]);
+}
+
+
 template <class SpaceType>
 void check_cached_shape_functions(const SpaceType& space)
 {
@@ -138,8 +147,7 @@ void check_cached_shape_functions(const SpaceType& space)
       ASSERT_EQ(basis->size(), jacobians.size());
       for (size_t jj = 0; jj < basis->size(); ++jj) {
         expect_double_eq(expected_values[jj], values[jj]);
-        for (size_t rr = 0; rr < BasisType::r; ++rr)
-          expect_double_eq(expected_jacobians[jj][rr], jacobians[jj][rr]);
+        expect_double_eq(expected_jacobians[jj], jacobians[jj]);
       }
     }
   }
