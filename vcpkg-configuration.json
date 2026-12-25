@@ -7,7 +7,7 @@
     {
       "kind": "git",
       "repository": "https://github.com/dune-gdt/vcpkg-registry",
-      "baseline": "1d038f0d75b30a9ef00772ff390b0a7e03594863",
+      "baseline": "a485449ba3de3bd2ae4b9d6a6f04c98d05eb87f5",
       "packages": [
         "alberta",
         "autoconf",
@@ -22,6 +22,7 @@
         "dune-localfunctions",
         "dune-testtools",
         "dune-uggrid",
+        "dune-vtk",
         "gmp",
         "gmsh",
         "lapack-reference",

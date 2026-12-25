@@ -167,10 +167,11 @@ jobs:
         # coverage leg's equally template-heavy bindings comfortably.
         # It also enables the optional umfpack vcpkg feature on top of the preset's
         # own features, so that the tests, which loop over all available solver
-        # types, cover UMFPACK. The coverage leg tests the default without it.
+        # types, cover UMFPACK, and the vtk feature, so that it keeps building. The
+        # coverage leg tests the default without them.
         - preset: clang22-debug
           coverage_llvm: false
-          vcpkg_features: "alberta;uggrid;umfpack"
+          vcpkg_features: "alberta;uggrid;umfpack;vtk"
           # one full build takes an estimated 2.5 GB
           ccache_maxsize: "3G"
         # the coverage leg: the release build compiled with clang-22's native
