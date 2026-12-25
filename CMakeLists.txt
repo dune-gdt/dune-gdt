@@ -64,6 +64,10 @@ if("uggrid" IN_LIST VCPKG_MANIFEST_FEATURES)
   list(APPEND GRID_LIBS Dune::UGGrid)
 endif()
 
+if("vtk" IN_LIST VCPKG_MANIFEST_FEATURES)
+  list(APPEND FEATURE_MODULES "dune-vtk")
+endif()
+
 if("alberta" IN_LIST VCPKG_MANIFEST_FEATURES)
   # alberta itself does not export its dependencies, so we need to find them manually
   find_library(TIRPC_LIB tirpc REQUIRED)
