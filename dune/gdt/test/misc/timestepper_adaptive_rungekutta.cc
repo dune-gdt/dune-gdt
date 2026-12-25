@@ -10,9 +10,12 @@
 #include <dune/xt/test/main.hxx> // <- this one has to come first (includes the config.h)!
 
 #include <cmath>
+#include <vector>
 
+#include <dune/xt/common/parameter.hh>
 #include <dune/xt/grid/grids.hh>
 #include <dune/xt/grid/gridprovider/cube.hh>
+#include <dune/xt/la/container/common/vector/dense.hh>
 
 #include <dune/gdt/discretefunction/default.hh>
 #include <dune/gdt/operators/identity.hh>
@@ -112,4 +115,115 @@ TEST_F(AdaptiveRungeKuttaTimeStepperTest, recovers_from_rejected_steps)
 {
   const double exact = std::exp(-1.);
   EXPECT_NEAR(solve_exponential_decay(/*initial_dt=*/10., /*tol=*/1e-6), exact, 1e-4);
+}
+
+
+/// L(u, t, dt) = (1 + t + dt_factor * dt) * u, counts how often it is applied. Announces its dependency on dt.
+template <class VectorType>
+struct CountingOperator
+{
+  explicit CountingOperator(const double dt_factor = 0.)
+    : dt_factor_(dt_factor)
+    , parameter_type_(dt_factor == 0. ? XT::Common::ParameterType("t", 1)
+                                      : XT::Common::ParameterType({{"t", 1}, {"dt", 1}}))
+  {
+  }
+
+  const XT::Common::ParameterType& parameter_type() const
+  {
+    return parameter_type_;
+  }
+
+  void apply(const VectorType& source, VectorType& range, const XT::Common::Parameter& param) const
+  {
+    ++num_applications;
+    range = source;
+    range *= 1. + param.get("t")[0] + dt_factor_ * param.get("dt")[0];
+  }
+
+  mutable size_t num_applications{0};
+
+private:
+  const double dt_factor_;
+  const XT::Common::ParameterType parameter_type_;
+}; // struct CountingOperator
+
+/// Takes a single step starting from the given state, without any history.
+template <class Op>
+double
+single_step(const FiniteVolumeSpace<GV>& space, const Op& op, const double u_0, const double t_0, const double dt)
+{
+  DF u(space);
+  u.dofs().vector() = u_0;
+  AdaptiveRungeKuttaTimeStepper<Op, DF> stepper(op, u, /*r=*/-1., t_0, /*tol=*/1e-2);
+  stepper.step(dt, dt);
+  return u.dofs().vector()[0];
+}
+
+TEST_F(AdaptiveRungeKuttaTimeStepperTest, rejected_steps_keep_writing_to_the_buffer_of_the_caller)
+{
+  using ExternalVectorType = XT::LA::CommonDenseVector<double>;
+  std::vector<double> buffer(space_->mapper().size(), 1.);
+  ExternalVectorType external_vector(buffer.size(), buffer.data(), 1, true);
+  DiscreteFunction<ExternalVectorType, GV> u(*space_, external_vector);
+  const CountingOperator<ExternalVectorType> op;
+  AdaptiveRungeKuttaTimeStepper<CountingOperator<ExternalVectorType>, DiscreteFunction<ExternalVectorType, GV>> stepper(
+      op, u, /*r=*/-1., /*t_0=*/0., /*tol=*/1e-6);
+  stepper.step(/*dt=*/10., /*max_dt=*/10.);
+  ASSERT_LT(stepper.current_time(), 10.) << "no step was rejected, this test does not check anything!";
+  EXPECT_EQ(buffer.data(), u.dofs().vector().data());
+  const double t = stepper.current_time();
+  for (const auto& value : buffer)
+    EXPECT_NEAR(std::exp(-t - 0.5 * t * t), value, 1e-5);
+}
+
+TEST_F(AdaptiveRungeKuttaTimeStepperTest, last_stage_is_reused_if_nothing_changed)
+{
+  const CountingOperator<V> op;
+  DF u(*space_);
+  u.dofs().vector() = 1.;
+  AdaptiveRungeKuttaTimeStepper<CountingOperator<V>, DF> stepper(op, u, /*r=*/-1., /*t_0=*/0., /*tol=*/1e-2);
+  stepper.step(0.1, 0.1);
+  EXPECT_EQ(7u, op.num_applications);
+  const double u_1 = u.dofs().vector()[0];
+  stepper.step(0.2, 0.2);
+  EXPECT_EQ(7u + 6u, op.num_applications);
+  EXPECT_DOUBLE_EQ(single_step(*space_, op, u_1, 0.1, 0.2), u.dofs().vector()[0]);
+}
+
+TEST_F(AdaptiveRungeKuttaTimeStepperTest, last_stage_is_not_reused_if_solution_changed)
+{
+  const CountingOperator<V> op;
+  DF u(*space_);
+  u.dofs().vector() = 1.;
+  AdaptiveRungeKuttaTimeStepper<CountingOperator<V>, DF> stepper(op, u, /*r=*/-1., /*t_0=*/0., /*tol=*/1e-2);
+  stepper.step(0.1, 0.1);
+  stepper.current_solution().dofs().vector() = 1.1;
+  stepper.step(0.1, 0.1);
+  EXPECT_DOUBLE_EQ(single_step(*space_, op, 1.1, 0.1, 0.1), u.dofs().vector()[0]);
+}
+
+TEST_F(AdaptiveRungeKuttaTimeStepperTest, last_stage_is_not_reused_if_time_changed)
+{
+  const CountingOperator<V> op;
+  DF u(*space_);
+  u.dofs().vector() = 1.;
+  AdaptiveRungeKuttaTimeStepper<CountingOperator<V>, DF> stepper(op, u, /*r=*/-1., /*t_0=*/0., /*tol=*/1e-2);
+  stepper.step(0.1, 0.1);
+  const double u_1 = u.dofs().vector()[0];
+  stepper.current_time() = 0.2;
+  stepper.step(0.1, 0.1);
+  EXPECT_DOUBLE_EQ(single_step(*space_, op, u_1, 0.2, 0.1), u.dofs().vector()[0]);
+}
+
+TEST_F(AdaptiveRungeKuttaTimeStepperTest, last_stage_is_not_reused_if_operator_depends_on_dt)
+{
+  const CountingOperator<V> op(/*dt_factor=*/1.);
+  DF u(*space_);
+  u.dofs().vector() = 1.;
+  AdaptiveRungeKuttaTimeStepper<CountingOperator<V>, DF> stepper(op, u, /*r=*/-1., /*t_0=*/0., /*tol=*/1e-2);
+  stepper.step(0.1, 0.1);
+  const double u_1 = u.dofs().vector()[0];
+  stepper.step(0.2, 0.2);
+  EXPECT_DOUBLE_EQ(single_step(*space_, op, u_1, 0.1, 0.2), u.dofs().vector()[0]);
 }

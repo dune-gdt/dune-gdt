@@ -16,6 +16,7 @@
 #ifndef DUNE_GDT_TIMESTEPPER_ADAPTIVE_RUNGEKUTTA_HH
 #define DUNE_GDT_TIMESTEPPER_ADAPTIVE_RUNGEKUTTA_HH
 
+#include <algorithm>
 #include <utility>
 
 #include <dune/gdt/operators/interfaces.hh>
@@ -160,6 +161,10 @@ public:
  * time step. The tolerance tol and the error estimate are also used to estimate the optimal time step length for the
  * next time step via dt_new = dt_old*min(max(0.9*(tol/error)^(1/5), scale_factor_min), scale_factor_max_);
  *
+ * If the method allows for it, the last stage of a step is reused as the first stage of the next one, unless
+ * current_solution() or current_time() were changed in between. An operator which depends on "dt" (which is passed as
+ * part of the parameter) has to announce this in its parameter_type(), since the last stage cannot be reused then.
+ *
  * Notation: For an s-stage method,
  * \mathbf{u}^{n+1} = \mathbf{u}^n + dt \sum_{i=0}^{s-1} b_i \mathbf{k}_i
  * \mathbf{k}_i = L(\mathbf{u}_i, t^n + dt c_i)
@@ -249,6 +254,9 @@ public:
     fsal_ = Dune::XT::Common::FloatCmp::eq(c_[0], 0.) && Dune::XT::Common::FloatCmp::eq(c_[num_stages_ - 1], 1.);
     for (size_t jj = 0; jj < num_stages_; ++jj)
       fsal_ = fsal_ && Dune::XT::Common::FloatCmp::eq(A_[num_stages_ - 1][jj], b_1_[jj]);
+    // The last stage was evaluated with the dt of the previous step.
+    if constexpr (requires { op_.parameter_type().has_key("dt"); })
+      fsal_ = fsal_ && !op_.parameter_type().has_key("dt");
   } // constructor AdaptiveRungeKuttaTimeStepper
 
   using BaseType::current_solution;
@@ -301,6 +309,18 @@ public:
     auto& t = current_time();
     auto& u_n = current_solution();
 
+    // After an accepted step, u_backup_ holds the solution the last stage was evaluated for (see below).
+    const auto& backup_vector = std::as_const(*u_backup_).dofs().vector();
+    if (last_stage_of_previous_step_) {
+      const auto& u_n_vector = std::as_const(u_n).dofs().vector();
+      if (t != time_of_last_stage_
+          || !std::equal(u_n_vector.begin(), u_n_vector.end(), backup_vector.begin(), backup_vector.end()))
+        last_stage_of_previous_step_ = nullptr;
+    }
+    // keep a backup to be able to roll back a rejected step exactly
+    if (!last_stage_of_previous_step_)
+      u_backup_->dofs().vector() = u_n.dofs().vector();
+
     while (Dune::XT::Common::FloatCmp::gt(mixed_error, tol_)) {
       bool skip_error_computation = false;
       actual_dt *= time_step_scale_factor;
@@ -342,8 +362,7 @@ public:
           u_tmp_->dofs().vector().axpy(b_diff_[ii], stages_k_[ii]->dofs().vector());
         u_tmp_->dofs().vector() *= actual_dt * r_;
 
-        // calculate u at timestep n+1 (keep a backup to be able to roll back a rejected step exactly)
-        u_backup_->dofs().vector() = u_n.dofs().vector();
+        // calculate u at timestep n+1
         for (size_t ii = 0; ii < num_stages_; ++ii)
           u_n.dofs().vector().axpy(actual_dt * r_ * b_1_[ii], stages_k_[ii]->dofs().vector());
 
@@ -358,17 +377,21 @@ public:
         time_step_scale_factor =
             std::min(std::max(0.9 * std::pow(tol_ / mixed_error, 1.0 / 5.0), scale_factor_min_), scale_factor_max_);
 
-        if (mixed_error > tol_) // go back from u at timestep n+1 to timestep n
-          u_n.dofs().vector() = u_backup_->dofs().vector();
+        // go back from u at timestep n+1 to timestep n, only copy the entries since u_n may wrap external memory
+        if (mixed_error > tol_)
+          std::copy(backup_vector.begin(), backup_vector.end(), u_n.dofs().vector().begin());
       }
     } // while (mixed_error > tol_)
+
+    t += actual_dt;
+
     if (fsal_) {
       if (!last_stage_of_previous_step_)
         last_stage_of_previous_step_ = u_n.copy_as_discrete_function();
       last_stage_of_previous_step_->dofs().vector() = stages_k_[num_stages_ - 1]->dofs().vector();
+      u_backup_->dofs().vector() = u_n.dofs().vector();
+      time_of_last_stage_ = t;
     }
-
-    t += actual_dt;
 
     return actual_dt * time_step_scale_factor;
   } // ... step(...)
@@ -390,6 +413,7 @@ private:
   const size_t num_stages_;
   bool fsal_;
   std::unique_ptr<DiscreteFunctionType> last_stage_of_previous_step_;
+  RangeFieldType time_of_last_stage_{0.};
 }; // class AdaptiveRungeKuttaTimeStepper
 
 

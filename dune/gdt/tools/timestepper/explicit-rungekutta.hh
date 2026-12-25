@@ -16,6 +16,7 @@
 #ifndef DUNE_GDT_TIMESTEPPER_EXPLICIT_RUNGEKUTTA_HH
 #define DUNE_GDT_TIMESTEPPER_EXPLICIT_RUNGEKUTTA_HH
 
+#include <algorithm>
 #include <cmath>
 #include <utility>
 
@@ -295,6 +296,11 @@ public:
     assert(treshold > 0);
     // save current state (DiscreteFunction's copy constructor is deleted)
     const auto initial_u_n = u_n.copy_as_discrete_function();
+    // only copy the entries, since u_n may wrap external memory
+    const auto restore_initial_u_n = [&]() {
+      const auto& initial_vector = std::as_const(*initial_u_n).dofs().vector();
+      std::copy(initial_vector.begin(), initial_vector.end(), u_n.dofs().vector().begin());
+    };
     RangeFieldType initial_t = t;
     // start with initial dt
     RangeFieldType current_dt = initial_dt;
@@ -315,13 +321,13 @@ public:
         // if we are able to do max_steps_per_dt time steps with this dt, we accept this dt
         if (num_steps == max_steps_per_dt) {
           std::cout << "looks fine" << std::endl;
-          u_n.dofs().vector() = initial_u_n->dofs().vector();
+          restore_initial_u_n();
           t = initial_t;
           return std::make_pair(bool(true), current_dt);
         }
       }
       // if there was a value above threshold start over with smaller dt
-      u_n.dofs().vector() = initial_u_n->dofs().vector();
+      restore_initial_u_n();
       t = initial_t;
       current_dt /= dt_refinement_factor;
       ++num_refinements;

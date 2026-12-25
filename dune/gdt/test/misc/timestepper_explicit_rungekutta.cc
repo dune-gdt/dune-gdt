@@ -8,9 +8,11 @@
 #include <dune/xt/test/main.hxx> // <- this one has to come first (includes the config.h)!
 
 #include <cmath>
+#include <vector>
 
 #include <dune/xt/grid/grids.hh>
 #include <dune/xt/grid/gridprovider/cube.hh>
+#include <dune/xt/la/container/common/vector/dense.hh>
 
 #include <dune/gdt/discretefunction/default.hh>
 #include <dune/gdt/operators/identity.hh>
@@ -76,4 +78,35 @@ TEST_F(ExplicitRungeKuttaTimeStepperTest, find_suitable_dt_compiles_and_accepts_
   const auto result = stepper.find_suitable_dt(/*initial_dt=*/0.1);
   EXPECT_TRUE(result.first);
   EXPECT_DOUBLE_EQ(result.second, 0.1);
+}
+
+/// L(u) = u for all vector types.
+struct GenericIdentity
+{
+  template <class VectorType>
+  void apply(const VectorType& source, VectorType& range, const XT::Common::Parameter& /*param*/) const
+  {
+    range = source;
+  }
+}; // struct GenericIdentity
+
+/// find_suitable_dt has to restore the initial values in place, both after accepting and after rejecting a dt.
+TEST_F(ExplicitRungeKuttaTimeStepperTest, find_suitable_dt_keeps_writing_to_the_buffer_of_the_caller)
+{
+  using ExternalVectorType = XT::LA::CommonDenseVector<double>;
+  using ExternalDF = DiscreteFunction<ExternalVectorType, GV>;
+  std::vector<double> buffer(space_->mapper().size(), 1.);
+  ExternalVectorType external_vector(buffer.size(), buffer.data(), 1, true);
+  ExternalDF u(*space_, external_vector);
+  const GenericIdentity op;
+  ExplicitRungeKuttaTimeStepper<GenericIdentity, ExternalDF, TimeStepperMethods::explicit_euler> stepper(
+      op, u, /*r=*/-1.);
+  // unstable for dt > 2, thus 10 and 5 are rejected
+  const auto result = stepper.find_suitable_dt(/*initial_dt=*/10., /*dt_refinement_factor=*/2., /*treshold=*/100.);
+  EXPECT_TRUE(result.first);
+  EXPECT_DOUBLE_EQ(1.25, result.second);
+  EXPECT_EQ(buffer.data(), u.dofs().vector().data());
+  EXPECT_EQ(std::vector<double>(buffer.size(), 1.), buffer);
+  stepper.step(0.5, 0.5);
+  EXPECT_EQ(std::vector<double>(buffer.size(), 0.5), buffer);
 }
