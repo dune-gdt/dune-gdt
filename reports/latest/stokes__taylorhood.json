@@ -1,7 +1,7 @@
 {
  "meta": {
-  "date": "2026-12-25T02:15:55Z",
-  "git_revision": "be1d8e6fa6774f98fbb7cfd98b408285ddda1a34"
+  "date": "2026-12-25T17:56:23Z",
+  "git_revision": "ed0dee387a30a70f8164894a6c90229c766f917e"
  },
     "results": [
         {
@@ -19,8 +19,8 @@
             "epochIterations": 0,
             "warmup": 0,
             "relative": 0,
-            "median(elapsed)": 0.067498606,
-            "medianAbsolutePercentError(elapsed)": 0.0324485866695316,
+            "median(elapsed)": 0.056262717,
+            "medianAbsolutePercentError(elapsed)": 0.0330990151696268,
             "median(instructions)": 0,
             "medianAbsolutePercentError(instructions)": 0,
             "median(cpucycles)": 0,
@@ -28,11 +28,11 @@
             "median(pagefaults)": 0,
             "median(branchinstructions)": 0,
             "median(branchmisses)": 0,
-            "totalTime": 0.206160909,
+            "totalTime": 0.17195777,
             "measurements": [
                 {
                     "iterations": 1,
-                    "elapsed": 0.073285095,
+                    "elapsed": 0.061234913,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -42,7 +42,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 0.065377208,
+                    "elapsed": 0.05446014,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -52,7 +52,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 0.067498606,
+                    "elapsed": 0.056262717,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
