@@ -15,6 +15,7 @@
 
 #include <dune/xt/grid/gridprovider/cube.hh>
 #include <dune/xt/grid/functors/boundary-detector.hh>
+#include <dune/xt/grid/functors/bounding-box.hh>
 #include <dune/xt/grid/parallel/partitioning/ranged.hh>
 #include <dune/xt/grid/walker.hh>
 
@@ -232,4 +233,21 @@ TYPED_TEST(GridWalkerTest, boundaries)
 TYPED_TEST(GridWalkerTest, walker_to_walker)
 {
   this->check_walker_to_walker();
+}
+
+GTEST_TEST(MinMaxCoordinateFunctor, works_for_negative_coordinates)
+{
+  using GridType = Dune::YaspGrid<2, Dune::EquidistantOffsetCoordinates<double, 2>>;
+  const auto grid = make_cube_grid<GridType>(-3., -1., 4u);
+  for (const bool use_tbb : {false, true}) {
+    MinMaxCoordinateFunctor<typename GridType::LeafGridView> bounding_box;
+    auto walker = make_walker(grid.leaf_view());
+    walker.append(bounding_box);
+    walker.walk(use_tbb);
+    const auto result = bounding_box.result();
+    for (size_t ii = 0; ii < 2; ++ii) {
+      EXPECT_DOUBLE_EQ(-3., result.first[ii]);
+      EXPECT_DOUBLE_EQ(-1., result.second[ii]);
+    }
+  }
 }

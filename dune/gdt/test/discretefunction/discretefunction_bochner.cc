@@ -306,3 +306,13 @@ GTEST_TEST(discretefunction_bochner, visualize_uses_the_time_note_if_present)
   for (const auto& expected_file : expected_files)
     EXPECT_TRUE(boost::filesystem::exists(expected_file)) << "missing " << expected_file;
 }
+
+
+GTEST_TEST(discretefunction_bochner, time_interval_may_be_negative)
+{
+  auto grid = make_grid();
+  const auto spatial_space = make_finite_volume_space(grid.leaf_view());
+  const BS bochner_space(spatial_space, std::vector<double>{-3., -2.5, -2.});
+  EXPECT_DOUBLE_EQ(-3., bochner_space.time_interval().first);
+  EXPECT_DOUBLE_EQ(-2., bochner_space.time_interval().second);
+}

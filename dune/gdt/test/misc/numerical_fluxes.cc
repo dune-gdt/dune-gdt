@@ -91,3 +91,20 @@ TEST_F(EngquistOsherFluxTest, burgers_flux)
   EXPECT_NEAR(apply(burgers_flux, 1., -2., 1.), 2.5, 1e-14); // transonic shock, used to yield 0.5
   EXPECT_NEAR(apply(burgers_flux, 2., -2., 1.), 4., 1e-14); // <- used to yield 2.
 }
+
+TEST_F(EngquistOsherFluxTest, cubic_flux)
+{
+  // f(u) = u^3/3, f'(u) = u^2 >= 0: the flux has to reduce to the upwind value f(u) n for n = 1 (and f(v) n for n =
+  // -1). In contrast to the linear and the Burgers flux, f' is neither constant nor does it change its sign at 0.
+  const FluxType cubic_flux(
+      3,
+      [](const auto& u, const auto& /*param*/) { return u * u * u / 3.; },
+      "cubic",
+      {},
+      [](const auto& u, const auto& /*param*/) { return u * u; });
+  EXPECT_NEAR(apply(cubic_flux, 1., 0., 1.), 1. / 3., 1e-14);
+  EXPECT_NEAR(apply(cubic_flux, -1., 0., 1.), -1. / 3., 1e-14);
+  EXPECT_NEAR(apply(cubic_flux, -1., 2., 1.), -1. / 3., 1e-14);
+  EXPECT_NEAR(apply(cubic_flux, 0., 1., -1.), -1. / 3., 1e-14);
+  EXPECT_NEAR(apply(cubic_flux, 0., -1., -1.), 1. / 3., 1e-14);
+}

@@ -36,11 +36,6 @@ struct EstimateDtForDegenerateDataRangeTest : public ::testing::Test
 
   double estimate_dt_for_constant_state(const double value)
   {
-    auto grid_provider = XT::Grid::make_cube_grid<G>(0., 1., 4u);
-    auto grid_view = grid_provider.leaf_view();
-    const StateFunctionType constant_state(
-        0, [=](const auto& /*x*/, const auto& /*param*/) { return value; }, "constant_state");
-    const StateWrapperType state(constant_state);
     // linear flux f(u) = u, i.e. |f'| = 1, so the expected dt is 1 / (perimeter/volume * max|f'|) = h/2
     const XT::Functions::GenericFunction<1, 1, 1> flux(
         1,
@@ -48,6 +43,16 @@ struct EstimateDtForDegenerateDataRangeTest : public ::testing::Test
         "linear",
         {},
         []<class U>(const U& /*u*/, const auto& /*param*/) { return U(1.); });
+    return estimate_dt_for_constant_state(value, flux);
+  }
+
+  double estimate_dt_for_constant_state(const double value, const XT::Functions::GenericFunction<1, 1, 1>& flux)
+  {
+    auto grid_provider = XT::Grid::make_cube_grid<G>(0., 1., 4u);
+    auto grid_view = grid_provider.leaf_view();
+    const StateFunctionType constant_state(
+        0, [=](const auto& /*x*/, const auto& /*param*/) { return value; }, "constant_state");
+    const StateWrapperType state(constant_state);
     return estimate_dt_for_hyperbolic_system(grid_view, state, flux);
   }
 }; // struct EstimateDtForDegenerateDataRangeTest
@@ -68,4 +73,16 @@ TEST_F(EstimateDtForDegenerateDataRangeTest, constant_negative_state)
 {
   // used to construct a YaspGrid with an inverted bounding box [-1, -1.000001]
   EXPECT_NEAR(estimate_dt_for_constant_state(-1.), 0.125, 1e-10);
+}
+
+TEST_F(EstimateDtForDegenerateDataRangeTest, range_of_negative_states_does_not_include_zero)
+{
+  // f(u) = 3u + u^2/2, i.e. f'(-1) = 2, but f'(0) = 3
+  const XT::Functions::GenericFunction<1, 1, 1> flux(
+      2,
+      [](const auto& u, const auto& /*param*/) { return 3. * u + 0.5 * u * u; },
+      "increasing_derivative",
+      {},
+      []<class U>(const U& u, const auto& /*param*/) { return U(3.) + u; });
+  EXPECT_NEAR(estimate_dt_for_constant_state(-1., flux), 0.0625, 1e-6);
 }

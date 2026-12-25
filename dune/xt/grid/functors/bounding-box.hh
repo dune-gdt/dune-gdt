@@ -70,7 +70,7 @@ public:
   MinMaxCoordinateFunctor()
     : Propagator(this)
     , bounding_box_(
-          std::make_pair(VectorType(std::numeric_limits<D>::max()), VectorType(std::numeric_limits<D>::min())))
+          std::make_pair(VectorType(std::numeric_limits<D>::max()), VectorType(std::numeric_limits<D>::lowest())))
   {
   }
 
@@ -79,7 +79,7 @@ public:
   void prepare() final
   {
     bounding_box_ =
-        std::make_pair(VectorType(std::numeric_limits<D>::max()), VectorType(std::numeric_limits<D>::min()));
+        std::make_pair(VectorType(std::numeric_limits<D>::max()), VectorType(std::numeric_limits<D>::lowest()));
   }
 
   void apply_local(const typename BaseType::ElementType& element) final

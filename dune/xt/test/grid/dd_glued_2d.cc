@@ -153,4 +153,23 @@ TYPED_TEST(GluedDdGridTest, walk_coupling_views)
   this->walk_coupling_views();
 }
 
+
+// The local grid of each macro element has to cover exactly this element, wherever it is.
+GTEST_TEST(GluedDdGrid, local_grids_cover_macro_elements_with_negative_coordinates)
+{
+  using GridType = YaspGrid<2, EquidistantOffsetCoordinates<double, 2>>;
+  auto macro_grid = make_cube_grid<GridType>(-3., -1., 2u);
+  const DD::Glued<GridType, GridType, Layers::leaf> dd_grid(macro_grid);
+  for (auto&& macro_element : elements(dd_grid.macro_grid_view())) {
+    // without any refinement, there is a single local element
+    const auto local_view = dd_grid.local_grid(macro_element).leaf_view();
+    ASSERT_EQ(1, local_view.size(0));
+    const auto local_element = *local_view.template begin<0>();
+    ASSERT_EQ(macro_element.geometry().corners(), local_element.geometry().corners());
+    for (int cc = 0; cc < macro_element.geometry().corners(); ++cc)
+      for (size_t ii = 0; ii < 2; ++ii)
+        EXPECT_DOUBLE_EQ(macro_element.geometry().corner(cc)[ii], local_element.geometry().corner(cc)[ii]);
+  }
+}
+
 #endif // HAVE_DUNE_GRID_GLUE
