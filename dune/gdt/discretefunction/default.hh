@@ -93,7 +93,7 @@ public:
 
 protected:
   /// Shares ownership of the vector with all copies, \sa DiscreteFunction.
-  ConstDiscreteFunction(const SpaceType& spc, std::shared_ptr<const VectorType> vector, const std::string nm)
+  ConstDiscreteFunction(const SpaceType& spc, std::shared_ptr<const VectorType> vector, const std::string& nm)
     : space_(spc)
     , shared_vector_(std::move(vector))
     , dofs_(space_.mapper(), *shared_vector_)
