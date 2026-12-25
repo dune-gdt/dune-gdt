@@ -120,3 +120,51 @@ GTEST_TEST(discrete_function, const_discrete_function_from_vector)
   for (size_t ii = 0; ii < n; ++ii)
     EXPECT_DOUBLE_EQ(3., u.dofs().vector().get_entry(ii));
 }
+
+
+// Copies made as a (const) discrete function or grid function reference the DoFs of the original. If the original owns
+// them, the copies have to keep them alive.
+GTEST_TEST(discrete_function, copies_outlive_the_original)
+{
+  auto grid = XT::Grid::make_cube_grid<G>(0., 1., 16u);
+  auto grid_view = grid.leaf_view();
+  const auto space = make_continuous_lagrange_space(grid_view, 1);
+  const auto n = space.mapper().size();
+
+  const auto grid_function_copy = make_discrete_function(space, V(n, 3.)).copy_as_grid_function();
+  const auto const_copy =
+      std::as_const(*make_discrete_function(space, V(n, 4.)).copy_as_discrete_function()).copy_as_discrete_function();
+  const XT::Functions::GridFunction<E> converted(make_discrete_function(space, V(n, 5.)));
+  // reuses the memory of the original DoFs, if they were freed
+  const std::vector<V> others(4, V(n, 17.));
+
+  auto local_converted = converted.local_function();
+  for (size_t ii = 0; ii < n; ++ii) {
+    ASSERT_DOUBLE_EQ(3., grid_function_copy->dofs().vector().get_entry(ii));
+    ASSERT_DOUBLE_EQ(4., const_copy->dofs().vector().get_entry(ii));
+  }
+  for (auto&& element : elements(grid_view)) {
+    local_converted->bind(element);
+    ASSERT_NEAR(5., local_converted->evaluate({0.5, 0.5})[0], 1e-14);
+  }
+}
+
+
+// Copies of a function which only references its DoFs still see changes to them.
+GTEST_TEST(discrete_function, copies_reference_the_dofs_of_the_original)
+{
+  auto grid = XT::Grid::make_cube_grid<G>();
+  auto grid_view = grid.leaf_view();
+  const auto space = make_continuous_lagrange_space(grid_view, 1);
+
+  V vector(space.mapper().size(), 3.);
+  auto referencing = make_discrete_function(space, vector);
+  auto owning = make_discrete_function<V>(space);
+  const auto copy_of_referencing = referencing.copy_as_grid_function();
+  const auto copy_of_owning = owning.copy_as_grid_function();
+  vector.set_entry(0, 1.);
+  owning.dofs().vector().set_entry(0, 2.);
+  EXPECT_EQ(&vector, &copy_of_referencing->dofs().vector());
+  EXPECT_DOUBLE_EQ(1., copy_of_referencing->dofs().vector().get_entry(0));
+  EXPECT_DOUBLE_EQ(2., copy_of_owning->dofs().vector().get_entry(0));
+}

@@ -13,6 +13,7 @@
 
 #include <dune/xt/test/main.hxx> // <- this one has to come first (includes the config.h)!
 
+#include <dune/xt/common/parallel/threadmanager.hh>
 #include <dune/xt/grid/grids.hh>
 #include <dune/xt/grid/gridprovider/cube.hh>
 #include <dune/xt/la/container/istl.hh>
@@ -116,4 +117,19 @@ GTEST_TEST(operators_matrix, jacobian_returns_the_matrix)
   // the jacobian of a linear matrix operator is the matrix itself (scaling == 1)
   for (size_t ii = 0; ii < n; ++ii)
     EXPECT_DOUBLE_EQ(matrix.get_entry(ii, ii), jac_matrix.get_entry(ii, ii));
+}
+
+
+// A matrix without any mutexes would not be protected at all, if it is assembled in parallel later on.
+GTEST_TEST(operators_matrix, created_matrices_always_have_a_mutex)
+{
+  auto& thread_manager = XT::Common::threadManager();
+  const auto previous_max_threads = thread_manager.max_threads();
+  thread_manager.set_max_threads(0);
+  const auto num_mutexes = GDT::internal::assembly_num_mutexes();
+  thread_manager.set_max_threads(3);
+  const auto num_mutexes_for_three_threads = GDT::internal::assembly_num_mutexes();
+  thread_manager.set_max_threads(previous_max_threads);
+  EXPECT_EQ(1u, num_mutexes);
+  EXPECT_EQ(3u, num_mutexes_for_three_threads);
 }

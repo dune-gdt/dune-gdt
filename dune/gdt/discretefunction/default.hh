@@ -18,6 +18,9 @@
 #ifndef DUNE_GDT_DISCRETEFUNCTION_DEFAULT_HH
 #define DUNE_GDT_DISCRETEFUNCTION_DEFAULT_HH
 
+#include <memory>
+#include <utility>
+
 #include <dune/xt/common/memory.hh>
 
 #include <dune/xt/grid/type_traits.hh>
@@ -50,6 +53,9 @@ struct AssertArgumentsOfConstDiscreteFunction
 
 /**
  * \brief Read-only discrete function, a grid function defined by a space and an immutable DoF vector.
+ *
+ * \note Copies reference the same DoF vector (and space). A DoF vector owned by a DiscreteFunction is kept alive by its
+ *       copies, any other one (and the space) has to outlive them.
  */
 template <class Vector, class GridView, size_t range_dim = 1, size_t range_dim_cols = 1, class RangeField = double>
 class ConstDiscreteFunction
@@ -85,6 +91,17 @@ public:
   {
   }
 
+protected:
+  /// Shares ownership of the vector with all copies, \sa DiscreteFunction.
+  ConstDiscreteFunction(const SpaceType& spc, std::shared_ptr<const VectorType> vector, const std::string nm)
+    : space_(spc)
+    , shared_vector_(std::move(vector))
+    , dofs_(space_.mapper(), *shared_vector_)
+    , name_(nm)
+  {
+  }
+
+public:
   ConstDiscreteFunction(const ThisType&) = default;
 
   ConstDiscreteFunction(ThisType&&) noexcept = default;
@@ -183,6 +200,7 @@ protected:
   const SpaceType& space_;
 
 private:
+  const std::shared_ptr<const VectorType> shared_vector_; // empty if the vector is only referenced
   const ConstDofVectorType dofs_;
   const std::string name_;
 }; // class ConstDiscreteFunction
@@ -230,16 +248,12 @@ public:
   }
 
   DiscreteFunction(const SpaceType& spc, VectorType&& vector, const std::string nm = "DiscreteFunction")
-    : VectorStorage(new VectorType(std::move(vector)))
-    , BaseType(spc, VectorStorage::access(), nm)
-    , dofs_(space_.mapper(), VectorStorage::access())
+    : DiscreteFunction(spc, std::make_shared<VectorType>(std::move(vector)), nm)
   {
   }
 
   explicit DiscreteFunction(const SpaceType& spc, const std::string nm = "DiscreteFunction")
-    : VectorStorage(new VectorType(spc.mapper().size(), 0.))
-    , BaseType(spc, VectorStorage::access(), nm)
-    , dofs_(space_.mapper(), VectorStorage::access())
+    : DiscreteFunction(spc, std::make_shared<VectorType>(spc.mapper().size(), 0.), nm)
   {
   }
 
@@ -290,6 +304,13 @@ public:
   }
 
 private:
+  DiscreteFunction(const SpaceType& spc, std::shared_ptr<VectorType> vector, const std::string& nm)
+    : VectorStorage(vector)
+    , BaseType(spc, vector, nm)
+    , dofs_(space_.mapper(), VectorStorage::access())
+  {
+  }
+
   using BaseType::space_;
   DofVectorType dofs_;
 }; // class DiscreteFunction

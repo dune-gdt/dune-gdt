@@ -330,8 +330,9 @@ public:
   void finalize_imp()
   {
     Reduction reduce;
-    // all thread-local copies share base_, so the read-modify-write has to be serialized via the base's mutex
-    const std::scoped_lock guard(base_->mutex_);
+    // all thread-local copies share base_, so the read-modify-write has to be serialized via the base's mutex (which
+    // may be hidden by a member of Imp)
+    const std::scoped_lock guard(static_cast<ThreadResultPropagator&>(*base_).mutex_);
     base_->set_result(reduce(base_->result(), imp_->result()));
   }
 

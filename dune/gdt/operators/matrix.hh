@@ -17,6 +17,8 @@
 #ifndef DUNE_GDT_OPERATORS_MATRIX_HH
 #define DUNE_GDT_OPERATORS_MATRIX_HH
 
+#include <algorithm>
+
 #include <dune/xt/common/memory.hh>
 #include <dune/xt/common/parallel/threadmanager.hh>
 #include <dune/xt/common/type_traits.hh>
@@ -644,10 +646,11 @@ namespace internal {
 
 
 //! Stripe the entry-wise locks of an assembled matrix over the available threads (\sa XT::LA::internal::LockGuard),
-//! instead of serializing all threads' writes through the single default mutex.
+//! instead of serializing all threads' writes through the single default mutex. At least one, since a matrix without
+//! any mutexes is not protected at all.
 inline size_t assembly_num_mutexes()
 {
-  return XT::Common::threadManager().max_threads();
+  return std::max(XT::Common::threadManager().max_threads(), size_t(1));
 }
 
 
