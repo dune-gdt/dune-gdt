@@ -254,9 +254,6 @@ public:
     fsal_ = Dune::XT::Common::FloatCmp::eq(c_[0], 0.) && Dune::XT::Common::FloatCmp::eq(c_[num_stages_ - 1], 1.);
     for (size_t jj = 0; jj < num_stages_; ++jj)
       fsal_ = fsal_ && Dune::XT::Common::FloatCmp::eq(A_[num_stages_ - 1][jj], b_1_[jj]);
-    // The last stage was evaluated with the dt of the previous step.
-    if constexpr (requires { op_.parameter_type().has_key("dt"); })
-      fsal_ = fsal_ && !op_.parameter_type().has_key("dt");
   } // constructor AdaptiveRungeKuttaTimeStepper
 
   using BaseType::current_solution;
@@ -309,6 +306,10 @@ public:
     auto& t = current_time();
     auto& u_n = current_solution();
 
+    // The last stage was evaluated with the dt of the previous step. Checked in each step, since local operators may be
+    // added to op_ at any time.
+    if (operator_depends_on_dt())
+      last_stage_of_previous_step_ = nullptr;
     // After an accepted step, u_backup_ holds the solution the last stage was evaluated for (see below).
     const auto& backup_vector = std::as_const(*u_backup_).dofs().vector();
     if (last_stage_of_previous_step_) {
@@ -397,6 +398,14 @@ public:
   } // ... step(...)
 
 private:
+  bool operator_depends_on_dt() const
+  {
+    if constexpr (requires { op_.parameter_type().has_key("dt"); })
+      return op_.parameter_type().has_key("dt");
+    else
+      return false;
+  }
+
   const OperatorType& op_;
   const RangeFieldType r_;
   const RangeFieldType tol_;

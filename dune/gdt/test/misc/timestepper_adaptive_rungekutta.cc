@@ -136,16 +136,26 @@ struct CountingOperator
 
   void apply(const VectorType& source, VectorType& range, const XT::Common::Parameter& param) const
   {
-    ++num_applications;
+    ++num_applications_;
     range = source;
     range *= 1. + param.get("t")[0] + dt_factor_ * param.get("dt")[0];
   }
 
-  mutable size_t num_applications{0};
+  void make_dependent_on_dt()
+  {
+    dt_factor_ = 1.;
+    parameter_type_ = XT::Common::ParameterType({{"t", 1}, {"dt", 1}});
+  }
+
+  size_t num_applications() const
+  {
+    return num_applications_;
+  }
 
 private:
-  const double dt_factor_;
-  const XT::Common::ParameterType parameter_type_;
+  mutable size_t num_applications_{0};
+  double dt_factor_;
+  XT::Common::ParameterType parameter_type_;
 }; // struct CountingOperator
 
 /// Takes a single step starting from the given state, without any history.
@@ -184,10 +194,10 @@ TEST_F(AdaptiveRungeKuttaTimeStepperTest, last_stage_is_reused_if_nothing_change
   u.dofs().vector() = 1.;
   AdaptiveRungeKuttaTimeStepper<CountingOperator<V>, DF> stepper(op, u, /*r=*/-1., /*t_0=*/0., /*tol=*/1e-2);
   stepper.step(0.1, 0.1);
-  EXPECT_EQ(7u, op.num_applications);
+  EXPECT_EQ(7u, op.num_applications());
   const double u_1 = u.dofs().vector()[0];
   stepper.step(0.2, 0.2);
-  EXPECT_EQ(7u + 6u, op.num_applications);
+  EXPECT_EQ(7u + 6u, op.num_applications());
   EXPECT_DOUBLE_EQ(single_step(*space_, op, u_1, 0.1, 0.2), u.dofs().vector()[0]);
 }
 
@@ -222,6 +232,20 @@ TEST_F(AdaptiveRungeKuttaTimeStepperTest, last_stage_is_not_reused_if_operator_d
   DF u(*space_);
   u.dofs().vector() = 1.;
   AdaptiveRungeKuttaTimeStepper<CountingOperator<V>, DF> stepper(op, u, /*r=*/-1., /*t_0=*/0., /*tol=*/1e-2);
+  stepper.step(0.1, 0.1);
+  const double u_1 = u.dofs().vector()[0];
+  stepper.step(0.2, 0.2);
+  EXPECT_DOUBLE_EQ(single_step(*space_, op, u_1, 0.1, 0.2), u.dofs().vector()[0]);
+}
+
+/// Local operators may be added to an operator after the time stepper was created.
+TEST_F(AdaptiveRungeKuttaTimeStepperTest, last_stage_is_not_reused_if_operator_depends_on_dt_later_on)
+{
+  CountingOperator<V> op;
+  DF u(*space_);
+  u.dofs().vector() = 1.;
+  AdaptiveRungeKuttaTimeStepper<CountingOperator<V>, DF> stepper(op, u, /*r=*/-1., /*t_0=*/0., /*tol=*/1e-2);
+  op.make_dependent_on_dt();
   stepper.step(0.1, 0.1);
   const double u_1 = u.dofs().vector()[0];
   stepper.step(0.2, 0.2);
