@@ -337,9 +337,7 @@ public:
         for (size_t jj = 0; jj < ii; ++jj)
           u_tmp_->dofs().vector().axpy(actual_dt * r_ * A_[ii][jj], stages_k_[jj]->dofs().vector());
         try {
-          op_.apply(u_tmp_->dofs().vector(),
-                    stages_k_[ii]->dofs().vector(),
-                    XT::Common::Parameter({{"t", {t + actual_dt * c_[ii]}}, {"dt", {actual_dt}}}));
+          apply_operator(u_tmp_->dofs().vector(), stages_k_[ii]->dofs().vector(), t + actual_dt * c_[ii], actual_dt);
         } catch (const Dune::MathError&) {
           mixed_error = 1e10;
           skip_error_computation = true;
@@ -398,6 +396,19 @@ public:
   } // ... step(...)
 
 private:
+  /// Operators either take a Parameter with "t" and "dt" or only the time as a number.
+  template <class SourceVectorType, class RangeVectorType>
+  void apply_operator(const SourceVectorType& source,
+                      RangeVectorType& range,
+                      const RangeFieldType time,
+                      const RangeFieldType dt) const
+  {
+    if constexpr (requires(const XT::Common::Parameter& param) { op_.apply(source, range, param); })
+      op_.apply(source, range, XT::Common::Parameter({{"t", {time}}, {"dt", {dt}}}));
+    else
+      op_.apply(source, range, time);
+  }
+
   bool operator_depends_on_dt() const
   {
     if constexpr (requires { op_.parameter_type().has_key("dt"); })

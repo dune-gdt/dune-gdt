@@ -251,3 +251,28 @@ TEST_F(AdaptiveRungeKuttaTimeStepperTest, last_stage_is_not_reused_if_operator_d
   stepper.step(0.2, 0.2);
   EXPECT_DOUBLE_EQ(single_step(*space_, op, u_1, 0.1, 0.2), u.dofs().vector()[0]);
 }
+
+
+/// L(u, t) = t * u, takes the time as a number
+template <class VectorType>
+struct ScalarTimeOperator
+{
+  void apply(const VectorType& source, VectorType& range, const double time) const
+  {
+    range = source;
+    range *= time;
+  }
+};
+
+TEST_F(AdaptiveRungeKuttaTimeStepperTest, accepts_operators_with_scalar_time)
+{
+  const ScalarTimeOperator<V> op;
+  DF u(*space_);
+  for (size_t ii = 0; ii < space_->mapper().size(); ++ii)
+    u.dofs().vector()[ii] = 1.;
+  AdaptiveRungeKuttaTimeStepper<ScalarTimeOperator<V>, DF> stepper(op, u, /*r=*/-1., /*t_0=*/0., /*tol=*/1e-8);
+  stepper.solve(/*t_end=*/1., /*initial_dt=*/0.1, /*num_save_steps=*/size_t(-1), /*num_output_steps=*/0);
+  // u' = -t * u, u(0) = 1
+  for (size_t ii = 0; ii < space_->mapper().size(); ++ii)
+    EXPECT_NEAR(stepper.current_solution().dofs().vector()[ii], std::exp(-0.5), 1e-6);
+}
