@@ -72,6 +72,9 @@ public:
     return ret;
   } // ... types()
 
+  /// \note The option post_check_solves_system refers to the whole system. The solves with A can be checked
+  /// individually
+  ///       by setting this option in the sub-configuration inner_solver, which holds the options for these solves.
   static XT::Common::Configuration options(const std::string& type = "")
   {
     const std::string tp = !type.empty() ? type : types()[0];
@@ -176,7 +179,7 @@ public:
           opts.has_sub("inner_solver") ? opts.sub("inner_solver")
                                        : XT::LA::SolverOptions<Matrix, CommunicatorType>::options(
                                              type == "cg_direct_schurcomplement" ? "" : "cg"));
-      schur_complement_op.A_inv().apply(f, Ainv_f);
+      apply_A_inv(schur_complement_op, f, Ainv_f);
       B2_.mtv(Ainv_f, rhs_p);
       rhs_p -= g;
 
@@ -190,12 +193,58 @@ public:
       // Now solve u = A^{-1}(f - B1 p)
       auto rhs_u = f;
       rhs_u -= B1_ * p;
-      schur_complement_op.A_inv().apply(rhs_u, u);
+      apply_A_inv(schur_complement_op, rhs_u, u);
     }
 #endif // HAVE_DUNE_ISTL
+    post_check(f, g, u, p, opts);
   } // ... apply(...)
 
 private:
+#if HAVE_DUNE_ISTL
+  static void apply_A_inv(const SchurComplementOperator<Vector, Matrix, CommunicatorType>& schur_complement_op,
+                          const Vector& rhs,
+                          Vector& solution)
+  {
+    // avoid calling the dune-istl CG solver with an initial defect of 0, see SchurComplementOperator::apply
+    if (XT::Common::is_zero(rhs.two_norm()))
+      solution *= 0.;
+    else
+      schur_complement_op.apply_A_inv(rhs, solution);
+  }
+#endif // HAVE_DUNE_ISTL
+
+  /// Checks that (u, p) solves the whole system, if requested by the option post_check_solves_system.
+  void post_check(
+      const Vector& f, const Vector& g, const Vector& u, const Vector& p, const Common::Configuration& opts) const
+  {
+    const auto threshold = opts.get("post_check_solves_system", 0.);
+    if (!(threshold > 0.))
+      return;
+    // A u + B1 p - f
+    auto residual_u = f;
+    auto B1_p = f;
+    A_.mv(u, residual_u);
+    B1_.mv(p, B1_p);
+    residual_u += B1_p;
+    residual_u -= f;
+    // B2^T u + C p - g
+    auto residual_p = g;
+    auto C_p = g;
+    B2_.mtv(u, residual_p);
+    C_.mv(p, C_p);
+    residual_p += C_p;
+    residual_p -= g;
+    for (const auto& sup_norm : {residual_u.sup_norm(), residual_p.sup_norm()})
+      DUNE_THROW_IF(!(sup_norm <= threshold), // also catches nan
+                    Exceptions::linear_solver_failed_bc_the_solution_does_not_solve_the_system,
+                    "The computed solution does not solve the saddle point system and you requested checking (see "
+                    "options below)!\n"
+                        << "If you want to disable this check, set 'post_check_solves_system = 0' in the options.\n\n"
+                        << "  residual.sup_norm() = " << sup_norm << "\n\n"
+                        << "Those were the given options:\n\n"
+                        << opts);
+  } // ... post_check(...)
+
   const Matrix& A_;
   const Matrix& B1_;
   const Matrix& B2_;

@@ -9,6 +9,7 @@
 
 #include <dune/xt/test/main.hxx> // <- this one has to come first (includes the config.h)!
 
+#include <dune/xt/functions/generic/flux-function.hh>
 #include <dune/xt/functions/generic/function.hh>
 #include <dune/xt/grid/grids.hh>
 #include <dune/xt/grid/gridprovider/cube.hh>
@@ -46,7 +47,8 @@ struct EngquistOsherFluxTest : public ::testing::Test
     ASSERT_DOUBLE_EQ(normal_[0], 1.); // intersections of the first element are visited first
   }
 
-  double apply(const FluxType& flux, const double u, const double v, const double n) const
+  template <class F>
+  double apply(const F& flux, const double u, const double v, const double n) const
   {
     NumericalFluxType numerical_flux(flux);
     numerical_flux.bind(*inner_intersection_);
@@ -107,4 +109,24 @@ TEST_F(EngquistOsherFluxTest, cubic_flux)
   EXPECT_NEAR(apply(cubic_flux, -1., 2., 1.), -1. / 3., 1e-14);
   EXPECT_NEAR(apply(cubic_flux, 0., 1., -1.), -1. / 3., 1e-14);
   EXPECT_NEAR(apply(cubic_flux, 0., -1., -1.), 1. / 3., 1e-14);
+}
+
+TEST_F(EngquistOsherFluxTest, element_dependent_flux)
+{
+  // f(u) = a u, where a = 1 on the inside and a = 3 on the outside element
+  using ElementFluxType = XT::Functions::GenericFluxFunction<XT::Grid::extract_entity_t<GV>, 1, 1, 1>;
+  double a = 0.;
+  const ElementFluxType flux(
+      1,
+      [&](const auto& element) { a = element.geometry().center()[0] < 0.5 ? 1. : 3.; },
+      typename ElementFluxType::GenericEvaluateFunctionType(
+          [&](const auto& /*x*/, const auto& u, const auto& /*param*/) { return a * u; }),
+      {},
+      "element_dependent",
+      typename ElementFluxType::GenericJacobianFunctionType(
+          [&](const auto& /*x*/, const auto& /*u*/, const auto& /*param*/) {
+            return typename ElementFluxType::JacobianRangeReturnType(a);
+          }));
+  EXPECT_NEAR(apply(flux, 2., 5., 1.), 2., 1e-14);
+  EXPECT_NEAR(apply(flux, 2., 5., -1.), -15., 1e-14);
 }

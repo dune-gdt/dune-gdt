@@ -110,3 +110,21 @@ TEST_F(ExplicitRungeKuttaTimeStepperTest, find_suitable_dt_keeps_writing_to_the_
   stepper.step(0.5, 0.5);
   EXPECT_EQ(std::vector<double>(buffer.size(), 0.5), buffer);
 }
+
+TEST_F(ExplicitRungeKuttaTimeStepperTest, time_steps_only_match_save_times_if_something_is_saved)
+{
+  const auto solve = [&](const bool save_solution) {
+    DF initial_values(*space_);
+    for (size_t ii = 0; ii < space_->mapper().size(); ++ii)
+      initial_values.dofs().vector()[ii] = 1.;
+    ExplicitRungeKuttaTimeStepper<OperatorType, DF, TimeStepperMethods::explicit_euler> stepper(
+        *op_, initial_values, /*r=*/-1.);
+    stepper.solve(/*t_end=*/1., /*initial_dt=*/0.25, /*num_save_steps=*/10, /*num_output_steps=*/0, save_solution);
+    EXPECT_DOUBLE_EQ(1., stepper.current_time());
+    EXPECT_EQ(save_solution ? 11 : 0, stepper.solution().size());
+    return stepper.current_solution().dofs().vector()[0];
+  };
+  // each step of length dt multiplies the solution by 1 - dt
+  EXPECT_DOUBLE_EQ(std::pow(1. - 0.25, 4), solve(false));
+  EXPECT_NEAR(std::pow(1. - 0.1, 10), solve(true), 1e-14);
+}
