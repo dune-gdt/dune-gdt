@@ -41,7 +41,7 @@ can serve as a `dune-gdt` coefficient function.
 
 * `GenericFunction` is evaluated in *global* (physical) coordinates, like `ExpressionFunction`.
 * `GenericGridFunction` is evaluated *locally*, in reference-element coordinates, and additionally
-  supports a `post_bind` callback invoked once per element during the grid walk -- so the function
+  supports a `post_bind` callback invoked with the element before it is evaluated there -- so the function
   can depend on the element itself (its index, its center, ...), not just on the point being
   evaluated.
 
@@ -149,7 +149,7 @@ if HAVE_GENERIC_FUNCTION:
 A `GenericFunction` can only see the (global) evaluation point, so it cannot depend on *which*
 element it is being evaluated on -- e.g. to implement a piecewise-constant "checkerboard"
 coefficient without going through `dune.xt.functions.CheckerboardFunction`. `GenericGridFunction`'s
-`post_bind` callback is invoked once whenever the grid walk moves to a new element, before any
+`post_bind` callback is invoked whenever the grid walk moves to a new element, before any
 `evaluate` calls on that element, so we can look up a per-element value there and stash it in a
 Python closure for `evaluate` to read:
 
@@ -192,6 +192,30 @@ if HAVE_GENERIC_FUNCTION:
         grid, kappa_checkerboard, f_expression, penalty_parameter=16
     )
     _ = visualize_function(u_h_checkerboard)
+```
+
+On the edges between two elements, the IPDG scheme evaluates the diffusion on both sides. The function
+then calls `post_bind` again whenever the evaluation switches from one side to the other, so `evaluate`
+always finds the value of the right element. (`post_bind` may thus be called several times per element
+and should not, e.g., count the elements.) To check this, we compare with the same diffusion, given as a
+piecewise constant discrete function:
+
+```{code-cell}
+if HAVE_GENERIC_FUNCTION:
+    from dune.gdt import DiscreteFunction, FiniteVolumeSpace
+
+    fv_space = FiniteVolumeSpace(grid)
+    kappa_fv = DiscreteFunction(fv_space, name="kappa_fv")
+    for ii, center in enumerate(np.array(fv_space.interpolation_points(), copy=False)):
+        cell = np.minimum((center * 2).astype(int), 1)
+        kappa_fv.dofs.vector[ii] = checkerboard_values[np.ravel_multi_index(tuple(cell), (2, 2))]
+
+    u_h_fv = discretize_elliptic_ipdg_dirichlet_zero(grid, kappa_fv, f_expression, penalty_parameter=16)
+    max_difference = np.abs(
+        np.array(u_h_checkerboard.dofs.vector, copy=False) - np.array(u_h_fv.dofs.vector, copy=False)
+    ).max()
+    print(f"max |dofs_checkerboard - dofs_fv| = {max_difference:.3e}")
+    assert max_difference < 1e-12
 ```
 
 ```{note}

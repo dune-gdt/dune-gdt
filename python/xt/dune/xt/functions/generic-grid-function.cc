@@ -33,7 +33,7 @@ namespace Dune::XT::Functions::bindings {
 
 
 // Binds Functions::GenericGridFunction, evaluated *locally* on each element (in reference-element
-// coordinates), with an optional post_bind callback invoked once per element during a grid walk
+// coordinates), with an optional post_bind callback invoked before the evaluation on an element
 // (giving Python access to e.g. the element's geometry.center() or index, for element-dependent
 // coefficients that GenericFunction's purely global evaluate cannot express). As with
 // GenericFunction (generic-function.cc), the evaluate/post_bind/jacobian callbacks are plain

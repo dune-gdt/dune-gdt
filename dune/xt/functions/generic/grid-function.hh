@@ -22,8 +22,10 @@
 #include <dune/common/typetraits.hh>
 
 #include <dune/xt/common/exceptions.hh>
+#include <dune/xt/common/parallel/threadstorage.hh>
 #include <dune/xt/functions/interfaces/grid-function.hh>
 #include <dune/xt/functions/type_traits.hh>
+#include <memory>
 #include <utility>
 
 namespace Dune::XT::Functions {
@@ -53,6 +55,12 @@ namespace Dune::XT::Functions {
  *        x^p function in one dimension, this would be p x^{p-1}). The jacobian(...) method of the
  *        LocalGenericGridFunction will do the transformation for you and return the jacobian on the actual grid
  *        element.
+ *
+ *        An optional post_bind function is called with the element before the other functions are called on it, e.g. to
+ *        prepare data which these functions share with it. All local functions use the same post_bind function, but
+ *        several of them may be bound to different elements at the same time (e.g. to both sides of an intersection).
+ *        It is thus called again whenever the evaluation switches between local functions in the same thread. If the
+ *        function is evaluated in several threads, the shared data has to be kept per thread.
  */
 template <class E, size_t r = 1, size_t rC = 1, class R = double>
 class GenericGridFunction : public GridFunctionInterface<E, r, rC, R>
@@ -65,6 +73,9 @@ public:
   using typename BaseType::LocalFunctionType;
 
 private:
+  /// The local function post_bind was last called for (only used for comparison, may no longer exist)
+  using LastPreparedType = Common::PerThreadValue<const void*>;
+
   class LocalGenericGridFunction : public ElementFunctionInterface<E, r, rC, R>
   {
     using BaseType = ElementFunctionInterface<E, r, rC, R>;
@@ -92,26 +103,32 @@ private:
                              GenericEvaluateFunctionType evaluate_func,
                              const Common::ParameterType& param_type,
                              GenericJacobianFunctionType jacobian_func,
-                             GenericDerivativeFunctionType derivative_func)
+                             GenericDerivativeFunctionType derivative_func,
+                             std::shared_ptr<LastPreparedType> last_prepared)
       : BaseType(param_type)
       , order_(std::move(order_func))
       , post_bind_(std::move(post_bind_func))
       , evaluate_(std::move(evaluate_func))
       , jacobian_(std::move(jacobian_func))
       , derivative_(std::move(derivative_func))
+      , last_prepared_(std::move(last_prepared))
     {
     }
 
   protected:
     void post_bind(const ElementType& element) final
     {
+      if (!post_bind_)
+        return;
       post_bind_(element);
+      **last_prepared_ = this;
     }
 
   public:
     int order(const XT::Common::Parameter& param = {}) const final
     {
       auto parsed_param = this->parse_parameter(param);
+      ensure_prepared();
       return order_(parsed_param);
     }
 
@@ -119,6 +136,7 @@ private:
                              const Common::Parameter& param = {}) const final
     {
       auto parsed_param = this->parse_parameter(param);
+      ensure_prepared();
       return evaluate_(point_in_local_coordinates, parsed_param);
     }
 
@@ -126,6 +144,7 @@ private:
                                        const Common::Parameter& param = {}) const final
     {
       auto parsed_param = this->parse_parameter(param);
+      ensure_prepared();
       auto local_jacobian = jacobian_(point_in_local_coordinates, parsed_param);
       const auto J_inv_T = this->element().geometry().jacobianInverseTransposed(point_in_local_coordinates);
       DerivativeRangeReturnType global_jacobian;
@@ -148,15 +167,26 @@ private:
                  "This function should also transform the derivatives (like the jacobian method), go ahead and "
                  "implement if you want to use this method!");
       auto parsed_param = this->parse_parameter(param);
+      ensure_prepared();
       return derivative_(alpha, point_in_local_coordinates, parsed_param);
     }
 
   private:
+    /// Calls post_bind_ again, if it was called for another local function in this thread since.
+    void ensure_prepared() const
+    {
+      if (!post_bind_ || !this->is_bound_ || **last_prepared_ == this)
+        return;
+      post_bind_(this->element());
+      **last_prepared_ = this;
+    }
+
     const GenericOrderFunctionType order_;
     const GenericPostBindFunctionType post_bind_;
     const GenericEvaluateFunctionType evaluate_;
     const GenericJacobianFunctionType jacobian_;
     const GenericDerivativeFunctionType derivative_;
+    const std::shared_ptr<LastPreparedType> last_prepared_;
   }; // class LocalGenericGridFunction
 
 public:
@@ -234,7 +264,7 @@ public:
   std::unique_ptr<LocalFunctionType> local_function() const final
   {
     return std::make_unique<LocalGenericGridFunction>(
-        order_, post_bind_, evaluate_, this->parameter_type(), jacobian_, derivative_);
+        order_, post_bind_, evaluate_, this->parameter_type(), jacobian_, derivative_, last_prepared_);
   }
 
   /**
@@ -250,7 +280,7 @@ public:
 
   static GenericPostBindFunctionType default_post_bind_function()
   {
-    return [](const ElementType& /*element*/) {};
+    return {}; // nothing to do
   }
 
   static GenericEvaluateFunctionType default_evaluate_function()
@@ -295,6 +325,8 @@ private:
   const std::string name_;
   const GenericJacobianFunctionType jacobian_;
   const GenericDerivativeFunctionType derivative_;
+  // shared with all copies, since these share the data prepared by post_bind_ as well
+  const std::shared_ptr<LastPreparedType> last_prepared_{std::make_shared<LastPreparedType>(nullptr)};
 }; // class GenericGridFunction
 
 
