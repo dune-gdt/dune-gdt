@@ -23,6 +23,8 @@
 #include <dune/xt/common/exceptions.hh>
 #include <dune/xt/functions/interfaces/flux-function.hh>
 #include <dune/xt/functions/type_traits.hh>
+#include <dune/xt/common/parallel/threadstorage.hh>
+#include <memory>
 #include <utility>
 
 namespace Dune::XT::Functions {
@@ -46,6 +48,9 @@ GenericFluxFunction<...> f([](const auto& param){ return param.get("power").at(0
  *        The XT::Common::ParameterType provided on construction ensures that the XT::Common::Parameter param which is
  *        passed on to the generic function is of correct type.
  * \note  The Localfunction does not implement derivative.
+ * \note  All local functions use the same post_bind function, but several of them may be bound to different elements at
+ *        the same time (e.g. to both sides of an intersection). post_bind is thus called again whenever the evaluation
+ *        switches between local functions in the same thread, see also GenericGridFunction.
  */
 template <class E, size_t s = 1, size_t r = 1, size_t rC = 1, class R = double>
 class GenericFluxFunction : public FluxFunctionInterface<E, s, r, rC, R>
@@ -57,6 +62,9 @@ public:
   using typename BaseType::LocalFunctionType;
 
 private:
+  /// The local function post_bind was last called for (only used for comparison, may no longer exist)
+  using LastPreparedType = Common::PerThreadValue<const void*>;
+
   class LocalGenericFluxFunction : public ElementFluxFunctionInterface<E, s, r, rC, R>
   {
     using BaseType = ElementFluxFunctionInterface<E, s, r, rC, R>;
@@ -91,7 +99,8 @@ private:
                              const GenericDynamicEvaluateFunctionType& dynamic_evaluate_func,
                              const Common::ParameterType& param_type,
                              const GenericJacobianFunctionType& jacobian_func,
-                             const GenericDynamicJacobianFunctionType& dynamic_jacobian_func)
+                             const GenericDynamicJacobianFunctionType& dynamic_jacobian_func,
+                             std::shared_ptr<LastPreparedType> last_prepared)
       : BaseType()
       , order_(order_func)
       , post_bind_(post_bind_func)
@@ -100,19 +109,22 @@ private:
       , param_type_(param_type)
       , jacobian_(jacobian_func)
       , dynamic_jacobian_(dynamic_jacobian_func)
+      , last_prepared_(std::move(last_prepared))
     {
     }
 
   protected:
     void post_bind(const ElementType& element) final
     {
-      post_bind_(element);
+      if (post_bind_)
+        prepare(element);
     }
 
   public:
     int order(const XT::Common::Parameter& param = {}) const final
     {
       auto parsed_param = this->parse_parameter(param);
+      ensure_prepared();
       return order_(parsed_param);
     }
 
@@ -121,6 +133,7 @@ private:
                              const Common::Parameter& param = {}) const final
     {
       auto parsed_param = this->parse_parameter(param);
+      ensure_prepared();
       return evaluate_(point_in_local_coordinates, u, parsed_param);
     }
 
@@ -129,6 +142,7 @@ private:
                                      const Common::Parameter& param = {}) const final
     {
       auto parsed_param = this->parse_parameter(param);
+      ensure_prepared();
       return jacobian_(point_in_local_coordinates, u, parsed_param);
     }
 
@@ -138,6 +152,7 @@ private:
                   const Common::Parameter& param = {}) const final
     {
       auto parsed_param = this->parse_parameter(param);
+      ensure_prepared();
       dynamic_evaluate_(point_in_local_coordinates, u, ret, parsed_param);
     }
 
@@ -147,6 +162,7 @@ private:
                   const Common::Parameter& param = {}) const final
     {
       auto parsed_param = this->parse_parameter(param);
+      ensure_prepared();
       return dynamic_jacobian_(point_in_local_coordinates, u, ret, parsed_param);
     }
 
@@ -157,6 +173,21 @@ private:
     }
 
   private:
+    /// Calls post_bind_ again, if it was called for another local function in this thread since.
+    void ensure_prepared() const
+    {
+      if (post_bind_ && this->is_bound_ && **last_prepared_ != this)
+        prepare(this->element());
+    }
+
+    void prepare(const ElementType& element) const
+    {
+      // post_bind_ may throw after changing the shared data, no local function is prepared in this case
+      **last_prepared_ = nullptr;
+      post_bind_(element);
+      **last_prepared_ = this;
+    }
+
     const GenericOrderFunctionType& order_;
     const GenericPostBindFunctionType& post_bind_;
     const GenericEvaluateFunctionType& evaluate_;
@@ -164,6 +195,7 @@ private:
     const Common::ParameterType& param_type_;
     const GenericJacobianFunctionType& jacobian_;
     const GenericDynamicJacobianFunctionType& dynamic_jacobian_;
+    const std::shared_ptr<LastPreparedType> last_prepared_;
   }; // class LocalGenericFluxFunction
 
 public:
@@ -270,7 +302,7 @@ public:
   std::unique_ptr<LocalFunctionType> local_function() const final
   {
     return std::make_unique<LocalGenericFluxFunction>(
-        order_, post_bind_, evaluate_, dynamic_evaluate_, param_type_, jacobian_, dynamic_jacobian_);
+        order_, post_bind_, evaluate_, dynamic_evaluate_, param_type_, jacobian_, dynamic_jacobian_, last_prepared_);
   }
 
   /**
@@ -286,7 +318,7 @@ public:
 
   static GenericPostBindFunctionType default_post_bind_function()
   {
-    return [](const ElementType& /*element*/) {};
+    return {}; // nothing to do
   }
 
   static GenericEvaluateFunctionType default_evaluate_function()
@@ -375,6 +407,8 @@ private:
   const std::string name_;
   GenericJacobianFunctionType jacobian_;
   GenericDynamicJacobianFunctionType dynamic_jacobian_;
+  // shared with all copies, since these share the data prepared by post_bind_ as well
+  const std::shared_ptr<LastPreparedType> last_prepared_{std::make_shared<LastPreparedType>(nullptr)};
 }; // class GenericFluxFunction
 
 

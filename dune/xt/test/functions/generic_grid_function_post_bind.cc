@@ -9,6 +9,8 @@
 
 #include <dune/xt/test/main.hxx> // <- this one has to come first (includes the config.h)!
 
+#include <stdexcept>
+
 #include <dune/xt/functions/generic/grid-function.hh>
 #include <dune/xt/grid/grids.hh>
 #include <dune/xt/grid/gridprovider/cube.hh>
@@ -79,4 +81,30 @@ TEST_F(GenericGridFunctionPostBindTest, is_called_once_per_element_for_a_single_
       EXPECT_DOUBLE_EQ(element.geometry().center()[0], local_function->evaluate({0.5})[0]);
   }
   EXPECT_EQ(4, num_calls_);
+}
+
+TEST_F(GenericGridFunctionPostBindTest, is_called_again_if_it_failed_for_another_local_function)
+{
+  bool fail = false;
+  double center = -1.;
+  const FunctionType function(
+      0,
+      [&](const auto& element) {
+        center = element.geometry().center()[0];
+        if (fail)
+          throw std::runtime_error("post_bind failed");
+      },
+      [&](const auto& /*x*/, const auto& /*param*/) { return center; });
+  const auto grid_view = grid_.leaf_view();
+  auto element = grid_view.template begin<0>();
+  const auto first_center = element->geometry().center()[0];
+  auto first = function.local_function();
+  auto second = function.local_function();
+  first->bind(*element);
+  second->bind(*(++element));
+  EXPECT_DOUBLE_EQ(first_center, first->evaluate({0.5})[0]);
+  fail = true;
+  EXPECT_THROW(second->evaluate({0.5}), std::runtime_error);
+  fail = false;
+  EXPECT_DOUBLE_EQ(first_center, first->evaluate({0.5})[0]);
 }

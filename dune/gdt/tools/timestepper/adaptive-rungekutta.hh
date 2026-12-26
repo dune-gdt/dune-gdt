@@ -403,7 +403,7 @@ private:
                       const RangeFieldType time,
                       const RangeFieldType dt) const
   {
-    if constexpr (requires(const XT::Common::Parameter& param) { op_.apply(source, range, param); })
+    if constexpr (requires { op_.apply(source, range, XT::Common::Parameter()); })
       op_.apply(source, range, XT::Common::Parameter({{"t", {time}}, {"dt", {dt}}}));
     else
       op_.apply(source, range, time);

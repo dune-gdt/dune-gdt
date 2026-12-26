@@ -176,3 +176,47 @@ GTEST_TEST(SaddlePointSolver, test_cg_direct_schurcomplement_eigen)
   DXTC_EXPECT_FLOAT_EQ(0., (u - data.expected_u_).l2_norm(), 1e-12, 1e-12);
   DXTC_EXPECT_FLOAT_EQ(0., (p - data.expected_p_).l2_norm(), 1e-12, 1e-12);
 }
+
+struct SaddlePointSolverPostCheckTest : public ::testing::TestWithParam<std::string>
+{
+  using Matrix = XT::LA::EigenRowMajorSparseMatrix<double>;
+  using Vector = XT::LA::EigenDenseVector<double>;
+  using Solver = XT::LA::SaddlePointSolver<Vector, Matrix>;
+  using CheckFailed = XT::LA::Exceptions::linear_solver_failed_bc_the_solution_does_not_solve_the_system;
+
+  SaddlePointTestData<Matrix, Vector> data_;
+  Vector u_ = Vector(data_.f_.size());
+  Vector p_ = Vector(data_.g_.size());
+};
+
+TEST_P(SaddlePointSolverPostCheckTest, own_option_checks_the_whole_system)
+{
+  const Solver solver(data_.A_, data_.B_, data_.B_, data_.C_);
+  auto opts = Solver::options(GetParam());
+  opts["post_check_solves_system"] = "1e-8";
+  EXPECT_NO_THROW(solver.apply(data_.f_, data_.g_, u_, p_, opts));
+  // cannot be fulfilled due to round-off errors
+  opts["post_check_solves_system"] = "1e-300";
+  EXPECT_THROW(solver.apply(data_.f_, data_.g_, u_, p_, opts), CheckFailed);
+}
+
+TEST_P(SaddlePointSolverPostCheckTest, inner_solver_options_are_used_for_all_solves)
+{
+  // B = 0 and C = -I, so the Schur complement is the identity and does not contain any solve with A
+  auto B = data_.B_;
+  B *= 0.;
+  auto C = data_.C_;
+  C *= 0.;
+  for (size_t ii = 0; ii < C.rows(); ++ii)
+    C.set_entry(ii, ii, -1.);
+  const Solver solver(data_.A_, B, B, C);
+  auto opts = Solver::options(GetParam());
+  auto inner_opts = XT::LA::SolverOptions<Matrix>::options();
+  inner_opts["post_check_solves_system"] = "1e-300";
+  opts.add(inner_opts, "inner_solver");
+  EXPECT_THROW(solver.apply(data_.f_, data_.g_, u_, p_, opts), CheckFailed);
+}
+
+INSTANTIATE_TEST_SUITE_P(SaddlePointSolver,
+                         SaddlePointSolverPostCheckTest,
+                         ::testing::Values("direct", "cg_direct_schurcomplement"));

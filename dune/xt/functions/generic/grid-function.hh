@@ -118,10 +118,8 @@ private:
   protected:
     void post_bind(const ElementType& element) final
     {
-      if (!post_bind_)
-        return;
-      post_bind_(element);
-      **last_prepared_ = this;
+      if (post_bind_)
+        prepare(element);
     }
 
   public:
@@ -175,9 +173,15 @@ private:
     /// Calls post_bind_ again, if it was called for another local function in this thread since.
     void ensure_prepared() const
     {
-      if (!post_bind_ || !this->is_bound_ || **last_prepared_ == this)
-        return;
-      post_bind_(this->element());
+      if (post_bind_ && this->is_bound_ && **last_prepared_ != this)
+        prepare(this->element());
+    }
+
+    void prepare(const ElementType& element) const
+    {
+      // post_bind_ may throw after changing the shared data, no local function is prepared in this case
+      **last_prepared_ = nullptr;
+      post_bind_(element);
       **last_prepared_ = this;
     }
 

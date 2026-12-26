@@ -191,7 +191,8 @@ public:
    * \return estimated optimal time step length for next step
    * \note If num_save_steps is specified (i.e. if it is not size_t(-1), the solution will be stored/visualized at
    * exactly num_save_steps + 1 equidistant time points (including the initial time and t_end), even if the time step
-   * length has to be reduced to hit these time points.
+   * length has to be reduced to hit these time points. If nothing is stored, visualized or written, num_save_steps has
+   * no influence on the time steps.
    */
   virtual RangeFieldType solve(const RangeFieldType t_end,
                                const RangeFieldType initial_dt,
@@ -215,6 +216,9 @@ public:
     assert(Dune::XT::Common::FloatCmp::ge(t_end, t));
     size_t time_step_counter = 0;
 
+    // only match the saving times if there is something to save
+    const bool save_all_steps = num_save_steps == size_t(-1);
+    const bool match_save_times = !save_all_steps && (save_solution || visualize || write_discrete || write_exact);
     const RangeFieldType save_interval = (t_end - t) / num_save_steps;
     const RangeFieldType output_interval =
         (num_output_steps == 0 ? std::numeric_limits<RangeFieldType>::max() : (t_end - t) / num_output_steps);
@@ -243,7 +247,7 @@ public:
       // match saving times and t_end exactly
       if (Dune::XT::Common::FloatCmp::gt(t + dt, t_end))
         max_dt = t_end - t;
-      if (Dune::XT::Common::FloatCmp::gt(t + dt, next_save_time) && num_save_steps != size_t(-1))
+      if (Dune::XT::Common::FloatCmp::gt(t + dt, next_save_time) && match_save_times)
         max_dt = std::min(next_save_time - t, max_dt);
 
       // do a timestep
@@ -259,7 +263,7 @@ public:
       ++time_step_counter;
 
       // check if data should be written in this timestep (and write)
-      if (Dune::XT::Common::FloatCmp::ge(t, next_save_time) || num_save_steps == size_t(-1)) {
+      if (Dune::XT::Common::FloatCmp::ge(t, next_save_time) || save_all_steps) {
         if (save_solution)
           sol.emplace_hint(sol.end(), t, current_solution().copy_as_discrete_function());
         write_files(visualize,
