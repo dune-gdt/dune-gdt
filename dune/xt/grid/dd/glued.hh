@@ -782,7 +782,7 @@ private:
   {
     const auto num_vertices = macro_entity.subEntities(dimDomain);
     FieldVector<ctype, dimDomain> lower_left(std::numeric_limits<ctype>::max());
-    FieldVector<ctype, dimDomain> upper_right(std::numeric_limits<ctype>::min());
+    FieldVector<ctype, dimDomain> upper_right(std::numeric_limits<ctype>::lowest());
     for (auto&& local_vertex_id : XT::Common::value_range(num_vertices)) {
       const auto vertex = macro_entity.template subEntity<dimDomain>(local_vertex_id).geometry().center();
       for (size_t dd = 0; dd < dimDomain; ++dd) {

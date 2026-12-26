@@ -39,7 +39,7 @@ public:
     : spatial_space_(spatial_space)
     , temporal_grid_(std::forward<TemporalGridArgs>(temporal_grid_args)...)
     , temporal_space_(temporal_grid_.leafGridView(), /*order=*/1)
-    , time_interval_(std::make_pair(std::numeric_limits<double>::max(), std::numeric_limits<double>::min()))
+    , time_interval_(std::make_pair(std::numeric_limits<double>::max(), std::numeric_limits<double>::lowest()))
   {
     for (auto&& time_interval : elements(temporal_space_.grid_view())) {
       for (auto ii : XT::Common::value_range(time_interval.geometry().corners())) {
