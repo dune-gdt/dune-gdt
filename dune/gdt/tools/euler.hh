@@ -495,7 +495,7 @@ public:
                              prefix + "energy" + suffix,
                              subsampling);
     const auto u_primitive = XT::Functions::make_transformed_function<m, 1, R>(
-        u_conservative, [&](const auto& w) { return this->primitive(w); });
+        u_conservative, [this](const auto& w) { return this->primitive(w); });
     XT::Functions::visualize(XT::Functions::make_sliced_function<d>(u_primitive, velocity_indices(), "velocity"),
                              grid_layer,
                              prefix + "velocity" + suffix,

@@ -57,11 +57,11 @@ auto bind_Spe10Model1Function_2D(pybind11::module& m, const std::string& grid_id
       std::string("Spe10Model1Function__" + grid_id + "_to_" + Common::to_string(r) + "x" + Common::to_string(rC))
           .c_str());
 
-  c.def_property_readonly_static("num_elements", [=](py::object /*self*/) {
+  c.def_property_readonly_static("num_elements", [](py::object /*self*/) {
     return std::array<size_t, 2>{Spe10::internal::model1_x_elements /*, Spe10::internal::model1_y_elements*/,
                                  Spe10::internal::model1_z_elements};
   });
-  c.def_property_readonly_static("domain", [=](py::object /*self*/) {
+  c.def_property_readonly_static("domain", [](py::object /*self*/) {
     return std::make_tuple(std::array<double, 2>{0., 0.},
                            std::array<double, 2>{Spe10::internal::model_2_length_x,
                                                  /*Spe10::internal::model_2_length_y,*/
@@ -166,11 +166,11 @@ auto bind_Spe10Model2Function(pybind11::module& m, const std::string& grid_id)
       std::string("Spe10Model2Function__" + grid_id + "_to_" + Common::to_string(r) + "x" + Common::to_string(rC))
           .c_str());
 
-  c.def_property_readonly_static("num_elements", [=](py::object /*self*/) {
+  c.def_property_readonly_static("num_elements", [](py::object /*self*/) {
     return std::array<size_t, 3>{
         Spe10::internal::model2_x_elements, Spe10::internal::model2_y_elements, Spe10::internal::model2_z_elements};
   });
-  c.def_property_readonly_static("domain", [=](py::object /*self*/) {
+  c.def_property_readonly_static("domain", [](py::object /*self*/) {
     return std::make_tuple(std::array<double, 3>{0., 0., 0.},
                            std::array<double, 3>{Spe10::internal::model_2_length_x,
                                                  Spe10::internal::model_2_length_y,
@@ -191,7 +191,7 @@ auto bind_Spe10Model2Function(pybind11::module& m, const std::string& grid_id)
 
   c.def_property_readonly("static_id", [](const C& /*self*/) { return C::static_id(); });
 
-  m.def("Spe10Model2FunctionType", [=](const Grid::GridProvider<G>& /*grid*/) { return c; });
+  m.def("Spe10Model2FunctionType", [c](const Grid::GridProvider<G>& /*grid*/) { return c; });
 
   m.def(
       "Spe10Model2Function",

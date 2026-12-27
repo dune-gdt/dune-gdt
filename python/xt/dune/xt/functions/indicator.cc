@@ -38,7 +38,7 @@ void addbind_for_Grid(pybind11::module& m)
 template <class Tuple = Dune::XT::Grid::bindings::AvailableGridTypes>
 void all_grids(pybind11::module& m)
 {
-  Dune::XT::Common::bindings::guarded_bind([&]() { //  different grids but same entity
+  Dune::XT::Common::bindings::guarded_bind([&m]() { //  different grids but same entity
     addbind_for_Grid<Dune::XT::Common::tuple_head_t<Tuple>>(m);
   });
   all_grids<Dune::XT::Common::tuple_tail_t<Tuple>>(m);

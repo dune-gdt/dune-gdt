@@ -308,7 +308,7 @@ public:
             return localizable_functional.result();
           };
         } else if (spatial_norm_id == "L_2") {
-          spatial_norm = [&](const DF& func) { return l2_norm(reference_space.grid_view(), func); };
+          spatial_norm = [&reference_space](const DF& func) { return l2_norm(reference_space.grid_view(), func); };
         } else
           DUNE_THROW(XT::Common::Exceptions::wrong_input_given,
                      "I do not know how to compute the spatial norm '" << spatial_norm_id << "'!");

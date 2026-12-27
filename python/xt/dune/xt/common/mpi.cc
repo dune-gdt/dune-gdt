@@ -68,7 +68,7 @@ PYBIND11_MODULE(_common_mpi, m)
     cls.def("sum", [](const Comm& self, double x) { return self.sum(x); }, "x"_a);
   });
 
-  XT::Common::bindings::guarded_bind([&]() {
+  XT::Common::bindings::guarded_bind([&m]() {
     py::class_<XT::SequentialCommunication> seqcomm(m, "SequentialCommunication", "SequentialCommunication");
     seqcomm.def(py::init());
   });

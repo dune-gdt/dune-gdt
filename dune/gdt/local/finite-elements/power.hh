@@ -205,7 +205,7 @@ public:
     eval_cache_.clear();
     for (size_t pp = 0; pp < power; ++pp) {
       unpowered_->interpolate(
-          [&](const auto& point_in_reference_element) {
+          [this, &local_function, pp](const auto& point_in_reference_element) {
             auto cache_it = eval_cache_.find(point_in_reference_element);
             if (cache_it == eval_cache_.end())
               cache_it =

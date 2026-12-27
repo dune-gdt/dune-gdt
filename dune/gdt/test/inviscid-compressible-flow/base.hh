@@ -113,7 +113,7 @@ public:
     , BaseType(
           this->access().T_end,
           timestepping,
-          [&](const auto& solution, const auto& prefix) {
+          [this](const auto& solution, const auto& prefix) {
             for (size_t ii = 0; ii < this->visualization_steps_; ++ii) {
               const double time = ii * (this->T_end_ / this->visualization_steps_);
               const auto u_t = solution.evaluate(time);
@@ -142,7 +142,7 @@ protected:
       // TODO: Use generic interpolate once implemented?
       return default_interpolation<V>(
           0,
-          [&](const auto& /*xx*/, const auto& /*param*/) {
+          [&euler_tools](const auto& /*xx*/, const auto& /*param*/) {
             return euler_tools.conservative(
                 /*density=*/0.5, /*velocity=*/0., /*pressure=*/0.4);
           },
@@ -162,8 +162,8 @@ protected:
     const auto& euler_tools = this->access().euler_tools;
     const NumericalVijayasundaramFlux<I, d, m> numerical_flux(
         self.flux(),
-        /*flux_eigen_decomposition=*/[&](const auto& /*local_f*/, const auto& w, const auto& n, const auto&
-                                         /*param*/) {
+        /*flux_eigen_decomposition=*/[&euler_tools](const auto& /*local_f*/, const auto& w, const auto& n, const auto&
+                                                    /*param*/) {
           return std::make_tuple(euler_tools.eigenvalues_flux_jacobian(w, n),
                                  euler_tools.eigenvectors_flux_jacobian(w, n),
                                  euler_tools.eigenvectors_inv_flux_jacobian(w, n));
@@ -201,11 +201,11 @@ protected:
                                                              /*periodicity_restriction=*/impermeable_wall_filter);
       // the actual handling of impermeable walls
       op->boundary_treatment(/*numerical_boundary_flux=*/
-                             [&](const auto& intersection,
-                                 const auto& x,
-                                 const auto& u,
-                                 auto& ret,
-                                 const auto& /*param*/) {
+                             [&euler_tools](const auto& intersection,
+                                            const auto& x,
+                                            const auto& u,
+                                            auto& ret,
+                                            const auto& /*param*/) {
                                ret = euler_tools.flux_at_impermeable_walls(XT::LA::convert_to<RangeType>(u),
                                                                            intersection.unitOuterNormal(x));
                              },
@@ -226,12 +226,12 @@ protected:
       // the actual handling of impermeable walls, see [DF2015, p. 415, (8.66 - 8.67)]
       op->boundary_treatment(
           /*boundary_extrapolation=*/
-          [&](const auto& intersection,
-              const auto& xx_in_reference_intersection_coordinates,
-              const auto& /*flux*/,
-              const auto& u,
-              auto& v,
-              const auto& /*param*/) {
+          [&euler_tools](const auto& intersection,
+                         const auto& xx_in_reference_intersection_coordinates,
+                         const auto& /*flux*/,
+                         const auto& u,
+                         auto& v,
+                         const auto& /*param*/) {
             const auto normal = intersection.unitOuterNormal(xx_in_reference_intersection_coordinates);
             const auto rho_v_p = euler_tools.primitives(XT::LA::convert_to<RangeType>(u));
             const auto& rho = std::get<0>(rho_v_p);
@@ -247,7 +247,7 @@ protected:
       periodic_density_variation_ =
           std::unique_ptr<XT::Functions::GenericFunction<d, m>>(new XT::Functions::GenericFunction<d, m>(
               /*order=*/0,
-              [&](const auto& /*xx*/, const auto& param) {
+              [&euler_tools](const auto& /*xx*/, const auto& param) {
                 const auto t = param.get("_t").at(0);
                 return euler_tools.conservative(/*density=*/1. + 0.5 * std::sin(2. * M_PI * (t - 0.25)),
                                                 /*velocity=*/0.25 + 0.25 * std::sin(2. * M_PI * (t - 0.25)),
@@ -273,7 +273,8 @@ protected:
           /*periodicity_restriction=*/*(inflow_outflow_filter || impermeable_wall_filter));
       // the actual handling of inflow/outflow, see [DF2015, p. 421, (8.88)]
       // (supposedly this does not work well for slow flows!)
-      const auto heuristic_euler_inflow_outflow_treatment = [&](const auto& intersection,
+      const auto heuristic_euler_inflow_outflow_treatment = [this, &euler_tools](
+                                                                const auto& intersection,
                                                                 const auto& xx_in_reference_intersection_coordinates,
                                                                 const auto& /*flux*/,
                                                                 const auto& u_,
@@ -316,12 +317,12 @@ protected:
       // the actual handling of impermeable walls, see above
       op->boundary_treatment(
           /*boundary_extrapolation=*/
-          [&](const auto& intersection,
-              const auto& xx_in_reference_intersection_coordinates,
-              const auto& /*flux*/,
-              const auto& u,
-              auto& v,
-              const auto& /*param*/) {
+          [&euler_tools](const auto& intersection,
+                         const auto& xx_in_reference_intersection_coordinates,
+                         const auto& /*flux*/,
+                         const auto& u,
+                         auto& v,
+                         const auto& /*param*/) {
             const auto normal = intersection.unitOuterNormal(xx_in_reference_intersection_coordinates);
             const auto rho_v_p = euler_tools.primitives(XT::LA::convert_to<RangeType>(u));
             const auto& rho = std::get<0>(rho_v_p);

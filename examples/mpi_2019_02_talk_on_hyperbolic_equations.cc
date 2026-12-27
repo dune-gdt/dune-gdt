@@ -265,10 +265,10 @@ GTEST_TEST(MPI201902TalkExamples, linear_transport)
 
   const XT::Functions::GenericFunction<1, d, 1> f(
       1,
-      [&](const auto& w, const auto& /*param*/) { return 1. * w; },
+      [](const auto& w, const auto& /*param*/) { return 1. * w; },
       "transport_to_the_right",
       {},
-      [&](const auto& /*w*/, const auto& /*param*/) { return 1.; });
+      [](const auto& /*w*/, const auto& /*param*/) { return 1.; });
   const NumericalUpwindFlux<I, d, 1> g(f);
   auto L_h = make_advection_fv_operator<M>(grid_view, g, V_h_0, V_h_0);
 
@@ -311,16 +311,16 @@ GTEST_TEST(MPI201902TalkExamples, burgers)
 
   const XT::Functions::GenericFunction<1, d, 1> f(
       2,
-      [&](const auto& w, const auto& /*param*/) { return 0.5 * w * w; },
+      [](const auto& w, const auto& /*param*/) { return 0.5 * w * w; },
       "burgers",
       {},
-      [&](const auto& w, const auto& /*param*/) { return w; });
+      [](const auto& w, const auto& /*param*/) { return w; });
   const NumericalUpwindFlux<I, d, 1> g(f);
   auto L_h = make_advection_fv_operator<M>(grid_view, g, V_h_0, V_h_0);
 
   auto w_0 = default_interpolation<V>(
       3,
-      [&](const auto& xx, const auto& /*mu*/) {
+      [](const auto& xx, const auto& /*mu*/) {
         return std::exp(-std::pow(xx[0] - 0.33, 2) / (2 * std::pow(0.075, 2)));
       },
       V_h_0);
@@ -350,10 +350,10 @@ GTEST_TEST(MPI201902TalkExamples, linear_transport__central_differences)
 
   const XT::Functions::GenericFunction<1, d, 1> f(
       1,
-      [&](const auto& w, const auto& /*param*/) { return 1. * w; },
+      [](const auto& w, const auto& /*param*/) { return 1. * w; },
       "transport_to_the_right",
       {},
-      [&](const auto& /*w*/, const auto& /*param*/) { return 1.; });
+      [](const auto& /*w*/, const auto& /*param*/) { return 1.; });
   const GenericNumericalFlux<I, d, 1> g(
       f, [&](const auto&, const auto&, const auto& w_minus, const auto& w_plus, const auto& n, const auto& /*param*/) {
         return 0.5 * (f.evaluate(w_minus) + f.evaluate(w_plus)) * n;
@@ -447,17 +447,17 @@ GTEST_TEST(MPI201902TalkExamples, burgers_p1_unstable)
 
   const XT::Functions::GenericFunction<1, d, 1> f(
       2,
-      [&](const auto& w, const auto& /*param*/) { return 0.5 * w * w; },
+      [](const auto& w, const auto& /*param*/) { return 0.5 * w * w; },
       "burgers",
       {},
-      [&](const auto& w, const auto& /*param*/) { return w; });
+      [](const auto& w, const auto& /*param*/) { return w; });
   const NumericalUpwindFlux<I, d, 1> g(f);
   // unstable DG operator
   const AdvectionDgOperator<M, GV> L_h(grid_view, g, V_h_1, V_h_1, XT::Grid::ApplyOn::NoIntersections<GV>(), 0., 0.);
 
   auto w_0 = default_interpolation<V>(
       3,
-      [&](const auto& xx, const auto& /*mu*/) {
+      [](const auto& xx, const auto& /*mu*/) {
         return std::exp(-std::pow(xx[0] - 0.33, 2) / (2 * std::pow(0.075, 2)));
       },
       V_h_1);
@@ -480,10 +480,10 @@ GTEST_TEST(MPI201902TalkExamples, burgers_shock_capturing)
 
   const XT::Functions::GenericFunction<1, d, 1> f(
       2,
-      [&](const auto& w, const auto& /*param*/) { return 0.5 * w * w; },
+      [](const auto& w, const auto& /*param*/) { return 0.5 * w * w; },
       "burgers",
       {},
-      [&](const auto& w, const auto& /*param*/) { return w; });
+      [](const auto& w, const auto& /*param*/) { return w; });
   const NumericalEngquistOsherFlux<I, d, 1> g(f);
 
   auto perform_simulation = [&](const int p, const std::string& prefix, const double& CFL_factor = 0.99) {
@@ -494,7 +494,7 @@ GTEST_TEST(MPI201902TalkExamples, burgers_shock_capturing)
 
     auto w_0 = default_interpolation<V>(
         3,
-        [&](const auto& xx, const auto& /*mu*/) {
+        [](const auto& xx, const auto& /*mu*/) {
           return std::exp(-std::pow(xx[0] - 0.33, 2) / (2 * std::pow(0.075, 2)));
         },
         V_h_p);

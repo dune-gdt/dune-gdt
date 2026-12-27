@@ -84,7 +84,7 @@ struct OswaldInterpolationOperatorOnLeafViewTest : public ::testing::Test
                                            .get(element.type(), 1)
                                            .interpolation()
                                            .interpolate(
-                                               [&](const auto& x_local) {
+                                               [&element](const auto& x_local) {
                                                  const auto center = element.geometry().center();
                                                  const auto x = element.geometry().global(x_local);
                                                  if (center[0] < 1.)
@@ -142,7 +142,7 @@ struct OswaldInterpolationOperatorOnLeafViewTest : public ::testing::Test
           const auto l2_jump_norm2 = XT::Grid::intersection_integral<I>(
               intersection,
               /*function=*/
-              [&](const auto& point_in_reference_intersection) {
+              [&intersection, &difference_inside, &difference_outside](const auto& point_in_reference_intersection) {
                 const auto point_in_inside_reference_element =
                     intersection.geometryInInside().global(point_in_reference_intersection);
                 const auto point_in_outside_reference_element =
@@ -185,7 +185,7 @@ struct OswaldInterpolationOperatorOnLeafViewTest : public ::testing::Test
           const auto l2_jump_norm2 = XT::Grid::intersection_integral<I>(
               intersection,
               /*function=*/
-              [&](const auto& point_in_reference_intersection) {
+              [&intersection, &difference_inside](const auto& point_in_reference_intersection) {
                 const auto point_in_inside_reference_element =
                     intersection.geometryInInside().global(point_in_reference_intersection);
                 const auto inside_values = difference_inside->evaluate_set(point_in_inside_reference_element);
@@ -207,7 +207,7 @@ struct OswaldInterpolationOperatorOnLeafViewTest : public ::testing::Test
     // collect jump norms to an element indicator
     auto l2_jump_indicators = make_discrete_function(fv_space);
     walker.append([](/*prepare nothing*/) {},
-                  [&](const auto& element) {
+                  [&l2_jump_indicators, &cg_space, &vertex_indicators](const auto& element) {
                     auto local_indicator = l2_jump_indicators.local_discrete_function(element);
                     for (auto&& global_index : cg_space.mapper().global_indices(element))
                       local_indicator->dofs()[0] += vertex_indicators.dofs().vector()[global_index];
@@ -265,7 +265,7 @@ struct OswaldInterpolationOperatorOnLeafViewTest : public ::testing::Test
           const auto l2_jump_norm2 = XT::Grid::intersection_integral<I>(
               intersection,
               /*function=*/
-              [&](const auto& point_in_reference_intersection) {
+              [&intersection, &difference_inside, &difference_outside](const auto& point_in_reference_intersection) {
                 const auto point_in_inside_reference_element =
                     intersection.geometryInInside().global(point_in_reference_intersection);
                 const auto point_in_outside_reference_element =
@@ -308,7 +308,7 @@ struct OswaldInterpolationOperatorOnLeafViewTest : public ::testing::Test
           const auto l2_jump_norm2 = XT::Grid::intersection_integral<I>(
               intersection,
               /*function=*/
-              [&](const auto& point_in_reference_intersection) {
+              [&intersection, &difference_inside](const auto& point_in_reference_intersection) {
                 const auto point_in_inside_reference_element =
                     intersection.geometryInInside().global(point_in_reference_intersection);
                 const auto inside_values = difference_inside->evaluate_set(point_in_inside_reference_element);
@@ -330,7 +330,7 @@ struct OswaldInterpolationOperatorOnLeafViewTest : public ::testing::Test
     // collect jump norms to an element indicator
     auto l2_jump_indicators = make_discrete_function(fv_space);
     walker.append([](/*prepare nothing*/) {},
-                  [&](const auto& element) {
+                  [&l2_jump_indicators, &cg_space, &vertex_indicators](const auto& element) {
                     auto local_indicator = l2_jump_indicators.local_discrete_function(element);
                     for (auto&& global_index : cg_space.mapper().global_indices(element))
                       local_indicator->dofs()[0] += vertex_indicators.dofs().vector()[global_index];
@@ -385,7 +385,7 @@ struct OswaldInterpolationOperatorOnCubicLeafViewTest : public OswaldInterpolati
               .get(element.type(), 1)
               .interpolation()
               .interpolate(
-                  [&](const auto& x_local) {
+                  [&element](const auto& x_local) {
                     const auto center = element.geometry().center();
                     const auto x = element.geometry().global(x_local);
                     if (center[0] < 1.)
