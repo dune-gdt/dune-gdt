@@ -8,6 +8,10 @@
 //   Felix Schindler (2018)
 //   René Fritze     (2018)
 
+/**
+ * \file  finite-volume.hh
+ * \brief Mapper for finite volume spaces, attaching r * rC DoFs to each element.
+ **/
 #ifndef DUNE_GDT_SPACES_MAPPER_FINITE_VOLUME_HH
 #define DUNE_GDT_SPACES_MAPPER_FINITE_VOLUME_HH
 
@@ -29,6 +33,9 @@ namespace Dune {
 namespace GDT {
 
 
+/**
+ * \brief Mapper for finite volume spaces, attaching r * rC DoFs to every element.
+ */
 template <class GV, size_t r = 1, size_t rC = 1>
 class FiniteVolumeMapper : public MapperInterface<GV>
 {
@@ -49,7 +56,7 @@ public:
   using typename BaseType::ElementType;
   using typename BaseType::GridViewType;
 
-  FiniteVolumeMapper(const GridViewType& grd_vw)
+  explicit FiniteVolumeMapper(const GridViewType& grd_vw)
     : grid_view_(grd_vw)
     , local_finite_elements_()
     , mapper_(grid_view_, mcmgElementLayout())
@@ -58,7 +65,7 @@ public:
   }
 
   FiniteVolumeMapper(const ThisType&) = default;
-  FiniteVolumeMapper(ThisType&&) = default;
+  FiniteVolumeMapper(ThisType&&) noexcept = default;
 
   FiniteVolumeMapper& operator=(const ThisType&) = delete;
   FiniteVolumeMapper& operator=(ThisType&&) = delete;

@@ -7,6 +7,9 @@
 // Authors:
 //   Felix Schindler (2021)
 
+/// \file
+/// \brief Boundary info determining boundary types from registered grid functions.
+
 #ifndef DUNE_XT_GRID_BOUNDARYINFO_FUNCTIONBASED_HH
 #define DUNE_XT_GRID_BOUNDARYINFO_FUNCTIONBASED_HH
 
@@ -32,6 +35,7 @@ namespace Dune::XT::Grid {
 #  pragma GCC diagnostic ignored "-Wdelete-non-virtual-dtor"
 #endif
 
+/// \brief Boundary info that assigns boundary types based on registered grid functions evaluated at the boundary.
 template <class I>
 class FunctionBasedBoundaryInfo : public BoundaryInfo<I>
 {
@@ -47,10 +51,10 @@ public:
 
   using BaseType::logger;
 
-  FunctionBasedBoundaryInfo(const BoundaryType& default_boundary_type = NoBoundary(),
-                            const double tol = 1e-10,
-                            const std::string& logging_prefix = "",
-                            const std::array<bool, 3>& logging_state = Common::default_logger_state())
+  explicit FunctionBasedBoundaryInfo(const BoundaryType& default_boundary_type = NoBoundary(),
+                                     const double tol = 1e-10,
+                                     const std::string& logging_prefix = "",
+                                     const std::array<bool, 3>& logging_state = Common::default_logger_state())
     : BaseType(logging_prefix.empty() ? "FunctionBasedBoundaryInfo" : logging_prefix, logging_state)
     , tol_(tol)
     , default_boundary_type_(default_boundary_type.copy())
@@ -61,7 +65,7 @@ public:
 
   FunctionBasedBoundaryInfo(const ThisType&) = delete;
 
-  FunctionBasedBoundaryInfo(ThisType&& source) = default;
+  FunctionBasedBoundaryInfo(ThisType&& source) noexcept = default;
 
   void repr(std::ostream& out) const final
   {

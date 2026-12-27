@@ -11,6 +11,9 @@
 //   Sven Kaulmann   (2011 - 2012)
 //   Tobias Leibner  (2014, 2018, 2020)
 
+/// \file
+/// \brief Miscellaneous small helpers (container index search, array length/creation, environment dumping).
+
 #ifndef DUNE_XT_COMMON_MISC_HH
 #define DUNE_XT_COMMON_MISC_HH
 
@@ -38,6 +41,7 @@
 
 #include <dune/xt/common/disable_warnings.hh>
 #include <boost/algorithm/string.hpp>
+#include <boost/filesystem/fstream.hpp>
 #include <dune/xt/common/reenable_warnings.hh>
 
 #include <dune/xt/common/exceptions.hh>
@@ -58,7 +62,7 @@ inline int get_idx(const StlSequence& ct, const typename StlSequence::value_type
 
 //! type safe (this will not compile for degraded-to-pointer arrays) way of getting array length
 template <class T, size_t N>
-size_t array_length(T (&/*array*/)[N]) // NOLINT(modernize-avoid-c-arrays)
+size_t array_length(T (& /*array*/)[N]) // NOLINT(modernize-avoid-c-arrays)
 {
   return N;
 }
@@ -72,6 +76,7 @@ std::array<T, N> make_array(const T& v)
   return ret;
 }
 
+//! creates a std::array<T, N> from a std::vector (broadcasting a size-1 vector, else copying the first N entries)
 template <class T, size_t N>
 std::array<T, N> make_array(const std::vector<T>& v)
 {

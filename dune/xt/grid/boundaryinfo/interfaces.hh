@@ -9,6 +9,9 @@
 //   René Fritze     (2016, 2018 - 2020)
 //   Tobias Leibner  (2016 - 2020)
 
+/// \file
+/// \brief Interfaces for boundary types and boundary info classes.
+
 #ifndef DUNE_XT_GRID_BOUNDARYINFO_INTERFACE_HH
 #define DUNE_XT_GRID_BOUNDARYINFO_INTERFACE_HH
 
@@ -28,6 +31,7 @@ namespace Dune::XT::Grid {
 #endif
 
 
+/// \brief Interface for a boundary type, identified by a string id.
 class BoundaryType
 {
 public:
@@ -35,12 +39,12 @@ public:
 
   virtual BoundaryType* copy() const = 0;
 
-  virtual bool operator==(const BoundaryType& other) const
+  bool operator==(const BoundaryType& other) const
   {
     return id() == other.id();
   }
 
-  virtual bool operator!=(const BoundaryType& other) const
+  bool operator!=(const BoundaryType& other) const
   {
     return !operator==(other);
   }
@@ -52,6 +56,7 @@ public:
 #endif
 
 
+/// \brief Streams the id of a BoundaryType.
 std::ostream& operator<<(std::ostream& out, const BoundaryType& type);
 
 
@@ -59,6 +64,7 @@ template <class I>
 class BoundaryInfo;
 
 
+/// \brief Interface for classes mapping grid intersections to their boundary type.
 template <class IntersectionImp>
 class BoundaryInfo : public Common::WithLogger<BoundaryInfo<IntersectionImp>>
 {
@@ -74,15 +80,15 @@ public:
   using DomainType = Common::FieldVector<DomainFieldType, dimDomain>;
   using WorldType = Common::FieldVector<DomainFieldType, dimWorld>;
 
-  BoundaryInfo(const std::string& logging_prefix = "",
-               const std::array<bool, 3>& logging_state = Common::default_logger_state())
+  explicit BoundaryInfo(const std::string& logging_prefix = "",
+                        const std::array<bool, 3>& logging_state = Common::default_logger_state())
     : Logger(logging_prefix.empty() ? "BoundaryInfo" : logging_prefix, logging_state)
   {
   }
 
   BoundaryInfo(const ThisType&) = default;
 
-  BoundaryInfo(ThisType&&) = default;
+  BoundaryInfo(ThisType&&) noexcept = default;
 
   virtual ~BoundaryInfo() = default;
 
@@ -107,6 +113,7 @@ public:
 }; // class BoundaryInfo
 
 
+/// \brief Streams the string representation of a BoundaryInfo.
 template <class I>
 std::ostream& operator<<(std::ostream& out, const BoundaryInfo<I>& bi)
 {

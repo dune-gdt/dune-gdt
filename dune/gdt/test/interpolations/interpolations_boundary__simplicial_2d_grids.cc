@@ -14,19 +14,13 @@
 #include "boundary.hh"
 
 
-using Simplicial2dGrids = ::testing::Types<
-#if HAVE_DUNE_ALUGRID
-    ALU_2D_SIMPLEX_CONFORMING,
-    ALU_2D_SIMPLEX_NONCONFORMING
-#endif
-#if HAVE_DUNE_ALUGRID && HAVE_DUNE_UGGRID
-    ,
-#endif
+using Simplicial2dGrids = ::testing::Types<ALU_2D_SIMPLEX_CONFORMING,
+                                           ALU_2D_SIMPLEX_NONCONFORMING
 #if HAVE_DUNE_UGGRID
-    UG_2D
+                                           ,
+                                           UG_2D
 #endif
-    >;
-
+                                           >;
 
 template <class G>
 using BoundaryInterpolation = Dune::GDT::Test::BoundaryInterpolationOnLeafViewTest<G>;

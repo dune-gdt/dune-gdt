@@ -69,8 +69,7 @@ public:
         py::keep_alive<1, 2>());
     c.def(
         "op", (const typename T::OperatorType& (T::*)(const size_t) const) & T::op, "index"_a, py::keep_alive<0, 1>());
-    c.def(
-        "coeff", [](T& self, const size_t ii) { return self.coeff(ii); }, "index"_a);
+    c.def("coeff", [](T& self, const size_t ii) { return self.coeff(ii); }, "index"_a);
 
     // our operators
     // (function ptr signature required for the right return type)
@@ -98,11 +97,9 @@ public:
     bound_type c(m,
                  ClassName.c_str(),
                  (XT::Common::to_camel_case(class_id) + " (" + grid_id + ", " + matrix_id + " variant)").c_str());
-    c.def(py::init<const SS&, const RS&>(),
-          "source_space"_a,
-          "range_space"_a,
-          py::keep_alive<0, 2>(),
-          py::keep_alive<0, 3>());
+    // NOTE: no Python constructor is exposed -- (Const)LincombOperators are not created directly
+    // from Python, they are returned by the numeric operators (e.g. m_h + dt*a_h). The C++ ctor
+    // takes (assembly_grid_view, source_space, range_space), not (source_space, range_space).
     c.def_property_readonly("num_ops", &type::num_ops);
 
     addbind_methods(c);
@@ -141,11 +138,8 @@ public:
     bound_type c(m,
                  ClassName.c_str(),
                  (XT::Common::to_camel_case(class_id) + " (" + grid_id + ", " + matrix_id + " variant)").c_str());
-    c.def(py::init<const SS&, const RS&>(),
-          "source_space"_a,
-          "range_space"_a,
-          py::keep_alive<0, 2>(),
-          py::keep_alive<0, 3>());
+    // NOTE: no Python constructor is exposed -- LincombOperators are returned by the numeric
+    // operators (e.g. m_h + dt*a_h), not constructed directly from Python.
 
     // methods from base, to allow for overloads
     bindings::ConstLincombOperator<M, GV, s, r>::addbind_methods(c);
@@ -164,10 +158,11 @@ public:
         "coeff"_a = 1.,
         py::keep_alive<1, 2>());
     c.def("op", (typename type::OperatorType & (type::*)(const size_t)) & type::op, "index"_a, py::keep_alive<0, 1>());
-    c.def("assemble",
-          (typename type::OperatorType & (type::*)(const bool)) & type::assemble,
-          "parallel"_a = false,
-          py::keep_alive<0, 1>());
+    c.def(
+        "assemble",
+        [](type& self, const bool parallel) { self.assemble(parallel); },
+        "parallel"_a = false,
+        py::call_guard<py::gil_scoped_release>());
 
     // our operators, only those that are not yet present in OperatorInterface or ConstLincombOperator
     // (function ptr signature required for the right return type)

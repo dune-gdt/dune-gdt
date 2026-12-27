@@ -9,6 +9,9 @@
 //   René Fritze     (2009 - 2020)
 //   Tobias Leibner  (2014, 2018, 2020)
 
+/// \file
+/// \brief Provides the Logging manager, the global Logger() instance and the DXTC_LOG* convenience macros.
+
 #ifndef DUNE_XT_COMMON_LOGGING_HH
 #define DUNE_XT_COMMON_LOGGING_HH
 
@@ -16,6 +19,7 @@
 #include <string>
 
 #include <boost/filesystem.hpp>
+#include <boost/filesystem/fstream.hpp>
 
 #include <dune/common/visibility.hh>
 
@@ -98,6 +102,7 @@ public:
   //! (temporarily) disable all logging below given priority level
   void suspend(LogStream::PriorityType prio = LogStream::default_suspend_priority);
 
+  //! RAII guard that suspends logging below prio on construction and resumes it on destruction
   struct SuspendLocal
   {
     LogStream::PriorityType prio_;
@@ -107,12 +112,20 @@ public:
       Logger().suspend(prio_);
     }
 
+    // Copying or moving the guard would resume() once per copy while suspend() ran only once,
+    // leaving the global logger un-suspended for the rest of the enclosing scope.
+    SuspendLocal(const SuspendLocal&) = delete;
+    SuspendLocal(SuspendLocal&&) = delete;
+    SuspendLocal& operator=(const SuspendLocal&) = delete;
+    SuspendLocal& operator=(SuspendLocal&&) = delete;
+
     ~SuspendLocal()
     {
       Logger().resume(prio_);
     }
   };
 
+  //! RAII guard that resumes logging below prio on construction and suspends it again on destruction
   struct ResumeLocal
   {
     LogStream::PriorityType prio_;
@@ -121,6 +134,12 @@ public:
     {
       Logger().resume(prio_);
     }
+
+    // See SuspendLocal: a copy would suspend() once per copy against a single resume().
+    ResumeLocal(const ResumeLocal&) = delete;
+    ResumeLocal(ResumeLocal&&) = delete;
+    ResumeLocal& operator=(const ResumeLocal&) = delete;
+    ResumeLocal& operator=(ResumeLocal&&) = delete;
 
     ~ResumeLocal()
     {
@@ -153,17 +172,22 @@ DUNE_EXPORT inline Logging& Logger()
 
 } // namespace Dune::XT::Common
 
+/// \brief Shorthand for the global Logging instance Dune::XT::Common::Logger().
 #define DXTC_LOG Dune::XT::Common::Logger()
+/// \brief The global info log stream.
 #define DXTC_LOG_INFO DXTC_LOG.info()
+/// \brief The global debug log stream.
 #define DXTC_LOG_DEBUG DXTC_LOG.debug()
+/// \brief The global error log stream.
 #define DXTC_LOG_ERROR DXTC_LOG.error()
+/// \brief The global /dev/null log stream that discards all input.
 #define DXTC_LOG_DEVNULL DXTC_LOG.devnull()
 
-#define DXTC_LOG_INFO_0                                                                                                \
-  (Dune::MPIHelper::getCollectiveCommunication().rank() == 0 ? DXTC_LOG.info() : DXTC_LOG.devnull())
-#define DXTC_LOG_DEBUG_0                                                                                               \
-  (Dune::MPIHelper::getCollectiveCommunication().rank() == 0 ? DXTC_LOG.debug() : DXTC_LOG.devnull())
-#define DXTC_LOG_ERROR_0                                                                                               \
-  (Dune::MPIHelper::getCollectiveCommunication().rank() == 0 ? DXTC_LOG.error() : DXTC_LOG.devnull())
+/// \brief The info log stream on MPI rank 0, /dev/null on all other ranks.
+#define DXTC_LOG_INFO_0 (Dune::MPIHelper::getCommunication().rank() == 0 ? DXTC_LOG.info() : DXTC_LOG.devnull())
+/// \brief The debug log stream on MPI rank 0, /dev/null on all other ranks.
+#define DXTC_LOG_DEBUG_0 (Dune::MPIHelper::getCommunication().rank() == 0 ? DXTC_LOG.debug() : DXTC_LOG.devnull())
+/// \brief The error log stream on MPI rank 0, /dev/null on all other ranks.
+#define DXTC_LOG_ERROR_0 (Dune::MPIHelper::getCommunication().rank() == 0 ? DXTC_LOG.error() : DXTC_LOG.devnull())
 
 #endif // DUNE_XT_COMMON_LOGGING_HH

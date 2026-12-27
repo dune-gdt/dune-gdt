@@ -9,6 +9,9 @@
 //   René Fritze     (2018 - 2020)
 //   Tobias Leibner  (2020)
 
+/// \file
+/// \brief Provides adapters yielding a temporary grid view from a grid layer that may be a view or a part.
+
 #ifndef DUNE_XT_GRID_VIEW_FROM_PART_HH
 #define DUNE_XT_GRID_VIEW_FROM_PART_HH
 
@@ -22,6 +25,7 @@
 namespace Dune::XT::Grid {
 
 
+/// \brief Provides const access to a grid view obtained from a grid layer, which may be a grid view or a grid part.
 template <class GridLayerType>
 class TemporaryConstView
 {
@@ -39,7 +43,7 @@ class TemporaryConstView
   {
     using type = GridLayerType;
 
-    const_storage(const GridLayerType& grid_view)
+    explicit const_storage(const GridLayerType& grid_view)
       : value(grid_view)
     {
     }
@@ -52,7 +56,7 @@ class TemporaryConstView
   {
     using type = typename GridLayerType::GridViewType;
 
-    const_storage(const GridLayerType& grid_part)
+    explicit const_storage(const GridLayerType& grid_part)
       : grid_part_(grid_part)
       , value(grid_part_)
     {
@@ -65,7 +69,7 @@ class TemporaryConstView
 public:
   using type = typename const_storage<>::type;
 
-  TemporaryConstView(const GridLayerType& grid_layer)
+  explicit TemporaryConstView(const GridLayerType& grid_layer)
     : const_storage_(grid_layer)
   {
   }
@@ -80,6 +84,7 @@ private:
 }; // class TemporaryConstView
 
 
+/// \brief Provides mutable access to a grid view obtained from a grid layer, which may be a grid view or a grid part.
 template <class GridLayerType>
 class TemporaryView : public TemporaryConstView<GridLayerType>
 {
@@ -95,7 +100,7 @@ class TemporaryView : public TemporaryConstView<GridLayerType>
   {
     using type = GridLayerType;
 
-    storage(GridLayerType& grid_view)
+    explicit storage(GridLayerType& grid_view)
       : value(grid_view)
     {
     }
@@ -108,7 +113,7 @@ class TemporaryView : public TemporaryConstView<GridLayerType>
   {
     using type = typename GridLayerType::GridViewType;
 
-    storage(GridLayerType& grid_part)
+    explicit storage(GridLayerType& grid_part)
       : value(grid_part)
     {
     }
@@ -121,7 +126,7 @@ class TemporaryView : public TemporaryConstView<GridLayerType>
 public:
   using type = typename storage<>::type;
 
-  TemporaryView(GridLayerType& grid_layer)
+  explicit TemporaryView(GridLayerType& grid_layer)
     : BaseType(grid_layer)
     , storage_(grid_layer)
   {
@@ -139,12 +144,14 @@ private:
 }; // class TemporaryView
 
 
+/// \brief Creates a TemporaryConstView from a const grid layer.
 template <class GridLayerType>
 TemporaryConstView<GridLayerType> make_tmp_view(const GridLayerType& grid_layer)
 {
   return TemporaryConstView<GridLayerType>(grid_layer);
 }
 
+/// \brief Creates a TemporaryView from a mutable grid layer.
 template <class GridLayerType>
 TemporaryView<GridLayerType> make_tmp_view(GridLayerType& grid_layer)
 {

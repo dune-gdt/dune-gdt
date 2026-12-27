@@ -10,10 +10,15 @@
 //   Tim Keil        (2018)
 //   Tobias Leibner  (2018 - 2020)
 
+/// \file
+/// \brief Provides the CombinedGridFunction base class and Difference, Sum, Product and Fraction grid functions
+/// combining two grid functions.
+
 #ifndef DUNE_XT_FUNCTIONS_BASE_COMBINED_GRID_FUNCTIONS_HH
 #define DUNE_XT_FUNCTIONS_BASE_COMBINED_GRID_FUNCTIONS_HH
 
 #include <dune/xt/functions/interfaces/grid-function.hh>
+#include <dune/xt/common/type_traits.hh>
 
 #include "combined.hh"
 
@@ -105,6 +110,21 @@ public:
                        const std::string nm = "",
                        const std::string& logging_prefix = "",
                        const std::array<bool, 3>& logging_state = Common::default_logger_state())
+    // Wrap the raw pointers in unique_ptrs immediately (RAII) and delegate to the unique_ptr ctor below, so the
+    // shared initialization lives in a single place.
+    : CombinedGridFunction(std::unique_ptr<LeftType>(std::move(left)),
+                           std::unique_ptr<RightType>(std::move(right)),
+                           nm,
+                           logging_prefix,
+                           logging_state)
+  {
+  }
+
+  CombinedGridFunction(std::unique_ptr<LeftType>&& left,
+                       std::unique_ptr<RightType>&& right,
+                       const std::string nm = "",
+                       const std::string& logging_prefix = "",
+                       const std::array<bool, 3>& logging_state = Common::default_logger_state())
     : BaseType(left->parameter_type() + right->parameter_type(),
                logging_prefix.empty() ? Common::to_camel_case(get_combination_name(comb{}) + "GridFunction")
                                       : logging_prefix,
@@ -113,8 +133,8 @@ public:
     , right_(std::move(right))
     , name_(nm.empty() ? "(" + left_->name() + GetCombination<comb>::symbol() + right_->name() + ")" : nm)
   {
-    LOG_(debug) << Common::to_camel_case(get_combination_name(comb{}) + "GridFunction") << "(left=" << left
-                << ", right=" << right << ", nm=\"" << nm << "\")" << std::endl;
+    LOG_(debug) << Common::to_camel_case(get_combination_name(comb{}) + "GridFunction") << "(left=" << left_.get()
+                << ", right=" << right_.get() << ", nm=\"" << nm << "\")" << std::endl;
   }
 
   CombinedGridFunction(const ThisType& other)
@@ -125,7 +145,7 @@ public:
   {
   }
 
-  CombinedGridFunction(ThisType&& source) = default;
+  CombinedGridFunction(ThisType&& source) noexcept = default;
 
   std::unique_ptr<LocalFunctionType> local_function() const final
   {
@@ -173,7 +193,7 @@ class DifferenceGridFunction : public CombinedGridFunction<MinuendType, Subtrahe
   using BaseType = CombinedGridFunction<MinuendType, SubtrahendType, CombinationType::difference>;
 
 public:
-  template <class... Args>
+  template <class... Args, typename = Common::require_not_self_t<DifferenceGridFunction, Args...>>
   explicit DifferenceGridFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
@@ -192,7 +212,7 @@ class SumGridFunction : public CombinedGridFunction<LeftSummandType, RightSumman
   using BaseType = CombinedGridFunction<LeftSummandType, RightSummandType, CombinationType::sum>;
 
 public:
-  template <class... Args>
+  template <class... Args, typename = Common::require_not_self_t<SumGridFunction, Args...>>
   explicit SumGridFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
@@ -211,7 +231,7 @@ class FractionGridFunction : public CombinedGridFunction<NominatorType, Denomina
   using BaseType = CombinedGridFunction<NominatorType, DenominatorType, CombinationType::fraction>;
 
 public:
-  template <class... Args>
+  template <class... Args, typename = Common::require_not_self_t<FractionGridFunction, Args...>>
   explicit FractionGridFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
@@ -230,7 +250,7 @@ class ProductGridFunction : public CombinedGridFunction<LeftFactorType, RightFac
   using BaseType = CombinedGridFunction<LeftFactorType, RightFactorType, CombinationType::product>;
 
 public:
-  template <class... Args>
+  template <class... Args, typename = Common::require_not_self_t<ProductGridFunction, Args...>>
   explicit ProductGridFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {

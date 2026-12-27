@@ -8,9 +8,17 @@
 //   Felix Schindler (2018)
 //   René Fritze     (2018)
 
+/**
+ * \file  hyperbolic.hh
+ * \brief Tools related to hyperbolic conservation laws.
+ **/
 #ifndef DUNE_GDT_TOOLS_HYPERBOLIC_HH
 #define DUNE_GDT_TOOLS_HYPERBOLIC_HH
 
+#include <algorithm>
+#include <cmath>
+
+#include <dune/geometry/axisalignedcubegeometry.hh>
 #include <dune/geometry/quadraturerules.hh>
 
 #include <dune/grid/common/gridview.hh>
@@ -41,7 +49,7 @@ double estimate_dt_for_hyperbolic_system(
     const XT::Functions::FunctionInterface<m_as_size_t, GV::dimension, m_as_size_t, R>& flux,
     const std::pair<XT::Common::FieldVector<R, m_as_int>, XT::Common::FieldVector<R, m_as_int>>& boundary_data_range = {
         XT::Common::FieldVector<R, m_as_int>(std::numeric_limits<R>::max()),
-        XT::Common::FieldVector<R, m_as_int>(std::numeric_limits<R>::min())})
+        XT::Common::FieldVector<R, m_as_int>(std::numeric_limits<R>::lowest())})
 {
   using D = typename GV::ctype;
   static constexpr size_t d = GV::dimension;
@@ -52,7 +60,8 @@ double estimate_dt_for_hyperbolic_system(
   auto local_state = state.local_function();
   for (auto&& element : elements(grid_view)) {
     local_state->bind(element);
-    for (const auto& quadrature_point : QuadratureRules<D, d>::rule(element.type(), local_state->order())) {
+    const auto quadrature_rule_elem = QuadratureRules<D, d>::rule(element.type(), local_state->order());
+    for (auto&& quadrature_point : quadrature_rule_elem) {
       const auto state_value = local_state->evaluate(quadrature_point.position());
       for (size_t ii = 0; ii < m; ++ii) {
         data_minimum[ii] = std::min(data_minimum[ii], state_value[ii]);
@@ -60,20 +69,28 @@ double estimate_dt_for_hyperbolic_system(
       }
     }
   }
-  // ensure distinct minima/maxima (otherwise the grid creation below will fail)
-  for (size_t ii = 0; ii < m; ++ii)
-    if (!(data_minimum[ii] < data_maximum[ii]))
-      data_maximum[ii] = data_minimum[ii] + 1e-6 * data_minimum[ii];
   // estimate flux derivative range
-  R max_flux_derivative = std::numeric_limits<R>::min();
-  const auto flux_range_grid = XT::Grid::make_cube_grid<YaspGrid<m, EquidistantOffsetCoordinates<double, m>>>(
-      data_minimum, data_maximum, XT::Common::FieldVector<unsigned int, m>(1));
-  const auto flux_range = *flux_range_grid.leaf_view().template begin<0>();
-  for (const auto& quadrature_point : QuadratureRules<R, m>::rule(flux_range.type(), flux.order())) {
-    const auto df = flux.jacobian(flux_range.geometry().global(quadrature_point.position()));
+  R max_flux_derivative = 0.;
+  // (a geometry instead of a grid, since the range is degenerate for components with constant values)
+  const AxisAlignedCubeGeometry<R, m, m> flux_range(data_minimum, data_maximum);
+  auto update_max_flux_derivative = [&](const auto& state_value) {
+    const auto df = flux.jacobian(state_value);
     for (size_t ss = 0; ss < d; ++ss)
       max_flux_derivative = std::max(max_flux_derivative, df[ss].infinity_norm());
-  }
+  };
+  const auto quadrature_rule_flux = QuadratureRules<R, m>::rule(flux_range.type(), flux.order());
+  for (auto&& quadrature_point : quadrature_rule_flux)
+    update_max_flux_derivative(flux_range.global(quadrature_point.position()));
+  // Gauss points lie in the interior of the state range, but for the common case of a flux whose derivative is
+  // monotone in each component (e.g. any convex or concave flux) the maximum is attained on the boundary of the
+  // range, so additionally sample the corners (otherwise max|f'| is systematically underestimated and the returned
+  // dt is no upper bound, e.g. 27% too large for Burgers' flux on the data range [0, 1])
+  for (int ii = 0; ii < flux_range.corners(); ++ii)
+    update_max_flux_derivative(flux_range.corner(ii));
+  // max_flux_derivative is the maximum of nonnegative norms starting at exactly 0, so it is exactly 0 if and only if
+  // the flux is constant (no transport at all, hence no CFL restriction); no tolerance is wanted here
+  if (!(max_flux_derivative > 0.))
+    return std::numeric_limits<double>::max();
   D perimeter_over_volume = std::numeric_limits<D>::min();
   for (auto&& element : elements(grid_view)) {
     D perimeter = 0;

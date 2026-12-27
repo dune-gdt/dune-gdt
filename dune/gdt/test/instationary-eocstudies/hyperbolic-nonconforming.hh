@@ -146,7 +146,7 @@ protected:
       const S& space,
       const std::pair<XT::Common::FieldVector<R, m_as_int>, XT::Common::FieldVector<R, m_as_int>>& boundary_data_range =
           {XT::Common::FieldVector<R, m_as_int>(std::numeric_limits<R>::max()),
-           XT::Common::FieldVector<R, m_as_int>(std::numeric_limits<R>::min())})
+           XT::Common::FieldVector<R, m_as_int>(std::numeric_limits<R>::lowest())})
   {
     return estimate_dt_for_hyperbolic_system(
         space.grid_view(), make_initial_values(space), flux(), boundary_data_range);

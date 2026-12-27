@@ -9,6 +9,9 @@
 //   René Fritze     (2011 - 2012, 2014 - 2020)
 //   Tobias Leibner  (2017, 2019 - 2020)
 
+/// \file
+/// \brief Storage providers giving generic (const) access to objects held by reference, pointer or value.
+
 #ifndef DUNE_XT_COMMON_MEMORY_HH
 #define DUNE_XT_COMMON_MEMORY_HH
 
@@ -16,6 +19,7 @@
 #include <memory>
 
 #include <dune/xt/common/debug.hh>
+#include <dune/xt/common/type_traits.hh>
 #include <utility>
 
 namespace Dune::XT::Common {
@@ -335,7 +339,7 @@ public:
   }
 
   // We have to disable this constructor if T is not a complete type to avoid compilation failures
-  template <class S, typename std::enable_if_t<std::is_constructible<T, S&&>::value, bool> = true>
+  template <class S, typename = require_t<std::is_constructible_v<T, S&&> && !is_self_v<ConstStorageProvider, S>>>
   explicit ConstStorageProvider(S&& tt)
     : storage_(new internal::ConstAccessByValue<T>(std::forward<S>(tt)))
   {
@@ -356,7 +360,7 @@ public:
   {
   }
 
-  ConstStorageProvider(ConstStorageProvider<T>&& source) = default;
+  ConstStorageProvider(ConstStorageProvider<T>&& source) noexcept = default;
 
   ConstStorageProvider<T>& operator=(const ConstStorageProvider<T>& other)
   {
@@ -365,7 +369,7 @@ public:
     return *this;
   }
 
-  ConstStorageProvider<T>& operator=(ConstStorageProvider<T>&& source) = default;
+  ConstStorageProvider<T>& operator=(ConstStorageProvider<T>&& source) noexcept = default;
 
   bool valid() const
   {
@@ -389,6 +393,7 @@ private:
 }; // class ConstStorageProvider
 
 
+//! creates a ConstStorageProvider owning a T constructed from the given arguments
 template <typename T, typename... Args>
 ConstStorageProvider<T> make_const_storage(Args&&... args)
 {
@@ -439,7 +444,7 @@ public:
   {
   }
 
-  StorageProvider(StorageProvider<T>&& source) = default;
+  StorageProvider(StorageProvider<T>&& source) noexcept = default;
 
   StorageProvider<T>& operator=(const StorageProvider<T>& other) = delete;
 
@@ -450,7 +455,7 @@ public:
     return *this;
   }
 
-  StorageProvider<T>& operator=(StorageProvider<T>&& source) = default;
+  StorageProvider<T>& operator=(StorageProvider<T>&& source) noexcept = default;
 
   bool valid() const
   {
@@ -480,6 +485,7 @@ private:
 }; // class StorageProvider
 
 
+//! creates a StorageProvider owning a T constructed from the given arguments
 template <typename T, typename... Args>
 StorageProvider<T> make_storage(Args&&... args)
 {
@@ -533,10 +539,10 @@ public:
   }
 
   ConstSharedStorageProvider(const ConstSharedStorageProvider<T>& other) = default;
-  ConstSharedStorageProvider(ConstSharedStorageProvider<T>&& source) = default;
+  ConstSharedStorageProvider(ConstSharedStorageProvider<T>&& source) noexcept = default;
 
   ConstSharedStorageProvider<T>& operator=(const ConstSharedStorageProvider<T>& other) = default;
-  ConstSharedStorageProvider<T>& operator=(ConstSharedStorageProvider<T>&& source) = default;
+  ConstSharedStorageProvider<T>& operator=(ConstSharedStorageProvider<T>&& source) noexcept = default;
 
   std::shared_ptr<const T> access() const
   {
@@ -555,6 +561,7 @@ private:
 }; // class ConstSharedStorageProvider
 
 
+//! creates a ConstSharedStorageProvider owning a T constructed from the given arguments
 template <typename T, typename... Args>
 ConstSharedStorageProvider<T> make_const_shared_storage(Args&&... args)
 {
@@ -565,6 +572,7 @@ ConstSharedStorageProvider<T> make_const_shared_storage(Args&&... args)
 //! dumps kernel stats into a file
 void mem_usage(std::string filename);
 
+//! dumps kernel memory-usage stats into the default profiler output file
 void mem_usage();
 
 

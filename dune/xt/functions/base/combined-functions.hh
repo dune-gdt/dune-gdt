@@ -10,11 +10,15 @@
 //   Tim Keil        (2018)
 //   Tobias Leibner  (2018 - 2020)
 
+/// \file
+/// \brief Provides the CombinedFunction base class and Difference, Sum and Product functions combining two functions.
+
 #ifndef DUNE_XT_FUNCTIONS_BASE_COMBINED_FUNCTIONS_HH
 #define DUNE_XT_FUNCTIONS_BASE_COMBINED_FUNCTIONS_HH
 
 #include <dune/xt/functions/interfaces/function.hh>
 #include <dune/xt/functions/type_traits.hh>
+#include <dune/xt/common/type_traits.hh>
 
 #include "combined.hh"
 
@@ -113,7 +117,7 @@ public:
   {
   }
 
-  CombinedFunction(ThisType&& source) = default;
+  CombinedFunction(ThisType&& source) noexcept = default;
 
 private:
   ThisType* copy_as_function_impl() const override
@@ -167,7 +171,7 @@ class DifferenceFunction : public CombinedFunction<MinuendType, SubtrahendType, 
   using BaseType = CombinedFunction<MinuendType, SubtrahendType, CombinationType::difference>;
 
 public:
-  template <class... Args>
+  template <class... Args, typename = Common::require_not_self_t<DifferenceFunction, Args...>>
   explicit DifferenceFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
@@ -186,7 +190,7 @@ class SumFunction : public CombinedFunction<LeftSummandType, RightSummandType, C
   using BaseType = CombinedFunction<LeftSummandType, RightSummandType, CombinationType::sum>;
 
 public:
-  template <class... Args>
+  template <class... Args, typename = Common::require_not_self_t<SumFunction, Args...>>
   explicit SumFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
@@ -205,7 +209,7 @@ class FractionFunction : public CombinedFunction<NominatorType, DenominatorType,
   using BaseType = CombinedFunction<NominatorType, DenominatorType, CombinationType::fraction>;
 
 public:
-  template <class... Args>
+  template <class... Args, typename = Common::require_not_self_t<FractionFunction, Args...>>
   explicit FractionFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
@@ -224,7 +228,7 @@ class ProductFunction : public CombinedFunction<LeftFactorType, RightFactorType,
   using BaseType = CombinedFunction<LeftFactorType, RightFactorType, CombinationType::product>;
 
 public:
-  template <class... Args>
+  template <class... Args, typename = Common::require_not_self_t<ProductFunction, Args...>>
   explicit ProductFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {

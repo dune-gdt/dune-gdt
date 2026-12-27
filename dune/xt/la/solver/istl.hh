@@ -10,6 +10,9 @@
 //   René Fritze      (2014 - 2020)
 //   Tobias Leibner   (2014 - 2015, 2018 - 2020)
 
+/// \file
+/// \brief Linear solver specializations for IstlRowMajorSparseMatrix (dune-istl backends).
+
 #ifndef DUNE_XT_LA_SOLVER_ISTL_HH
 #define DUNE_XT_LA_SOLVER_ISTL_HH
 
@@ -102,6 +105,7 @@ struct IstlSolverTraits<S, SequentialCommunication>
 } // namespace internal
 
 
+/// \brief Linear solver options for an IstlRowMajorSparseMatrix.
 template <class S, class CommunicatorType>
 class SolverOptions<IstlRowMajorSparseMatrix<S>, CommunicatorType> : protected internal::SolverUtils
 {
@@ -115,7 +119,7 @@ public:
 
     if (std::is_same<CommunicatorType, XT::SequentialCommunication>::value) {
 #if HAVE_SUPERLU
-      ret.insert(ret.begin(), "superlu");
+      ret.emplace_back("superlu");
 #endif
 #if HAVE_UMFPACK
       ret.emplace_back("umfpack");
@@ -128,7 +132,7 @@ public:
   {
     const std::string tp = !type.empty() ? type : types()[0];
     internal::SolverUtils::check_given(tp, types());
-    Common::Configuration general_opts({"type", "post_check_solves_system", "verbose"}, {tp.c_str(), "1e-5", "0"});
+    Common::Configuration general_opts({"type", "post_check_solves_system", "verbose"}, {tp.c_str(), "0", "0"});
     Common::Configuration iterative_options({"max_iter", "precision"}, {"10000", "1e-10"});
     iterative_options += general_opts;
     if (tp.substr(0, 13) == "bicgstab.amg." || tp == "bicgstab" || tp == "cg") {
@@ -164,6 +168,7 @@ public:
 }; // class SolverOptions
 
 
+/// \brief Linear solver for an IstlRowMajorSparseMatrix using dune-istl backends.
 template <class S, class CommunicatorType>
 class Solver<IstlRowMajorSparseMatrix<S>, CommunicatorType> : protected internal::SolverUtils
 {
@@ -171,7 +176,7 @@ public:
   using MatrixType = IstlRowMajorSparseMatrix<S>;
   using R = typename MatrixType::RealType;
 
-  Solver(const MatrixType& matrix)
+  explicit Solver(const MatrixType& matrix)
     : matrix_(matrix)
     , communicator_(CommunicatorType())
   {
@@ -183,7 +188,7 @@ public:
   {
   }
 
-  Solver(Solver&& source) = default;
+  Solver(Solver&& source) noexcept = default;
 
   static std::vector<std::string> types()
   {

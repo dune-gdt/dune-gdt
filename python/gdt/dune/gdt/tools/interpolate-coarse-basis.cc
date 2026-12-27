@@ -4,11 +4,13 @@
 // License: Dual licensed as BSD 2-Clause License (http://opensource.org/licenses/BSD-2-Clause)
 //      or  GPL-2.0+ (http://opensource.org/licenses/gpl-license)
 //          with "runtime exception" (http://www.dune-project.org/license.html)
+// Authors:
+//   Tim Keil (2023)
 
 #include "config.h"
 
-#include <dune/pybindxi/pybind11.h>
-#include <dune/pybindxi/stl.h>
+#include <pybind11/pybind11.h>
+#include <pybind11/stl.h>
 
 #include <dune/xt/grid/type_traits.hh>
 #include <dune/xt/grid/grids.hh>

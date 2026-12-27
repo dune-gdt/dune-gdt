@@ -1,38 +1,60 @@
+---
 # See https://pre-commit.com for more information
 # See https://pre-commit.com/hooks.html for more hooks
 repos:
--   repo: https://github.com/pre-commit/pre-commit-hooks
-    rev: v4.4.0
-    hooks:
-    -   id: trailing-whitespace
-    -   id: check-yaml
-        args: [--allow-multiple-documents]
-    -   id: check-added-large-files
-    -   id: debug-statements
--   repo: https://github.com/pre-commit/mirrors-clang-format
-    rev: 'v15.0.7'
-    hooks:
-    -   id: clang-format
-        exclude: "^(dune/xt/test/gtest/|pybind11)"
-- repo: https://github.com/charliermarsh/ruff-pre-commit
-  rev: 'v0.0.237'
+- repo: https://github.com/pre-commit/pre-commit-hooks
+  rev: 3e8a8703264a2f4a69428a0aa4dcb512790b2c8c # frozen: v6.0.0
   hooks:
-      - id: ruff
-        args: ["--config=./python/ruff.toml"]
--   repo: https://github.com/cheshirekow/cmake-format-precommit
-    rev: 'v0.6.13'
-    hooks:
-    -   id: cmake-format
-        additional_dependencies: [pyyaml>=5.1] # see https://github.com/cheshirekow/cmake-format-precommit/pull/4#issuecomment-943444582
-        exclude: "config.h.cmake|pybind11"
-        args: ["-i", "--config-files=.cmake_format.py"]
-    -   id: cmake-lint
-        additional_dependencies: [pyyaml>=5.1] # see https://github.com/cheshirekow/cmake-format-precommit/pull/4#issuecomment-943444582
-        exclude: "config.h.cmake|pybind11"
-        args: ["--config-files=.cmake_format.py"]
-# this should always run after anythin that might modify python files
--   repo: https://github.com/google/yapf
-    rev: 'v0.32.0'
-    hooks:
-    -   id: yapf
-        args: ["--in-place", "--style=.vcsetup/.style.yapf"]
+  - id: trailing-whitespace
+  - id: check-yaml
+    args: [--allow-multiple-documents]
+  - id: check-added-large-files
+  - id: debug-statements
+- repo: https://github.com/pre-commit/mirrors-clang-format
+  rev: '83fd2c08b5d8d02b304bb024983c775927ca13b3' # frozen: v23.1.8
+  hooks:
+  - id: clang-format
+    exclude: "^(pybind11)"
+- repo: https://github.com/google/yamlfmt
+  rev: b5ca1890231d5e1e5181fef75a1be609d1e25029 # frozen: v0.21.0
+  hooks:
+  - id: yamlfmt
+    exclude: ".clang-format|.clang-tidy"
+- repo: https://github.com/rhysd/actionlint
+  rev: 914e7df21a07ef503a81201c76d2b11c789d3fca # frozen: v1.7.12
+  hooks:
+  - id: actionlint
+- repo: https://github.com/astral-sh/ruff-pre-commit
+  rev: 580f4ecf88124e8226fb96231fe92f115d14b339 # frozen: v0.17.8
+  hooks:
+  - id: ruff
+  - id: ruff-format
+- repo: https://github.com/cheshirekow/cmake-format-precommit
+  rev: 'e2c2116d86a80e72e7146a06e68b7c228afc6319' # frozen: v0.6.13
+  hooks:
+  - id: cmake-format
+    additional_dependencies: [pyyaml>=5.1] # see https://github.com/cheshirekow/cmake-format-precommit/pull/4#issuecomment-943444582
+    exclude: "config.h.cmake|pybind11"
+    args: ["-i", "--config-files=.cmake_format.py"]
+  - id: cmake-lint
+    additional_dependencies: [pyyaml>=5.1] # see https://github.com/cheshirekow/cmake-format-precommit/pull/4#issuecomment-943444582
+    exclude: "config.h.cmake|pybind11"
+    args: ["--config-files=.cmake_format.py"]
+- repo: https://github.com/python-jsonschema/check-jsonschema
+  rev: d1da4c0f8c655437c971dd11256394e34b4dbedd # frozen: 0.40.0
+  hooks:
+  - id: check-github-actions
+    additional_dependencies:
+    - pip_system_certs==4.0
+  - id: check-dependabot
+    additional_dependencies:
+    - pip_system_certs==4.0
+- repo: https://github.com/Mateusz-Grzelinski/actionlint-py
+  rev: 357f7eec6dec49bf7693dc0dbec30212226d5492 # frozen: v1.7.12.25
+  hooks:
+  - id: actionlint
+    additional_dependencies: [pyflakes>=3.0.1, shellcheck-py>=0.9.0.5]
+- repo: https://github.com/shellcheck-py/shellcheck-py
+  rev: 8dc88d495a00d8777322d609d3bbeb32fe16bfda # frozen: v0.12.0.1
+  hooks:
+  - id: shellcheck

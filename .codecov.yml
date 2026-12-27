@@ -1,3 +1,4 @@
+---
 codecov:
   notify:
     require_ci_to_pass: yes
@@ -20,6 +21,10 @@ parsers:
       loop: yes
       method: no
       macro: no
+
+# Non-library development scripts that should not count towards coverage.
+ignore:
+- "python/update_lockfiles.py"
 
 # https://docs.codecov.io/docs/pull-request-comments
 # https://docs.codecov.io/docs/graphs

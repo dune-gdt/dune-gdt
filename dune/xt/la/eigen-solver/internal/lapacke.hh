@@ -9,6 +9,9 @@
 //   René Fritze     (2018 - 2020)
 //   Tobias Leibner  (2017 - 2018, 2020)
 
+/// \file
+/// \brief Internal eigen-solver implementation backed by LAPACK/LAPACKE.
+
 #ifndef DUNE_XT_LA_EIGEN_SOLVER_INTERNAL_LAPACKE_HH
 #define DUNE_XT_LA_EIGEN_SOLVER_INTERNAL_LAPACKE_HH
 
@@ -48,7 +51,7 @@ template <class MatrixType>
 class MatrixDataProvider<MatrixType, true>
 {
 public:
-  MatrixDataProvider(MatrixType& matrix)
+  explicit MatrixDataProvider(MatrixType& matrix)
     : matrix_(matrix)
   {
   }
@@ -69,7 +72,7 @@ class MatrixDataProvider<MatrixType, false>
 {
 public:
   // lapacks favorite storage format is column-major, otherwise the matrix would be copied from row-major to col-major
-  MatrixDataProvider(const MatrixType& matrix)
+  explicit MatrixDataProvider(const MatrixType& matrix)
     : serialized_matrix_(Dune::XT::Common::serialize_colwise<double>(matrix))
   {
   }

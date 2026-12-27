@@ -8,6 +8,10 @@
 //   Felix Schindler (2018)
 //   René Fritze     (2018)
 
+/**
+ * \file  bochner.hh
+ * \brief Bochner space combining a spatial space with a temporal Lagrange discretization.
+ **/
 #ifndef DUNE_GDT_SPACES_BOCHNER_HH
 #define DUNE_GDT_SPACES_BOCHNER_HH
 
@@ -23,16 +27,19 @@ namespace Dune {
 namespace GDT {
 
 
+/**
+ * \brief Bochner space pairing a spatial space with a temporal Lagrange discretization on a 1d time grid.
+ */
 template <class GV, size_t r = 1, size_t rC = 1, class R = double>
 class BochnerSpace
 {
 public:
   template <class... TemporalGridArgs>
-  BochnerSpace(const SpaceInterface<GV, r, rC, R>& spatial_space, TemporalGridArgs&&... temporal_grid_args)
+  explicit BochnerSpace(const SpaceInterface<GV, r, rC, R>& spatial_space, TemporalGridArgs&&... temporal_grid_args)
     : spatial_space_(spatial_space)
     , temporal_grid_(std::forward<TemporalGridArgs>(temporal_grid_args)...)
     , temporal_space_(temporal_grid_.leafGridView(), /*order=*/1)
-    , time_interval_(std::make_pair(std::numeric_limits<double>::max(), std::numeric_limits<double>::min()))
+    , time_interval_(std::make_pair(std::numeric_limits<double>::max(), std::numeric_limits<double>::lowest()))
   {
     for (auto&& time_interval : elements(temporal_space_.grid_view())) {
       for (auto ii : XT::Common::value_range(time_interval.geometry().corners())) {

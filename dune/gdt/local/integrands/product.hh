@@ -10,6 +10,10 @@
 //   René Milk       (2017)
 //   Tobias Leibner  (2014, 2017)
 
+/**
+ * \file  product.hh
+ * \brief Local product integrands for (weighted) L2-type products over elements and intersections.
+ **/
 #ifndef DUNE_GDT_LOCAL_INTEGRANDS_PRODUCTS_HH
 #define DUNE_GDT_LOCAL_INTEGRANDS_PRODUCTS_HH
 
@@ -21,6 +25,7 @@
 #include <dune/xt/functions/base/combined-grid-functions.hh>
 #include <dune/xt/functions/grid-function.hh>
 #include <dune/xt/functions/interfaces/grid-function.hh>
+#include <dune/xt/common/type_traits.hh>
 
 #include <dune/gdt/print.hh>
 
@@ -70,7 +75,7 @@ public:
   {
   }
 
-  LocalElementProductIntegrand(ThisType&& source) = default;
+  LocalElementProductIntegrand(ThisType&& source) noexcept = default;
 
   std::unique_ptr<BaseType> copy_as_binary_element_integrand() const final
   {
@@ -179,7 +184,7 @@ public:
   {
   }
 
-  LocalCouplingIntersectionProductIntegrand(ThisType&& source) = default;
+  LocalCouplingIntersectionProductIntegrand(ThisType&& source) noexcept = default;
 
   std::unique_ptr<BaseType> copy_as_quaternary_intersection_integrand() const final
   {
@@ -316,7 +321,7 @@ public:
   }
 #pragma GCC diagnostic pop
 
-  LocalIntersectionProductIntegrand(ThisType&& source) = default;
+  LocalIntersectionProductIntegrand(ThisType&& source) noexcept = default;
 
   std::unique_ptr<BaseType> copy_as_binary_intersection_integrand() const final
   {
@@ -434,7 +439,7 @@ public:
   {
   }
 
-  LocalIntersectionNormalComponentProductIntegrand(ThisType&& source) = default;
+  LocalIntersectionNormalComponentProductIntegrand(ThisType&& source) noexcept = default;
 
   std::unique_ptr<BaseType> copy_as_binary_intersection_integrand() const override final
   {
@@ -508,6 +513,9 @@ private:
 }; // class LocalIntersectionNormalComponentProductIntegrand
 
 
+/**
+ * \brief Local product integrand selecting the element or intersection product integrand depending on E_or_I.
+ */
 template <class E_or_I, size_t r = 1, class TR = double, class F = double, class AR = TR>
 class LocalProductIntegrand
   : public std::conditional_t<XT::Grid::is_entity<E_or_I>::value,
@@ -519,7 +527,7 @@ class LocalProductIntegrand
                                       LocalIntersectionProductIntegrand<E_or_I, r, TR, F, AR>>;
 
 public:
-  template <class... Args>
+  template <class... Args, typename = XT::Common::require_not_self_t<LocalProductIntegrand, Args...>>
   explicit LocalProductIntegrand(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {

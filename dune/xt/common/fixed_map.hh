@@ -10,6 +10,9 @@
 //   Sven Kaulmann   (2011 - 2012)
 //   Tobias Leibner  (2014, 2016, 2020)
 
+/// \file
+/// \brief Provides FixedMap, a std::map-like container of fixed size, and its iterators.
+
 #ifndef DUNE_XT_COMMON_FIXED_MAP_HH
 #define DUNE_XT_COMMON_FIXED_MAP_HH
 
@@ -159,7 +162,7 @@ public:
   {
   }
 
-  FixedMap(const MapType& map)
+  explicit FixedMap(const MapType& map)
     : map_(map)
   {
   }
@@ -237,19 +240,15 @@ private:
 };
 
 
-} // namespace Dune::XT::Common
-
-namespace std {
-
-
+//! writes a FixedMap to an output stream via FixedMap::print
 template <class key_imp, class T, std::size_t nin>
-inline ostream& operator<<(ostream& out, const Dune::XT::Common::FixedMap<key_imp, T, nin>& map)
+inline std::ostream& operator<<(std::ostream& out, const FixedMap<key_imp, T, nin>& map)
 {
   map.print(out);
   return out;
 }
 
 
-} // namespace std
+} // namespace Dune::XT::Common
 
 #endif // DUNE_XT_COMMON_FIXED_MAP_HH

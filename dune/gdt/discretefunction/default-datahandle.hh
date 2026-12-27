@@ -8,6 +8,10 @@
 //   Rene Milk      (2018)
 //   Tobias Leibner (2017)
 
+/**
+ * \file  default-datahandle.hh
+ * \brief Communication data handle for the parallel exchange of discrete function DoFs.
+ **/
 #ifndef DUNE_GDT_DISCRETEFUNCTION_DATAHANDLE_HH
 #define DUNE_GDT_DISCRETEFUNCTION_DATAHANDLE_HH
 
@@ -19,13 +23,16 @@ namespace Dune {
 namespace GDT {
 
 
+/**
+ * \brief Communication data handle to exchange the DoFs of a discrete function across process boundaries.
+ */
 template <class DiscreteFunctionType>
 class DiscreteFunctionDataHandle
   : public Dune::CommDataHandleIF<DiscreteFunctionDataHandle<DiscreteFunctionType>,
                                   typename DiscreteFunctionType::SpaceType::R>
 {
 public:
-  DiscreteFunctionDataHandle(DiscreteFunctionType& discrete_function, bool fixed_size = true)
+  explicit DiscreteFunctionDataHandle(DiscreteFunctionType& discrete_function, bool fixed_size = true)
     : discrete_function_(discrete_function)
     , mapper_(discrete_function_.space().mapper())
     , vector_(discrete_function_.dofs().vector())
@@ -43,7 +50,9 @@ public:
   }
 
   //! returns true if size per entity of given dim and codim is a constant
-  bool fixedsize(int /*dim*/, int /*codim*/) const
+  //! \note has to be spelled fixedSize: CommDataHandleIF dispatches via CRTP and its default implementation calls
+  //!       asImp().fixedSize(...), so a misspelled override recurses infinitely (stack overflow) when communicating
+  bool fixedSize(int /*dim*/, int /*codim*/) const
   {
     return fixed_size_;
   }

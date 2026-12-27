@@ -9,6 +9,9 @@
 //   René Fritze     (2015 - 2020)
 //   Tobias Leibner  (2015 - 2018, 2020 - 2021)
 
+/// \file
+/// \brief Provides a PeriodicGridView that wraps an arbitrary grid view and adds periodic boundaries.
+
 #ifndef DUNE_XT_GRID_VIEW_PERIODIC_HH
 #define DUNE_XT_GRID_VIEW_PERIODIC_HH
 
@@ -93,22 +96,27 @@ public:
       // codim, we thus walk over the respective subentities of the elements. As we are visiting each codim entity
       // several times this way, we have to remember the entities which we already visited and skip these when
       // encountering them again.
-      for (const auto& element : elements(base_grid_view_)) {
-        for (IndexType local_index = 0; local_index < element.subEntities(codim); ++local_index) {
-          const auto& entity = element.template subEntity<codim>(local_index);
-          const auto index_in_base = base_grid_view_.indexSet().index(entity);
-          const auto type_index = GlobalGeometryTypeIndex::index(entity.type());
-          if (!visited_entities_[type_index].count(index_in_base)) {
-            this->loop_body(entity, type_index, index_in_base);
-            visited_entities_[type_index].insert(index_in_base);
-          } // if (entity has not been visited before)
-        } // walk subentities in a given codimension
-      } // walk codim0 elements
+      this->create_index_map_via_subentities();
     }
     this->after_loop();
   } // ... create_index_map(...)
 
 private:
+  void create_index_map_via_subentities()
+  {
+    for (const auto& element : elements(base_grid_view_)) {
+      for (IndexType local_index = 0; local_index < element.subEntities(codim); ++local_index) {
+        const auto& entity = element.template subEntity<codim>(local_index);
+        const auto index_in_base = base_grid_view_.indexSet().index(entity);
+        const auto type_index = GlobalGeometryTypeIndex::index(entity.type());
+        if (visited_entities_[type_index].count(index_in_base))
+          continue;
+        this->loop_body(entity, type_index, index_in_base);
+        visited_entities_[type_index].insert(index_in_base);
+      } // walk subentities in a given codimension
+    } // walk codim0 elements
+  } // ... create_index_map_via_subentities(...)
+
   void loop_body(const EntityType& entity, const std::size_t& type_index, const IndexType& index_in_base)
   {
     if constexpr (codim == 0) {
@@ -152,11 +160,9 @@ private:
       auto periodic_coords = entity.geometry().center();
       std::size_t num_upper_right_coords = 0;
       for (std::size_t ii = 0; ii < dimDomain; ++ii) {
-        if (periodic_directions_[ii]) {
-          if (XT::Common::FloatCmp::eq(periodic_coords[ii], upper_right_[ii])) {
-            ++num_upper_right_coords;
-            periodic_coords[ii] = lower_left_[ii];
-          }
+        if (periodic_directions_[ii] && XT::Common::FloatCmp::eq(periodic_coords[ii], upper_right_[ii])) {
+          ++num_upper_right_coords;
+          periodic_coords[ii] = lower_left_[ii];
         }
       }
 
@@ -272,7 +278,7 @@ public:
   }
 
   PeriodicIndexSet(const ThisType& other) = default;
-  PeriodicIndexSet(ThisType&& other) = default;
+  PeriodicIndexSet(ThisType&& other) noexcept = default;
   // assigment currently does not work due to the reference members
   ThisType& operator=(const ThisType& other) = delete;
   ThisType& operator=(ThisType&& other) = delete;
@@ -382,9 +388,9 @@ public:
   }
 
   PeriodicIntersectionImp(const PeriodicIntersectionImp& other) = default;
-  PeriodicIntersectionImp(PeriodicIntersectionImp&& other) = default;
+  PeriodicIntersectionImp(PeriodicIntersectionImp&& other) noexcept = default;
   PeriodicIntersectionImp& operator=(const PeriodicIntersectionImp& other) = default;
-  PeriodicIntersectionImp& operator=(PeriodicIntersectionImp&& other) = default;
+  PeriodicIntersectionImp& operator=(PeriodicIntersectionImp&& other) noexcept = default;
 
   // methods that differ from BaseType
   bool neighbor() const
@@ -488,19 +494,10 @@ public:
   {
   }
 
-  ThisType& operator=(const ThisType& other)
-  {
-    BaseType::operator=(other);
-    base_grid_view_ = other.base_grid_view_;
-    element_ = other.element_;
-    has_boundary_intersections_ = other.has_boundary_intersections_;
-    periodic_neighbors_ = other.periodic_neighbors_;
-    current_intersection_ = nullptr;
-    return *this;
-  }
+  ThisType& operator=(const ThisType& other) = default;
 
-  PeriodicIntersectionIterator(ThisType&& other) = default;
-  ThisType& operator=(ThisType&& other) = default;
+  PeriodicIntersectionIterator(ThisType&& other) noexcept = default;
+  ThisType& operator=(ThisType&& other) noexcept = default;
 
   // methods that differ from BaseType
   Intersection operator*() const
@@ -693,9 +690,9 @@ public:
   } // constructor PeriodicGridViewWrapper(...)
 
   PeriodicGridViewWrapper(const ThisType& other) = default;
-  PeriodicGridViewWrapper(ThisType&& other) = default;
+  PeriodicGridViewWrapper(ThisType&& other) noexcept = default;
   ThisType& operator=(const ThisType& other) = default;
-  ThisType& operator=(ThisType&& other) = default;
+  ThisType& operator=(ThisType&& other) noexcept = default;
 
   const BaseType& as_base_grid_view() const
   {
@@ -805,12 +802,13 @@ public:
     const auto& type_index = GlobalGeometryTypeIndex::index(entity.type());
     assert(!entity.hasBoundaryIntersections()
            || (*boundary_entity_to_periodic_neighbors_maps_)[type_index].count(index_set_->index(entity)));
-    return IntersectionIterator(BaseType::ibegin(entity),
-                                *this,
-                                entity,
-                                entity.hasBoundaryIntersections() ? &(
-                                    *boundary_entity_to_periodic_neighbors_maps_)[type_index][index_set_->index(entity)]
-                                                                  : nullptr);
+    return IntersectionIterator(
+        BaseType::ibegin(entity),
+        *this,
+        entity,
+        entity.hasBoundaryIntersections()
+            ? &(*boundary_entity_to_periodic_neighbors_maps_)[type_index][index_set_->index(entity)]
+            : nullptr);
 
   } // ... ibegin(...)
 
@@ -819,12 +817,13 @@ public:
     const auto& type_index = GlobalGeometryTypeIndex::index(entity.type());
     assert(!entity.hasBoundaryIntersections()
            || (*boundary_entity_to_periodic_neighbors_maps_)[type_index].count(index_set_->index(entity)));
-    return IntersectionIterator(BaseType::iend(entity),
-                                *this,
-                                entity,
-                                entity.hasBoundaryIntersections() ? &(
-                                    *boundary_entity_to_periodic_neighbors_maps_)[type_index][index_set_->index(entity)]
-                                                                  : nullptr);
+    return IntersectionIterator(
+        BaseType::iend(entity),
+        *this,
+        entity,
+        entity.hasBoundaryIntersections()
+            ? &(*boundary_entity_to_periodic_neighbors_maps_)[type_index][index_set_->index(entity)]
+            : nullptr);
   } // ... iend(...)
 
 private:
@@ -895,8 +894,8 @@ public:
   using BaseType::dimension;
   using BaseGridViewType = BaseGridViewImp;
 
-  PeriodicGridView(const BaseGridViewType& base_grid_view,
-                   const std::bitset<dimension> periodic_directions = std::bitset<dimension>().set())
+  explicit PeriodicGridView(const BaseGridViewType& base_grid_view,
+                            const std::bitset<dimension> periodic_directions = std::bitset<dimension>().set())
     : ImplementationStorage(new Implementation(base_grid_view, periodic_directions))
     , BaseType(ImplementationStorage::access())
   {
@@ -932,6 +931,7 @@ public:
 }; // class PeriodicGridView
 
 
+/// \brief Creates a PeriodicGridView wrapping the given base grid view, with explicit codim iterator support flag.
 template <bool codim_iters_provided, class GL>
 PeriodicGridView<GL, codim_iters_provided>
 make_periodic_grid_view(const GL& base_grid_view,
@@ -940,6 +940,7 @@ make_periodic_grid_view(const GL& base_grid_view,
   return PeriodicGridView<GL, codim_iters_provided>(base_grid_view, periodic_directions);
 }
 
+/// \brief Creates a PeriodicGridView wrapping the given base grid view.
 template <class GL>
 PeriodicGridView<GL>
 make_periodic_grid_view(const GL& base_grid_view,
@@ -955,6 +956,7 @@ make_periodic_grid_view(const GL& base_grid_view,
 template <class GL, bool c = false>
 using PeriodicGridLayer = PeriodicGridView<GL, c>;
 
+/// \brief Creates a PeriodicGridLayer wrapping the given base grid layer, with explicit codim iterator support flag.
 template <bool codim_iters_provided, class GP>
 PeriodicGridView<GP, codim_iters_provided>
 make_periodic_grid_layer(const GP& base_grid_view,
@@ -963,6 +965,7 @@ make_periodic_grid_layer(const GP& base_grid_view,
   return PeriodicGridView<GP, codim_iters_provided>(base_grid_view, periodic_directions);
 }
 
+/// \brief Creates a PeriodicGridLayer wrapping the given base grid layer.
 template <class GP>
 PeriodicGridView<GP>
 make_periodic_grid_layer(const GP& base_grid_view,

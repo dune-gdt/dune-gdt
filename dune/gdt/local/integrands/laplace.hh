@@ -7,6 +7,10 @@
 // Authors:
 //   Felix Schindler (2019)
 
+/**
+ * \file  laplace.hh
+ * \brief Local binary element integrand for the (weighted) Laplace operator.
+ **/
 #ifndef DUNE_GDT_LOCAL_INTEGRANDS_LAPLACE_HH
 #define DUNE_GDT_LOCAL_INTEGRANDS_LAPLACE_HH
 
@@ -42,7 +46,7 @@ public:
       const std::string& logging_prefix = "",
       const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
     : BaseType(
-        diffusion.parameter_type(), logging_prefix.empty() ? "LocalLaplaceIntegrand" : logging_prefix, logging_state)
+          diffusion.parameter_type(), logging_prefix.empty() ? "LocalLaplaceIntegrand" : logging_prefix, logging_state)
     , weight_(diffusion.copy_as_grid_function())
     , local_weight_(weight_->local_function())
   {
@@ -55,7 +59,7 @@ public:
   {
   }
 
-  LocalLaplaceIntegrand(ThisType&& source) = default;
+  LocalLaplaceIntegrand(ThisType&& source) noexcept = default;
 
   std::unique_ptr<BaseType> copy_as_binary_element_integrand() const override final
   {

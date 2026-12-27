@@ -9,6 +9,9 @@
 //   René Fritze     (2018 - 2020)
 //   Tobias Leibner  (2017 - 2020)
 
+/// \file
+/// \brief Provides the CommonDenseVector implementation of the VectorInterface together with its backend storage.
+
 #ifndef DUNE_XT_LA_CONTAINER_COMMON_VECTOR_DENSE_HH
 #define DUNE_XT_LA_CONTAINER_COMMON_VECTOR_DENSE_HH
 
@@ -53,7 +56,7 @@ struct CommonDenseVectorBackend
   using ThisType = CommonDenseVectorBackend;
 
   // Constructs ss elements with value value.
-  CommonDenseVectorBackend(const size_t ss = 0, const ScalarType& value = ScalarType())
+  explicit CommonDenseVectorBackend(const size_t ss = 0, const ScalarType& value = ScalarType())
     : size_(ss)
     , values_vector_(size_, value)
     , values_ptr_(values_vector_.data())

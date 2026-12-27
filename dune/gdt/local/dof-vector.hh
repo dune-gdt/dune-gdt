@@ -9,6 +9,10 @@
 //   René Fritze     (2016, 2018)
 //   René Milk       (2017)
 
+/**
+ * \file  dof-vector.hh
+ * \brief Local (element-bound) views onto a global DoF vector, mapping local to global degrees of freedom.
+ **/
 #ifndef DUNE_GDT_LOCAL_DOF_VECTOR_HH
 #define DUNE_GDT_LOCAL_DOF_VECTOR_HH
 
@@ -79,6 +83,8 @@ public:
 
 
 /**
+ * \brief Read-only view onto the local degrees of freedom of a global vector on the element it is bound to.
+ *
  * \note Since all implementations of XT::LA::VectorInterface are assumed to be thread safe, no special care needs to be
  *       taken here.
  */
@@ -92,6 +98,7 @@ class ConstLocalDofVector
   using BaseType = XT::LA::VectorInterface<Traits>;
 
 public:
+  using typename BaseType::derived_type;
   using typename BaseType::ScalarType;
   using VectorType = Vector;
   using MapperType = MapperInterface<GridView>;
@@ -106,7 +113,7 @@ public:
   }
 
   ConstLocalDofVector(const ThisType& other) = default;
-  ConstLocalDofVector(ThisType&& source) = default;
+  ConstLocalDofVector(ThisType&& source) noexcept = default;
 
 protected:
   void post_bind(const ElementType& ele) override final
@@ -133,6 +140,25 @@ public:
   void resize(const size_t new_size)
   {
     DUNE_THROW_IF(this->size() != new_size, Exceptions::dof_vector_error, "this does not make sense!");
+  }
+
+  // The following container arithmetic is required by ContainerInterface, but does not make sense for a (local) view
+  // onto a global vector. We provide explicit overrides that throw (in line with add_to_entry/set_entry below): without
+  // them the CRTP forwarding in ContainerInterface would recurse infinitely in release (NDEBUG) builds.
+  derived_type copy() const
+  {
+    DUNE_THROW(Exceptions::dof_vector_error, "a (Const)LocalDofVector cannot be copied as a standalone container!");
+    return this->as_imp(); // unreachable, only here to satisfy the return type
+  }
+
+  void scal(const ScalarType& /*alpha*/)
+  {
+    DUNE_THROW(Exceptions::dof_vector_error, "a (Const)LocalDofVector is not mutable as a standalone container!");
+  }
+
+  void axpy(const ScalarType& /*alpha*/, const derived_type& /*xx*/)
+  {
+    DUNE_THROW(Exceptions::dof_vector_error, "a (Const)LocalDofVector is not mutable as a standalone container!");
   }
 
   void add_to_entry(const size_t /*ii*/, const ScalarType& /*value*/)
@@ -198,6 +224,9 @@ private:
 }; // class ConstLocalDofVector
 
 
+/**
+ * \brief Mutable view onto the local degrees of freedom of a global vector on the element it is bound to.
+ */
 template <class Vector, class GridView>
 class LocalDofVector : public ConstLocalDofVector<Vector, GridView, internal::LocalDofVectorTraits<Vector, GridView>>
 {
@@ -217,7 +246,7 @@ public:
   }
 
   LocalDofVector(const ThisType&) = default;
-  LocalDofVector(ThisType&&) = default;
+  LocalDofVector(ThisType&&) noexcept = default;
 
   using BaseType::global;
 
@@ -264,13 +293,15 @@ protected:
 
 public:
   /**
-   * \note This is not thread-safe without the mutex because operator[] is not thread-safe for the vectors from
-   *dune-xt-la. \todo The mutex here is just a quick fix, properly fix thread safety.
+   * \note Accessing the same global DoF through overlapping local views from several threads concurrently is not safe
+   *       (the returned reference bypasses any synchronization of the underlying vector) -- the caller has to ensure
+   *       exclusive access, e.g. by thread-local accumulation or by scheduling threads on disjoint DoFs.
+   * \note Disjoint DoFs are only sufficient for vectors with a fixed storage layout. Accessing a missing entry of a
+   *       sparse vector (e.g. XT::LA::CommonSparseVector) inserts it and thereby moves other entries, such a vector
+   * must not be accessed from several threads at all while one of them might insert.
    **/
   ScalarType& operator[](const size_t ii)
   {
-    static std::mutex mutex;
-    [[maybe_unused]] std::lock_guard<std::mutex> guard{mutex};
     DUNE_THROW_IF(!this->is_bound_, Exceptions::not_bound_to_an_element_yet, "");
     assert(ii < size_);
     return global_vector_[global_DoF_indices_[ii]];

@@ -10,6 +10,10 @@
 //   René Milk       (2017)
 //   Tobias Leibner  (2016 - 2017)
 
+/**
+ * \file  interfaces.hh
+ * \brief Interfaces for local functionals associated with grid elements and intersections.
+ **/
 #ifndef DUNE_GDT_LOCAL_FUNCTIONALS_INTERFACES_HH
 #define DUNE_GDT_LOCAL_FUNCTIONALS_INTERFACES_HH
 
@@ -56,7 +60,7 @@ public:
   using ElementType = Element;
   using LocalBasisType = XT::Functions::ElementFunctionSetInterface<E, r, rC, R>;
 
-  LocalElementFunctionalInterface(const XT::Common::ParameterType& param_type = {})
+  explicit LocalElementFunctionalInterface(const XT::Common::ParameterType& param_type = {})
     : XT::Common::ParametricInterface(param_type)
   {
   }
@@ -118,7 +122,7 @@ public:
 
   using LocalBasisType = XT::Functions::ElementFunctionSetInterface<E, r, rC, R>;
 
-  LocalIntersectionFunctionalInterface(const XT::Common::ParameterType& param_type = {})
+  explicit LocalIntersectionFunctionalInterface(const XT::Common::ParameterType& param_type = {})
     : XT::Common::ParametricInterface(param_type)
   {
   }

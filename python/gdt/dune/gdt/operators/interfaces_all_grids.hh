@@ -44,32 +44,32 @@ struct OperatorInterface_for_all_grids
     OperatorInterface<M, LGV>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
     //    BilinearFormInterface<LGV>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
     //    ForwardOperatorInterface<GV>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
-    //    ConstLincombOperator<M, GV>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
-    //    LincombOperator<M, GV>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
+    ConstLincombOperator<M, LGV>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
+    LincombOperator<M, LGV>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
     ConstMatrixOperator<M, MT, ST, LGV>::bind_type(m, matrix_id, grid_name<G>::value(), "leaf");
     MatrixOperator<M, MT, ST, LGV>::bind_leaf_type(m, matrix_id, grid_name<G>::value(), "leaf");
     if (d > 1) {
       OperatorInterface<M, LGV, d, 1>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
       //      BilinearFormInterface<LGV, d, 1>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
       //      ForwardOperatorInterface<GV, d, 1>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
-      //      ConstLincombOperator<M, GV, d, 1>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
-      //      LincombOperator<M, GV, d, 1>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
+      ConstLincombOperator<M, LGV, d, 1>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
+      LincombOperator<M, LGV, d, 1>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
       ConstMatrixOperator<M, MT, ST, LGV, d, 1>::bind_type(m, matrix_id, grid_name<G>::value(), "leaf");
       MatrixOperator<M, MT, ST, LGV, d, 1>::bind_leaf_type(m, matrix_id, grid_name<G>::value(), "leaf");
 
       OperatorInterface<M, LGV, 1, d>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
       //      BilinearFormInterface<LGV, 1, d>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
       //      ForwardOperatorInterface<GV, 1, d>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
-      //      ConstLincombOperator<M, GV, 1, d>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
-      //      LincombOperator<M, GV, 1, d>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
+      ConstLincombOperator<M, LGV, 1, d>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
+      LincombOperator<M, LGV, 1, d>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
       ConstMatrixOperator<M, MT, ST, LGV, 1, d>::bind_type(m, matrix_id, grid_name<G>::value(), "leaf");
       MatrixOperator<M, MT, ST, LGV, 1, d>::bind_leaf_type(m, matrix_id, grid_name<G>::value(), "leaf");
 
       OperatorInterface<M, LGV, d, d>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
       //      BilinearFormInterface<LGV, d, d>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
       //      ForwardOperatorInterface<GV, d, d>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
-      //      ConstLincombOperator<M, GV, d, d>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
-      //      LincombOperator<M, GV, d, d>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
+      ConstLincombOperator<M, LGV, d, d>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
+      LincombOperator<M, LGV, d, d>::bind(m, matrix_id, grid_name<G>::value(), "leaf");
       ConstMatrixOperator<M, MT, ST, LGV, d, d>::bind_type(m, matrix_id, grid_name<G>::value(), "leaf");
       MatrixOperator<M, MT, ST, LGV, d, d>::bind_leaf_type(m, matrix_id, grid_name<G>::value(), "leaf");
     }
@@ -130,6 +130,27 @@ struct OperatorInterface_for_all_grids<M, MT, ST, Dune::XT::Common::tuple_null_t
 {
   static void bind(pybind11::module& /*m*/, const std::string& /*matrix_id*/) {}
 };
+
+
+// Shared by interfaces_istl_1d.cc/_2d.cc/_3d.cc: see DUNE_GDT_BIND_OPERATOR_MODULE for rationale.
+// Type-only (grid-named classes are unique across modules), so no __all__ / trampoline needed.
+#define DUNE_GDT_BIND_OPERATOR_INTERFACES_ISTL_MODULE(dim)                                                             \
+  namespace py = pybind11;                                                                                             \
+  using namespace Dune;                                                                                                \
+  using namespace Dune::XT;                                                                                            \
+  using namespace Dune::GDT;                                                                                           \
+                                                                                                                       \
+  py::module::import("dune.xt.common");                                                                                \
+  py::module::import("dune.xt.la");                                                                                    \
+  py::module::import("dune.xt.grid");                                                                                  \
+  py::module::import("dune.xt.functions");                                                                             \
+                                                                                                                       \
+  py::module::import("dune.gdt._spaces_interface");                                                                    \
+                                                                                                                       \
+  OperatorInterface_for_all_grids<LA::IstlRowMajorSparseMatrix<double>,                                                \
+                                  LA::bindings::Istl,                                                                  \
+                                  void,                                                                                \
+                                  XT::Grid::bindings::Available##dim##dGridTypes>::bind(m, "istl_sparse")
 
 
 #endif // PYTHON_DUNE_GDT_OPERATORS_INTERFACES_BINDINGS_HH

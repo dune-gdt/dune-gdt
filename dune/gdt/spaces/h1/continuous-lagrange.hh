@@ -8,6 +8,10 @@
 //   Felix Schindler (2018)
 //   René Fritze     (2018)
 
+/**
+ * \file  continuous-lagrange.hh
+ * \brief Continuous H^1-conforming Lagrange finite element space.
+ **/
 #ifndef DUNE_GDT_SPACES_H1_CONTINUOUS_LAGRANGE_HH
 #define DUNE_GDT_SPACES_H1_CONTINUOUS_LAGRANGE_HH
 
@@ -27,6 +31,7 @@
 #include <dune/gdt/spaces/basis/default.hh>
 #include <dune/gdt/spaces/mapper/continuous.hh>
 #include <dune/gdt/spaces/interface.hh>
+#include <dune/gdt/spaces/shared-core.hh>
 
 namespace Dune {
 namespace GDT {
@@ -44,54 +49,61 @@ namespace GDT {
  * - 3d: pyramids (jacobians seem to be incorrect)
  * - 3d: mixed simplices and cubes (intersections are non-conforming)
  *
+ * \note Order > 2 on non-cube grids (in d >= 2) is a *hard*, currently unresolved contract limit, not
+ *       a missing overload: ContinuousMapper::global_index() throws Dune::NotImplemented in that case
+ *       (see the comment there). The root cause is that order >= 3 Lagrange elements place more than
+ *       one DoF on a shared sub-entity (e.g. two DoFs on one edge), and the mapper has no canonical,
+ *       grid-independent way of telling whether the local numbering of those DoFs agrees between the
+ *       two elements sharing the sub-entity; on cube grids (YaspGrid, cube-ALUGrid, UGGrid) the local
+ *       numbering happens to always agree, but not on simplicial grids in general. Fixing this needs a
+ *       consistent sub-entity orientation scheme threaded through the local finite element's DoF
+ *       numbering, which is a mapper-level feature, not something `ContinuousLagrangeSpace` itself can
+ *       route around. This boundary (order <= 2 on simplices vs. order <= 3 on cubes) is encoded as a
+ *       tested contract in `python/gdt/test/test_hypothesis_spaces.py` (`_cg_orders`), so that a future
+ *       fix in the mapper is picked up by the property tests without any test needing to change.
+ *
  * \sa make_local_lagrange_finite_element
+ * \sa ContinuousMapper
  */
 template <class GV, size_t r = 1, class R = double>
-class ContinuousLagrangeSpace : public SpaceInterface<GV, r, 1, R>
+class ContinuousLagrangeSpace
+  : public internal::SpaceWithSharedCore<
+        GV,
+        r,
+        1,
+        R,
+        LocalLagrangeFiniteElementFamily<typename GV::ctype, GV::dimension, R, r>,
+        ContinuousMapper<GV, LocalFiniteElementFamilyInterface<typename GV::ctype, GV::dimension, R, r, 1>>,
+        DefaultGlobalBasis<GV, r, 1, R>>
 {
   using ThisType = ContinuousLagrangeSpace;
-  using BaseType = SpaceInterface<GV, r, 1, R>;
+  using BaseType = internal::SpaceWithSharedCore<
+      GV,
+      r,
+      1,
+      R,
+      LocalLagrangeFiniteElementFamily<typename GV::ctype, GV::dimension, R, r>,
+      ContinuousMapper<GV, LocalFiniteElementFamilyInterface<typename GV::ctype, GV::dimension, R, r, 1>>,
+      DefaultGlobalBasis<GV, r, 1, R>>;
 
 public:
   using BaseType::d;
-  using typename BaseType::D;
-  using typename BaseType::GlobalBasisType;
   using typename BaseType::GridViewType;
-  using typename BaseType::LocalFiniteElementFamilyType;
-  using typename BaseType::MapperType;
 
-private:
-  using MapperImplementation = ContinuousMapper<GridViewType, LocalFiniteElementFamilyType>;
-  using GlobalBasisImplementation = DefaultGlobalBasis<GridViewType, r, 1, R>;
-
-public:
   ContinuousLagrangeSpace(GridViewType grd_vw,
                           const int order,
                           const std::string& logging_prefix = "",
                           const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
-    : BaseType(logging_prefix.empty() ? "ContinuousLagrangeSpace" : logging_prefix, logging_state)
-    , grid_view_(grd_vw)
-    , fe_order_(order)
-    , local_finite_elements_(std::make_unique<LocalLagrangeFiniteElementFamily<D, d, R, r>>())
-    , mapper_(nullptr)
-    , basis_(nullptr)
+    : BaseType(
+          std::move(grd_vw), order, logging_prefix.empty() ? "ContinuousLagrangeSpace" : logging_prefix, logging_state)
   {
-    LOG_(info) << "ContinuousLagrangeSpace(&grd_vw=" << &grd_vw << ", order=" << fe_order_ << ")" << std::endl;
+    LOG_(info) << "ContinuousLagrangeSpace(order=" << order << ")" << std::endl;
     this->update_after_adapt();
   }
 
-  ContinuousLagrangeSpace(const ThisType& other)
-    : BaseType(other)
-    , grid_view_(other.grid_view_)
-    , fe_order_(other.fe_order_)
-    , local_finite_elements_(std::make_unique<LocalLagrangeFiniteElementFamily<D, d, R, r>>())
-    , mapper_(nullptr)
-    , basis_(nullptr)
-  {
-    this->update_after_adapt();
-  }
+  ContinuousLagrangeSpace(const ThisType&) = default;
 
-  ContinuousLagrangeSpace(ThisType&&) = default;
+  ContinuousLagrangeSpace(ThisType&&) noexcept = default;
 
   ThisType& operator=(const ThisType&) = delete;
 
@@ -102,28 +114,6 @@ public:
     return new ThisType(*this);
   }
 
-  const GridViewType& grid_view() const final
-  {
-    return grid_view_;
-  }
-
-  const MapperType& mapper() const final
-  {
-    assert(mapper_ && "This must not happen!");
-    return *mapper_;
-  }
-
-  const GlobalBasisType& basis() const final
-  {
-    assert(basis_ && "This must not happen!");
-    return *basis_;
-  }
-
-  const LocalFiniteElementFamilyType& finite_elements() const final
-  {
-    return *local_finite_elements_;
-  }
-
   SpaceType type() const final
   {
     return SpaceType::continuous_lagrange;
@@ -131,12 +121,12 @@ public:
 
   int min_polorder() const final
   {
-    return fe_order_;
+    return this->fe_order();
   }
 
   int max_polorder() const final
   {
-    return fe_order_;
+    return this->fe_order();
   }
 
   bool continuous(const int diff_order) const final
@@ -157,31 +147,12 @@ public:
   void update_after_adapt() final
   {
     // check: the mapper does not work for non-conforming intersections
-    if (d == 3 && grid_view_.indexSet().types(0).size() != 1)
+    if (d == 3 && this->grid_view().indexSet().types(0).size() != 1)
       DUNE_THROW(Exceptions::space_error,
                  "in ContinuousLagrangeSpace: non-conforming intersections are not (yet) "
                  "supported, and more than one element type in 3d leads to non-conforming intersections!");
-    // create/update mapper ...
-    if (mapper_)
-      mapper_->update_after_adapt();
-    else
-      mapper_ = std::make_unique<MapperImplementation>(grid_view_, *local_finite_elements_, fe_order_);
-    // ... and basis
-    if (basis_)
-      basis_->update_after_adapt();
-    else
-      basis_ = std::make_unique<GlobalBasisImplementation>(grid_view_, *local_finite_elements_, fe_order_);
-    this->create_communicator();
-  } // ... update_after_adapt(...)
-
-private:
-  const GridViewType grid_view_;
-  const int fe_order_;
-  int min_polorder_;
-  int max_polorder_;
-  std::unique_ptr<const LocalLagrangeFiniteElementFamily<D, d, R, r>> local_finite_elements_;
-  std::unique_ptr<MapperImplementation> mapper_;
-  std::unique_ptr<GlobalBasisImplementation> basis_;
+    this->create_or_update_core();
+  }
 }; // class ContinuousLagrangeSpace
 
 

@@ -10,6 +10,9 @@
 //   Sven Kaulmann   (2011 - 2012)
 //   Tobias Leibner  (2014, 2018, 2020)
 
+/// \file
+/// \brief Provides the Printer framework and print helpers for configurable textual representations of values.
+
 #ifndef DUNE_XT_COMMON_PRINT_HH
 #define DUNE_XT_COMMON_PRINT_HH
 
@@ -62,7 +65,7 @@ public:
   }
 
   DefaultPrinter(const ThisType&) = default;
-  DefaultPrinter(ThisType&&) = default;
+  DefaultPrinter(ThisType&&) noexcept = default;
 
   virtual ~DefaultPrinter() = default;
 
@@ -102,7 +105,7 @@ class VectorPrinter : public internal::DefaultPrinter<T, use_repr>
 public:
   const std::string class_name;
 
-  VectorPrinter(const T& val, const Configuration& cfg = {}, std::string clss_nm = Typename<T>::value())
+  explicit VectorPrinter(const T& val, const Configuration& cfg = {}, std::string clss_nm = Typename<T>::value())
     : internal::DefaultPrinter<T, use_repr>(val, cfg)
     , class_name(std::move(clss_nm))
   {
@@ -153,7 +156,7 @@ class MatrixPrinter : public internal::DefaultPrinter<T, use_repr>
 public:
   const std::string class_name;
 
-  MatrixPrinter(const T& val, const Configuration& cfg = {}, std::string clss_nm = Typename<T>::value())
+  explicit MatrixPrinter(const T& val, const Configuration& cfg = {}, std::string clss_nm = Typename<T>::value())
     : internal::DefaultPrinter<T, use_repr>(val, cfg)
     , class_name(std::move(clss_nm))
   {
@@ -244,7 +247,7 @@ template <class T, bool use_repr, typename anything>
 class Printer : public internal::DefaultPrinter<T, use_repr>
 {
 public:
-  Printer(const T& val, const Configuration& param = {})
+  explicit Printer(const T& val, const Configuration& param = {})
     : internal::DefaultPrinter<T, use_repr>(val, param)
   {
   }
@@ -268,7 +271,7 @@ template <class M, bool use_repr>
 class Printer<M, use_repr, std::enable_if_t<is_matrix<M>::value>> : public internal::MatrixPrinter<M, use_repr>
 {
 public:
-  Printer(const M& val, const Configuration& param = {{"oneline", "false"}})
+  explicit Printer(const M& val, const Configuration& param = {{"oneline", "false"}})
     : internal::MatrixPrinter<M, use_repr>(val, param)
   {
   }
@@ -279,7 +282,7 @@ template <bool use_repr, typename anything>
 class Printer<Configuration, use_repr, anything> : public internal::DefaultPrinter<Configuration, use_repr>
 {
 public:
-  Printer(const Configuration& val, const Configuration& param = {{"oneline", "false"}})
+  explicit Printer(const Configuration& val, const Configuration& param = {{"oneline", "false"}})
     : internal::DefaultPrinter<Configuration, use_repr>(val, param)
   {
   }
@@ -288,25 +291,25 @@ public:
 
   void str(std::ostream& out) const override
   {
-    if (!this->opts.get("oneline", false))
+    if (!this->opts.get("oneline", false)) {
       this->repr(out);
-    else {
-      const auto key_value_map = this->value.flatten();
-      const auto sz = key_value_map.size();
-      if (sz == 0)
-        out << "{}";
-      else {
-        out << "{";
-        size_t counter = 0;
-        for (const auto& key_value_pair : key_value_map) {
-          out << "\"" << key_value_pair.first << "\": \"" << key_value_pair.second << "\"";
-          if (counter < sz - 1)
-            out << ", ";
-          ++counter;
-        }
-        out << "}";
-      }
+      return;
     }
+    const auto key_value_map = this->value.flatten();
+    const auto sz = key_value_map.size();
+    if (sz == 0) {
+      out << "{}";
+      return;
+    }
+    out << "{";
+    size_t counter = 0;
+    for (const auto& key_value_pair : key_value_map) {
+      out << "\"" << key_value_pair.first << "\": \"" << key_value_pair.second << "\"";
+      if (counter < sz - 1)
+        out << ", ";
+      ++counter;
+    }
+    out << "}";
   } // ... str(...)
 }; // class Printer
 
@@ -315,7 +318,7 @@ template <bool use_repr, typename anything>
 class Printer<ParameterType, use_repr, anything> : public internal::DefaultPrinter<ParameterType, use_repr>
 {
 public:
-  Printer(const ParameterType& val, const Configuration& param = {})
+  explicit Printer(const ParameterType& val, const Configuration& param = {})
     : internal::DefaultPrinter<ParameterType, use_repr>(val, param)
   {
   }
@@ -351,7 +354,7 @@ template <bool use_repr, typename anything>
 class Printer<Parameter, use_repr, anything> : public internal::DefaultPrinter<Parameter, use_repr>
 {
 public:
-  Printer(const Parameter& val, const Configuration& param = {})
+  explicit Printer(const Parameter& val, const Configuration& param = {})
     : internal::DefaultPrinter<Parameter, use_repr>(val, param)
   {
   }
@@ -491,7 +494,7 @@ public:
   using reference = T;
   using iterator_category = std::output_iterator_tag;
 
-  PrefixOutputIterator(std::ostream& o, std::string p = "")
+  explicit PrefixOutputIterator(std::ostream& o, std::string p = "")
     : ostream(o)
     , prefix(std::move(p))
     , first(true)

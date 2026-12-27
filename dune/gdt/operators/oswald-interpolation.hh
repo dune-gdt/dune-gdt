@@ -7,6 +7,10 @@
 // Authors:
 //   Felix Schindler (2019)
 
+/**
+ * \file  oswald-interpolation.hh
+ * \brief Oswald interpolation operator, averaging a discontinuous Lagrange function into a continuous one.
+ **/
 #ifndef DUNE_GDT_OPERATORS_OSWALD_INTERPOLATION_HH
 #define DUNE_GDT_OPERATORS_OSWALD_INTERPOLATION_HH
 
@@ -33,6 +37,10 @@ namespace Dune {
 namespace GDT {
 
 
+/**
+ * \brief Oswald interpolation, averaging the values of a discontinuous Lagrange function at shared Lagrange points to
+ *        obtain a continuous Lagrange function (optionally setting Dirichlet boundary DoFs to zero).
+ */
 template <class AssemblyGridView,
           size_t r = 1,
           size_t rC = 1,
@@ -96,7 +104,7 @@ public:
 
   OswaldInterpolationOperator(const ThisType& other) = default;
 
-  OswaldInterpolationOperator(ThisType&& source) = default;
+  OswaldInterpolationOperator(ThisType&& source) noexcept = default;
 
   // pull in methods from various base classes
   using BaseType::apply;
@@ -169,9 +177,10 @@ public:
     auto local_source = source_function.local_function();
     DynamicVector<size_t> global_DoF_indices(range_space_.mapper().max_local_size());
     // clear range on those DoFs associated with assembly_grid_view_ individually
-    // (might only be a subset, range *= 0 would clear too much)
-    for (const auto& DoF_id : global_DoF_id_to_global_LP_id_map_)
-      if (DoF_id != std::numeric_limits<size_t>::max())
+    // (might only be a subset, range *= 0 would clear too much); the map is indexed by global DoF id and its values
+    // are global Lagrange point ids, so we have to iterate over the indices here, not over the values
+    for (size_t DoF_id = 0; DoF_id < global_DoF_id_to_global_LP_id_map_.size(); ++DoF_id)
+      if (global_DoF_id_to_global_LP_id_map_[DoF_id] != std::numeric_limits<size_t>::max())
         range_vector[DoF_id] = 0;
     // walk the grid to average on all inner Lagrange points
     auto range_basis = range_space_.basis().localize();
@@ -215,6 +224,9 @@ private:
 }; // class OswaldInterpolationOperator
 
 
+/**
+ * \brief Creates an OswaldInterpolationOperator with the vector type specified manually.
+ */
 template <class VectorType, //  <- has to be specified manually
           class AssemblyGridView,
           class RGV,
@@ -234,13 +246,24 @@ auto make_oswald_interpolation_operator(
 }
 
 
-template <class AssemblyGridView, class RGV, size_t r, size_t rC, class F>
-auto make_oswald_interpolation_operator(
-    const AssemblyGridView& assembly_grid_view,
-    const SpaceInterface<RGV, r, rC, F>& range_space,
-    const XT::Grid::BoundaryInfo<XT::Grid::extract_intersection_t<AssemblyGridView>>& boundary_info,
-    const std::string& logging_prefix = "",
-    const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
+/**
+ * \brief Creates an OswaldInterpolationOperator using the default ISTL dense vector type.
+ */
+// The boundary-info intersection type is a deduced template parameter (IntersectionType) rather than the spelled-out
+// BoundaryInfo<extract_intersection_t<AssemblyGridView>>. This matters for clang: an explicit-argument call selecting
+// the manual vector-type overload above, e.g. make_oswald_interpolation_operator<V>(...), also makes this overload a
+// candidate with AssemblyGridView = V. Spelling the parameter as BoundaryInfo<extract_intersection_t<V>> =
+// BoundaryInfo<std::false_type> completes that class while substituting the deduced arguments during overload
+// resolution, firing its hard static_assert(is_intersection<...>) (which is not in the immediate SFINAE context, so a
+// requires-clause cannot prevent it -- deduction substitutes the parameter types first). Deducing IntersectionType from
+// the actual argument keeps the parameter a valid BoundaryInfo, so this spurious candidate is instead rejected cleanly
+// because grid_view does not convert to const V&. gcc never formed the candidate to begin with.
+template <class AssemblyGridView, class RGV, size_t r, size_t rC, class F, class IntersectionType>
+auto make_oswald_interpolation_operator(const AssemblyGridView& assembly_grid_view,
+                                        const SpaceInterface<RGV, r, rC, F>& range_space,
+                                        const XT::Grid::BoundaryInfo<IntersectionType>& boundary_info,
+                                        const std::string& logging_prefix = "",
+                                        const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
 {
   using V = XT::LA::IstlDenseVector<F>;
   return make_oswald_interpolation_operator<V>(

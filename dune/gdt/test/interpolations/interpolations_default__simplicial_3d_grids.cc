@@ -14,19 +14,15 @@
 #include "default.hh"
 
 
-using Simplicial3dGrids = ::testing::Types<
-#if HAVE_DUNE_ALUGRID
-    ALU_3D_SIMPLEX_CONFORMING,
-    ALU_3D_SIMPLEX_NONCONFORMING
-#endif
-#if HAVE_DUNE_ALUGRID && HAVE_DUNE_UGGRID
-    ,
-#endif
+// ALU_3D_SIMPLEX_CONFORMING is covered at runtime by the hypothesis property tests driving
+// the bindings (python/gdt/test/test_hypothesis_interpolation.py); only the grids the
+// bindings do not instantiate remain here.
+using Simplicial3dGrids = ::testing::Types<ALU_3D_SIMPLEX_NONCONFORMING
 #if HAVE_DUNE_UGGRID
-    UG_3D
+                                           ,
+                                           UG_3D
 #endif
-    >;
-
+                                           >;
 
 template <class G>
 using InterpolationTest = Dune::GDT::Test::DefaultInterpolationOnLeafViewTest<G>;

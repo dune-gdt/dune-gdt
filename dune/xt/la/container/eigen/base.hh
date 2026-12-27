@@ -10,6 +10,9 @@
 //   René Fritze      (2015 - 2016, 2018 - 2020)
 //   Tobias Leibner   (2014, 2017 - 2020)
 
+/// \file
+/// \brief Provides the EigenBaseVector base class for all Eigen-backed implementations of the VectorInterface.
+
 #ifndef DUNE_XT_LA_CONTAINER_EIGEN_BASE_HH
 #define DUNE_XT_LA_CONTAINER_EIGEN_BASE_HH
 
@@ -21,11 +24,9 @@
 
 #include "config.h"
 
-#if HAVE_EIGEN
-#  include <dune/xt/common/disable_warnings.hh>
-#  include <Eigen/Core>
-#  include <dune/xt/common/reenable_warnings.hh>
-#endif
+#include <dune/xt/common/disable_warnings.hh>
+#include <Eigen/Core>
+#include <dune/xt/common/reenable_warnings.hh>
 
 #include <dune/common/typetraits.hh>
 #include <dune/common/ftraits.hh>
@@ -44,8 +45,6 @@ class EigenDenseMatrix;
 
 template <class ScalarType>
 class EigenRowMajorSparseMatrix;
-
-#if HAVE_EIGEN
 
 
 /**
@@ -71,7 +70,7 @@ private:
   using MutexesType = typename Traits::MutexesType;
 
 public:
-  EigenBaseVector(size_t num_mutexes = 1)
+  explicit EigenBaseVector(size_t num_mutexes = 1)
     : mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
   }
@@ -82,7 +81,7 @@ public:
   {
   }
 
-  EigenBaseVector(EigenBaseVector&& source) = default;
+  EigenBaseVector(EigenBaseVector&& source) noexcept = default;
 
   using InterfaceType::operator=;
 
@@ -293,10 +292,10 @@ public:
   using InterfaceType::as_imp;
 
 private:
-#  ifndef NDEBUG
+#ifndef NDEBUG
   //! disambiguation necessary since it exists in multiple bases
   using InterfaceType::crtp_mutex_;
-#  endif
+#endif
 
   friend class VectorInterface<Traits, ScalarType>;
   friend class EigenDenseMatrix<ScalarType>;
@@ -306,16 +305,6 @@ protected:
   std::shared_ptr<BackendType> backend_;
   std::unique_ptr<MutexesType> mutexes_;
 }; // class EigenBaseVector
-
-#else // HAVE_EIGEN
-
-template <class Traits, class ScalarImp>
-class EigenBaseVector
-{
-  static_assert(Dune::AlwaysFalse<ScalarImp>::value, "You are missing Eigen!");
-};
-
-#endif // HAVE_EIGEN
 
 } // namespace Dune::XT::LA
 

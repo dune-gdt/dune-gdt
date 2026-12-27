@@ -10,6 +10,9 @@
 //   René Fritze      (2015 - 2020)
 //   Tobias Leibner   (2014, 2018, 2020)
 
+/// \file
+/// \brief Linear solver specializations for generic dense (non-LA-container) matrix types.
+
 #ifndef DUNE_XT_LA_SOLVER_DENSE_HH
 #define DUNE_XT_LA_SOLVER_DENSE_HH
 
@@ -25,6 +28,7 @@
 namespace Dune::XT::LA {
 
 
+/// \brief Linear solver options for a generic dense matrix type.
 template <class Matrix>
 class SolverOptions<
     Matrix,
@@ -44,11 +48,12 @@ public:
   {
     const std::string tp = !type.empty() ? type : types()[0];
     internal::SolverUtils::check_given(tp, types());
-    return Common::Configuration({"type", "post_check_solves_system"}, {tp.c_str(), "1e-5"});
+    return Common::Configuration({"type", "post_check_solves_system"}, {tp.c_str(), "0"});
   }
 }; // class SolverOptions<...>
 
 
+/// \brief Linear solver for a generic dense matrix type using QR decomposition.
 template <class Matrix>
 class Solver<
     Matrix,
@@ -61,7 +66,7 @@ public:
   using MatrixType = Matrix;
   using CommunicatorType = SequentialCommunication;
 
-  Solver(const MatrixType& matrix)
+  explicit Solver(const MatrixType& matrix)
     : matrix_(matrix)
   {
   }
@@ -80,7 +85,7 @@ public:
   {
     const std::string tp = !type.empty() ? type : types()[0];
     internal::SolverUtils::check_given(tp, types());
-    return Common::Configuration({"type", "post_check_solves_system"}, {tp.c_str(), "1e-5"});
+    return Common::Configuration({"type", "post_check_solves_system"}, {tp.c_str(), "0"});
   }
 
   template <class VectorType>

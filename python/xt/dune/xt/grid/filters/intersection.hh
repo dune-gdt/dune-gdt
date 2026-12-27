@@ -102,9 +102,7 @@ public:
           "boundary_info"_a,
           "boundary_type"_a,
           "logging_prefix"_a = "",
-          py::keep_alive<0, 1>(),
-          py::keep_alive<0, 2>(),
-          py::keep_alive<0, 3>());
+          py::keep_alive<1, 2>());
     c.def("__repr__", [ClassId](type&) { return ClassId + "(boundary_info=, boundary_type=, logging_prefix=)"; });
     c.def_readonly("logger", &type::logger);
 
@@ -127,8 +125,7 @@ public:
         "boundary_type"_a,
         "logging_prefix"_a = "",
         py::keep_alive<0, 1>(),
-        py::keep_alive<0, 2>(),
-        py::keep_alive<0, 3>());
+        py::keep_alive<0, 2>());
   } // ... bind_leaf_factory(...)
 
   static void bind_coupling_factory(pybind11::module& m,
@@ -147,8 +144,7 @@ public:
         "boundary_type"_a,
         "logging_prefix"_a = "",
         py::keep_alive<0, 1>(),
-        py::keep_alive<0, 2>(),
-        py::keep_alive<0, 3>());
+        py::keep_alive<0, 2>());
   } // ... bind_coupling_factory(...)
 
 }; // class CustomBoundaryIntersectionsFilter

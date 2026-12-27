@@ -8,6 +8,10 @@
 //   Felix Schindler (2018)
 //   René Fritze     (2018)
 
+/**
+ * \file  conversion.hh
+ * \brief Local integrands converting a binary integrand into a unary one by fixing one argument to a function.
+ **/
 #ifndef DUNE_GDT_LOCAL_INTEGRANDS_CONVERSION_HH
 #define DUNE_GDT_LOCAL_INTEGRANDS_CONVERSION_HH
 
@@ -72,7 +76,7 @@ public:
   {
   }
 
-  LocalBinaryToUnaryElementIntegrand(ThisType&&) = default;
+  LocalBinaryToUnaryElementIntegrand(ThisType&&) noexcept = default;
 
   std::unique_ptr<BaseType> copy_as_unary_element_integrand() const override final
   {
@@ -172,7 +176,7 @@ public:
   }
 #pragma GCC diagnostic pop
 
-  LocalBinaryToUnaryIntersectionIntegrand(ThisType&&) = default;
+  LocalBinaryToUnaryIntersectionIntegrand(ThisType&&) noexcept = default;
 
   std::unique_ptr<BaseType> copy_as_unary_intersection_integrand() const override final
   {

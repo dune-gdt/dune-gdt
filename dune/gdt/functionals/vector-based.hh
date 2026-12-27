@@ -10,6 +10,10 @@
 //   Tim Keil        (2017)
 //   Tobias Leibner  (2019 - 2020)
 
+/**
+ * \file  vector-based.hh
+ * \brief Functionals represented by a vector, assembled from local functionals by walking a grid view.
+ **/
 #ifndef DUNE_GDT_FUNCTIONALS_VECTOR_BASED_HH
 #define DUNE_GDT_FUNCTIONALS_VECTOR_BASED_HH
 
@@ -66,7 +70,7 @@ public:
   }
 
   ConstVectorBasedFunctional(const ThisType&) = default;
-  ConstVectorBasedFunctional(ThisType&&) = default;
+  ConstVectorBasedFunctional(ThisType&&) noexcept = default;
 
   bool linear() const override
   {
@@ -197,7 +201,7 @@ public:
     // If this constructor is defaulted, the Intel Compiler thinks it is deleted (tested with icc 2021.1 Beta 20200827)
   }
 
-  VectorBasedFunctional(ThisType&&) = default;
+  VectorBasedFunctional(ThisType&&) noexcept = default;
 
   typename BaseWalkerType::BaseType* copy() override
   {

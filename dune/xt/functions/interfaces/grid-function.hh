@@ -10,6 +10,9 @@
 //   Tim Keil        (2018)
 //   Tobias Leibner  (2017, 2019 - 2020)
 
+/// \file
+/// \brief Defines the GridFunctionInterface for functions which can be localized to an element of a grid.
+
 #ifndef DUNE_XT_FUNCTIONS_INTERFACES_GRID_FUNCTION_HH
 #define DUNE_XT_FUNCTIONS_INTERFACES_GRID_FUNCTION_HH
 
@@ -103,9 +106,9 @@ private:
   }
 
 public:
-  GridFunctionInterface(const Common::ParameterType& param_type = {},
-                        const std::string& logging_prefix = "",
-                        const std::array<bool, 3>& logging_state = Common::default_logger_state())
+  explicit GridFunctionInterface(const Common::ParameterType& param_type = {},
+                                 const std::string& logging_prefix = "",
+                                 const std::array<bool, 3>& logging_state = Common::default_logger_state())
     : Common::ParametricInterface(param_type)
     , Logger(logging_prefix.empty() ? "GridFunctionInterface" : logging_prefix, logging_state)
   {

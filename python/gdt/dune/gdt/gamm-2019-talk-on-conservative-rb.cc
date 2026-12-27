@@ -47,14 +47,7 @@
 using namespace Dune;
 using namespace Dune::GDT;
 
-#if HAVE_DUNE_ALUGRID
 using G = ALU_2D_SIMPLEX_CONFORMING;
-#elif HAVE_DUNE_UGGRID || HAVE_UG
-using G = UG_2D;
-#else
-#  warning Falling back to cubic grid, results will not be reproduced but similar!
-using G = YASP_2D_EQUIDISTANT_OFFSET;
-#endif
 
 using GP = XT::Grid::GridProvider<G>;
 using GV = typename G::LeafGridView;
@@ -264,8 +257,8 @@ compute_estimate(const GP& grid,
         }
         DUNE_THROW_IF(!(min_EV > 0.),
                       Exceptions::integrand_error,
-                      "The minimum eigenvalue of a positiv definite matrix must not be negative!"
-                          << "\n\nmin_EV = " << min_EV);
+                      "The minimum eigenvalue of a positiv definite matrix must not be negative!" << "\n\nmin_EV = "
+                                                                                                  << min_EV);
         const auto C_P = 1. / (M_PIl * M_PIl); // Poincare constant (known for simplices/cubes)
         const auto h = XT::Grid::diameter(element);
         auto L2_norm_2 = LocalElementIntegralBilinearForm<E>(LocalElementProductIntegrand<E>(), over_integrate)

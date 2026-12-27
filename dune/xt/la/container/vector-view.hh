@@ -8,6 +8,9 @@
 //   René Fritze    (2019 - 2020)
 //   Tobias Leibner (2019 - 2020)
 
+/// \file
+/// \brief Read-only and read-write views onto a contiguous range of a vector.
+
 #ifndef DUNE_XT_LA_CONTAINER_VECTOR_VIEW_HH
 #define DUNE_XT_LA_CONTAINER_VECTOR_VIEW_HH
 
@@ -80,6 +83,7 @@ VectorImp& empty_vector_ref()
 } // namespace internal
 
 
+/// \brief Read-only view onto a contiguous range of entries of an existing vector.
 template <class VectorImp>
 class ConstVectorView
   : public VectorInterface<internal::ConstVectorViewTraits<VectorImp>,
@@ -122,7 +126,7 @@ public:
     DUNE_THROW(Dune::NotImplemented, "Copying is disabled, simply create a new view!");
   }
   // Moving from another view is fine
-  ConstVectorView(ThisType&& other) = default;
+  ConstVectorView(ThisType&& other) noexcept = default;
   // No assignment as this is a const view
   ThisType& operator=(const ThisType& other) = delete;
   ThisType& operator=(ThisType&& other) = delete;
@@ -240,7 +244,7 @@ public:
   template <class T>
   ScalarType dot(const VectorInterface<T, ScalarType>& other) const
   {
-    return BaseType::template complex_switch<>::dot(*this, other);
+    return BaseType::complex_switch::dot(*this, other);
   }
 
 protected:
@@ -258,6 +262,7 @@ private:
 }; // class ConstVectorView
 
 
+/// \brief Read-write view onto a contiguous range of entries of an existing vector.
 template <class VectorImp>
 class VectorView
   : public VectorInterface<internal::VectorViewTraits<VectorImp>,
@@ -301,8 +306,8 @@ public:
   }
 
   // Moving from another view is fine
-  VectorView(ThisType&& other) = default;
-  ThisType& operator=(VectorView&& other) = default;
+  VectorView(ThisType&& other) noexcept = default;
+  ThisType& operator=(VectorView&& other) noexcept = default;
 
   // Allow copy assignment from any vector
   template <class Vec>
@@ -316,7 +321,7 @@ public:
   // Ensure assignment from another view copies the contents
   ThisType& operator=(const ThisType& other)
   {
-    return operator=<ThisType>(other);
+    return operator= <ThisType>(other);
   }
 
   ThisType& operator=(const ScalarType& val)

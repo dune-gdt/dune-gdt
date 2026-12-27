@@ -84,7 +84,8 @@ public:
     c.def(
         "visualize",
         [](type& self, const std::string& filename) { return visualize(self, filename, true, VTK::appendedraw); },
-        "filename"_a);
+        "filename"_a,
+        py::call_guard<py::gil_scoped_release>());
 
     m.def(
         XT::Common::to_camel_case(class_id).c_str(),

@@ -9,6 +9,9 @@
 //   René Fritze     (2012 - 2020)
 //   Tobias Leibner  (2014, 2020)
 
+/// \file
+/// \brief Provides random number generator adapters and distribution selectors for scalar, complex, and vector values.
+
 #ifndef DUNE_XT_COMMON_RANDOM_HH
 #define DUNE_XT_COMMON_RANDOM_HH
 
@@ -104,7 +107,7 @@ public:
   inline std::string operator()()
   {
     std::string ret(length, '\0');
-    std::generate(std::begin(ret), std::end(ret), [=]() { return alphanums[distribution(generator)]; });
+    std::generate(std::begin(ret), std::end(ret), [this]() { return alphanums[distribution(generator)]; });
     return ret;
   }
 };
@@ -131,9 +134,9 @@ class DefaultRNG<std::complex<T>, false>
   using BaseType = RNG<std::complex<T>, typename UniformDistributionSelector<T>::type, std::default_random_engine>;
 
 public:
-  DefaultRNG(T min = std::numeric_limits<T>::min(),
-             T max = std::numeric_limits<T>::max(),
-             std::random_device::result_type seed = std::random_device()())
+  explicit DefaultRNG(T min = std::numeric_limits<T>::min(),
+                      T max = std::numeric_limits<T>::max(),
+                      std::random_device::result_type seed = std::random_device()())
     : BaseType(std::default_random_engine(seed), typename UniformDistributionSelector<T>::type(min, max))
   {
   }
@@ -146,15 +149,16 @@ class DefaultRNG<VectorType, true>
   using RngType = DefaultRNG<T>;
 
 public:
-  DefaultRNG(VectorType min_vec = VectorAbstraction<VectorType>::create(VectorAbstraction<VectorType>::has_static_size
-                                                                            ? VectorAbstraction<VectorType>::static_size
-                                                                            : 1,
-                                                                        std::numeric_limits<T>::min()),
-             VectorType max_vec = VectorAbstraction<VectorType>::create(VectorAbstraction<VectorType>::has_static_size
-                                                                            ? VectorAbstraction<VectorType>::static_size
-                                                                            : 1,
-                                                                        std::numeric_limits<T>::max()),
-             std::random_device::result_type seed = std::random_device()())
+  explicit DefaultRNG(
+      VectorType min_vec = VectorAbstraction<VectorType>::create(VectorAbstraction<VectorType>::has_static_size
+                                                                     ? VectorAbstraction<VectorType>::static_size
+                                                                     : 1,
+                                                                 std::numeric_limits<T>::min()),
+      VectorType max_vec = VectorAbstraction<VectorType>::create(VectorAbstraction<VectorType>::has_static_size
+                                                                     ? VectorAbstraction<VectorType>::static_size
+                                                                     : 1,
+                                                                 std::numeric_limits<T>::max()),
+      std::random_device::result_type seed = std::random_device()())
   {
     if (min_vec.size() != max_vec.size())
       DUNE_THROW(Exceptions::shapes_do_not_match,
@@ -184,7 +188,8 @@ template <>
 class DefaultRNG<std::string> : public RandomStrings
 {
 public:
-  DefaultRNG(size_t ilength = default_rng_string_length, std::random_device::result_type seed = std::random_device()())
+  explicit DefaultRNG(size_t ilength = default_rng_string_length,
+                      std::random_device::result_type seed = std::random_device()())
     : RandomStrings(ilength, seed)
   {
   }

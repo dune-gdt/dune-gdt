@@ -10,6 +10,9 @@
 //   Tim Keil        (2018)
 //   Tobias Leibner  (2017, 2019 - 2020)
 
+/// \file
+/// \brief Wraps a (spatial) function as a grid function.
+
 #ifndef DUNE_XT_FUNCTIONS_BASE_FUNCTION_AS_GRID_FUNCTION_HH
 #define DUNE_XT_FUNCTIONS_BASE_FUNCTION_AS_GRID_FUNCTION_HH
 
@@ -23,6 +26,7 @@
 namespace Dune::XT::Functions {
 
 
+/// \brief Wraps a FunctionInterface as a GridFunctionInterface, evaluating it at the global coordinates.
 template <class E, size_t r, size_t rC, class R>
 class FunctionAsGridFunctionWrapper : public GridFunctionInterface<E, r, rC, R>
 {
@@ -35,19 +39,19 @@ public:
   using typename BaseType::LocalFunctionType;
   using FunctionType = FunctionInterface<d, r, rC, R>;
 
-  FunctionAsGridFunctionWrapper(const FunctionType& function)
+  explicit FunctionAsGridFunctionWrapper(const FunctionType& function)
     : BaseType(function.parameter_type())
     , function_(function.copy_as_function())
   {
   }
 
-  FunctionAsGridFunctionWrapper(FunctionType*&& function_ptr)
+  explicit FunctionAsGridFunctionWrapper(FunctionType*&& function_ptr)
     : BaseType(function_ptr->parameter_type())
     , function_(std::move(function_ptr))
   {
   }
 
-  FunctionAsGridFunctionWrapper(std::unique_ptr<FunctionType>&& function_ptr)
+  explicit FunctionAsGridFunctionWrapper(std::unique_ptr<FunctionType>&& function_ptr)
     : BaseType(function_ptr->parameter_type())
     , function_(std::move(function_ptr))
   {
@@ -59,7 +63,7 @@ public:
   {
   }
 
-  FunctionAsGridFunctionWrapper(ThisType&&) = default;
+  FunctionAsGridFunctionWrapper(ThisType&&) noexcept = default;
 
 
 private:
@@ -95,7 +99,7 @@ private:
     using typename BaseType::DomainType;
     using typename BaseType::RangeReturnType;
 
-    LocalFunction(const FunctionType& function)
+    explicit LocalFunction(const FunctionType& function)
       : BaseType()
       , function_(function.copy_as_function())
       , geometry_(nullptr)

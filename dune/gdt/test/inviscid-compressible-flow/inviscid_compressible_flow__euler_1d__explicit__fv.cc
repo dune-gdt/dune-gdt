@@ -22,6 +22,7 @@ using namespace Dune::GDT::Test;
 
 using InviscidCompressibleFlow1dEulerExplicitFvTest =
     InviscidCompressibleFlowEulerExplicitTest<YASP_1D_EQUIDISTANT_OFFSET>;
+
 TEST_F(InviscidCompressibleFlow1dEulerExplicitFvTest, periodic_boundaries)
 {
   this->visualization_steps_ = DXTC_TEST_CONFIG_GET("setup.visualization_steps", 0); // Something like 100 to visualize!

@@ -9,6 +9,10 @@
 //   René Fritze     (2018)
 //   Tobias Leibner  (2018)
 
+/**
+ * \file  raviart-thomas.hh
+ * \brief Global basis for Raviart-Thomas finite element spaces.
+ **/
 #ifndef DUNE_GDT_SPACES_BASIS_RAVIART_THOMAS_HH
 #define DUNE_GDT_SPACES_BASIS_RAVIART_THOMAS_HH
 
@@ -74,7 +78,7 @@ public:
 
   RaviartThomasGlobalBasis(const ThisType&) = default;
 
-  RaviartThomasGlobalBasis(ThisType&&) = default;
+  RaviartThomasGlobalBasis(ThisType&&) noexcept = default;
 
   ThisType& operator=(const ThisType&) = delete;
 
@@ -116,9 +120,10 @@ private:
     using typename BaseType::LocalFiniteElementType;
     using typename BaseType::RangeType;
 
-    LocalizedRaviartThomasGlobalBasis(const RaviartThomasGlobalBasis<GL, R>& self,
-                                      const std::string& logging_prefix = "",
-                                      const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
+    explicit LocalizedRaviartThomasGlobalBasis(
+        const RaviartThomasGlobalBasis<GL, R>& self,
+        const std::string& logging_prefix = "",
+        const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
       : BaseType(logging_prefix.empty() ? "LocalizedRtGlobalBasis" : logging_prefix, logging_state)
       , self_(self)
       , set_data_in_post_bind_(true)
@@ -129,7 +134,7 @@ private:
     }
 
     LocalizedRaviartThomasGlobalBasis(const ThisType&) = default;
-    LocalizedRaviartThomasGlobalBasis(ThisType&&) = default;
+    LocalizedRaviartThomasGlobalBasis(ThisType&&) noexcept = default;
 
     ThisType& operator=(const ThisType&) = delete;
     ThisType& operator=(ThisType&&) = delete;

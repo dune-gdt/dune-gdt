@@ -76,9 +76,6 @@ macro(ADD_TIDY)
       fix_tidy_parallel
       COMMENT "If your fixes have been applied several times to each file, run this command sequentially (-j1)")
     foreach(file ${_files})
-      if(${file} MATCHES ".*/functions/expression/mathexpr.*" OR ${file} MATCHES ".*/test/gtest/gtest.*")
-        continue()
-      endif()
       set(targname ${file})
       dxt_path_to_headercheck_name(targname)
       # Add targets for individual files
@@ -109,7 +106,7 @@ macro(ADD_TIDY)
       COMMENT "Running clang-tidy -fix for all files, this will take a very long time..."
       WORKING_DIRECTORY ${PROJECT_SOURCE_DIR})
   else()
-    message(WARNING "not adding tidy target because clang-tidy is missing or"
+    message(WARNING "not adding tidy target because clang-tidy is missing or "
                     "wrong version: ${ClangTidy_EXECUTABLE} ${ClangTidy_VERSION}")
   endif(ClangTidy_FOUND)
 endmacro()

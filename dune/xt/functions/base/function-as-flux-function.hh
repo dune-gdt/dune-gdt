@@ -8,6 +8,9 @@
 //   René Fritze    (2019 - 2020)
 //   Tobias Leibner (2019 - 2020)
 
+/// \file
+/// \brief Wraps a state-dependent function f(u) as a flux function f(x, u).
+
 #ifndef DUNE_XT_FUNCTIONS_BASE_FUNCTION_AS_FLUX_FUNCTION_HH
 #define DUNE_XT_FUNCTIONS_BASE_FUNCTION_AS_FLUX_FUNCTION_HH
 
@@ -21,7 +24,7 @@
 namespace Dune::XT::Functions {
 
 
-// wraps a function f(u) as flux function f(x, u)
+/// \brief Wraps a state function f(u) as a flux function f(x, u), ignoring the spatial argument.
 template <class E, size_t s, size_t r, size_t rC, class R>
 class StateFunctionAsFluxFunctionWrapper : public FluxFunctionInterface<E, s, r, rC, R>
 {
@@ -34,12 +37,12 @@ public:
   using typename BaseType::LocalFunctionType;
   using FunctionType = FunctionInterface<s, r, rC, R>;
 
-  StateFunctionAsFluxFunctionWrapper(const FunctionType& function)
+  explicit StateFunctionAsFluxFunctionWrapper(const FunctionType& function)
     : function_storage_(function)
   {
   }
 
-  StateFunctionAsFluxFunctionWrapper(std::unique_ptr<const FunctionType>&& function_ptr)
+  explicit StateFunctionAsFluxFunctionWrapper(std::unique_ptr<const FunctionType>&& function_ptr)
     : function_storage_(std::move(function_ptr))
   {
   }
@@ -85,7 +88,7 @@ private:
     using typename BaseType::RangeReturnType;
     using typename BaseType::StateType;
 
-    LocalFunction(const FunctionType& function)
+    explicit LocalFunction(const FunctionType& function)
       : BaseType()
       , function_(function)
     {

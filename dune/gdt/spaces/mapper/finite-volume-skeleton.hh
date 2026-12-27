@@ -7,6 +7,10 @@
 // Authors:
 //   Felix Schindler (2020)
 
+/**
+ * \file  finite-volume-skeleton.hh
+ * \brief Mapper for finite volume skeleton spaces, attaching one DoF to each grid intersection.
+ **/
 #ifndef DUNE_GDT_SPACES_MAPPER_FINITE_VOLUME_SKELETON_HH
 #define DUNE_GDT_SPACES_MAPPER_FINITE_VOLUME_SKELETON_HH
 
@@ -29,6 +33,10 @@ namespace Dune {
 namespace GDT {
 
 
+/**
+ * \brief Mapper for finite volume skeleton spaces, attaching a single DoF to every intersection (codim 1 entity) of the
+ *        grid.
+ */
 template <class GV, size_t r = 1, size_t rC = 1>
 class FiniteVolumeSkeletonMapper : public MapperInterface<GV>
 {
@@ -50,7 +58,7 @@ public:
   using typename BaseType::ElementType;
   using typename BaseType::GridViewType;
 
-  FiniteVolumeSkeletonMapper(const GridViewType& grd_vw)
+  explicit FiniteVolumeSkeletonMapper(const GridViewType& grd_vw)
     : grid_view_(grd_vw)
     , local_finite_elements_()
     , element_indices_(grid_view_)
@@ -62,7 +70,7 @@ public:
   }
 
   FiniteVolumeSkeletonMapper(const ThisType&) = default;
-  FiniteVolumeSkeletonMapper(ThisType&&) = default;
+  FiniteVolumeSkeletonMapper(ThisType&&) noexcept = default;
 
   FiniteVolumeSkeletonMapper& operator=(const ThisType&) = delete;
   FiniteVolumeSkeletonMapper& operator=(ThisType&&) = delete;

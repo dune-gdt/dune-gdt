@@ -9,6 +9,9 @@
 //   René Fritze     (2014 - 2020)
 //   Tobias Leibner  (2014 - 2015, 2017 - 2020)
 
+/// \file
+/// \brief Provides the Walker, which applies appended functors to the elements and intersections of a grid view.
+
 #ifndef DUNE_XT_GRID_WALKER_HH
 #define DUNE_XT_GRID_WALKER_HH
 
@@ -17,17 +20,13 @@
 #include <type_traits>
 #include <vector>
 
-#if HAVE_TBB
-#  include <tbb/blocked_range.h>
-#  include <tbb/parallel_for.h>
-#endif
+#include <tbb/blocked_range.h>
+#include <tbb/parallel_for.h>
 
 #include <dune/common/version.hh>
 
 #include <dune/grid/common/rangegenerators.hh>
-#if HAVE_TBB
-#  include <dune/xt/grid/parallel/partitioning/ranged.hh>
-#endif
+#include <dune/xt/grid/parallel/partitioning/ranged.hh>
 
 #include <dune/xt/common/memory.hh>
 #include <dune/xt/common/parallel/threadmanager.hh>
@@ -196,6 +195,7 @@ private:
 } // namespace internal
 
 
+/// \brief Walks a grid view and applies appended (filtered) element and intersection functors, optionally in parallel.
 template <class GV>
 class Walker : public ElementAndIntersectionFunctor<GV>
 {
@@ -255,7 +255,7 @@ public:
     reinitialize_thread_storage();
   }
 
-  Walker(ThisType&& source) = default;
+  Walker(ThisType&& source) noexcept = default;
 
   ~Walker() override = default;
 
@@ -585,9 +585,8 @@ public:
    * \}
    */
 
-  void walk([[maybe_unused]] const bool use_tbb = false, const bool clear_functors = true)
+  void walk(const bool use_tbb = false, const bool clear_functors = true)
   {
-#if HAVE_TBB
     if (use_tbb) {
       const auto num_partitions =
           DXTC_CONFIG_GET("threading.partition_factor", 1u) * XT::Common::threadManager().current_threads();
@@ -595,7 +594,6 @@ public:
       this->walk(partitioning, clear_functors);
       return;
     }
-#endif
     // prepare functors
     prepare();
 
@@ -627,7 +625,6 @@ public:
   }
 
 
-#if HAVE_TBB
 protected:
   template <class PartioningType, class WalkerType>
   struct Body
@@ -679,27 +676,6 @@ public:
     if (clear_functors)
       clear();
   } // ... tbb_walk(...)
-#else
-public:
-  template <class PartioningType>
-  void walk(PartioningType& partitioning)
-  {
-    // prepare functors
-    prepare();
-
-    // only do something, if we have to
-    if ((element_functor_wrappers_->size() + intersection_functor_wrappers_->size()
-         + element_and_intersection_functor_wrappers_->size())
-        > 0) {
-      // no actual SMP walk, use range as is
-      walk_range(partitioning.everything());
-    }
-
-    // finalize functors
-    finalize();
-    clear();
-  } // ... tbb_walk(...)
-#endif // HAVE_TBB
 
   template <class ElementRange>
   void walk_range(const ElementRange& element_range)
@@ -712,29 +688,26 @@ public:
     for (auto it = element_range.begin(); it != it_end; ++it) {
       const ElementType& element = *it;
 #else
-    for (const ElementType& element : element_range) {
+    for (auto&& element : element_range) {
 #endif
       // apply element functors
       apply_local(element, element_functor_wrappers, element_and_intersection_functor_wrappers);
 
       // only walk the intersections, if there are codim1 functors present
-      if ((intersection_functor_wrappers.size() + element_and_intersection_functor_wrappers.size()) > 0) {
-        for (auto&& intersection : intersections(grid_view_, element)) {
-          if (intersection.neighbor()) {
-            const auto neighbor = intersection.outside();
-            apply_local(intersection,
-                        element,
-                        neighbor,
-                        intersection_functor_wrappers,
-                        element_and_intersection_functor_wrappers);
-          } else
-            apply_local(intersection,
-                        element,
-                        element,
-                        intersection_functor_wrappers,
-                        element_and_intersection_functor_wrappers);
-        } // walk the intersections
-      } // only walk the intersections, if there are codim1 functors present
+      if ((intersection_functor_wrappers.size() + element_and_intersection_functor_wrappers.size()) == 0)
+        continue;
+      for (auto&& intersection : intersections(grid_view_, element)) {
+        if (intersection.neighbor()) {
+          const auto neighbor = intersection.outside();
+          apply_local(intersection,
+                      element,
+                      neighbor,
+                      intersection_functor_wrappers,
+                      element_and_intersection_functor_wrappers);
+        } else
+          apply_local(
+              intersection, element, element, intersection_functor_wrappers, element_and_intersection_functor_wrappers);
+      } // walk the intersections
     } // .. walk elements
   } // ... walk_range(...)
 
@@ -755,6 +728,7 @@ protected:
       element_and_intersection_functor_wrappers_;
 }; // class Walker
 
+/// \brief Creates a Walker for the given grid view.
 template <class GV>
 Walker<GV> make_walker(GV grid_view)
 {

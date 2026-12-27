@@ -9,6 +9,10 @@
 //   René Fritze     (2020)
 //   Tobias Leibner  (2020)
 
+/// \file
+/// \brief Provides helpers to visualize functions and grid functions by writing them (and their gradients) to VTK
+/// files.
+
 #ifndef DUNE_XT_FUNCTIONS_VISUALIZATION_HH
 #define DUNE_XT_FUNCTIONS_VISUALIZATION_HH
 
@@ -93,8 +97,8 @@ auto write_visualization(VTKWriter<GridViewType>& vtk_writer,
   if (path.empty())
     DUNE_THROW(Exceptions::wrong_input_given, "path must not be empty!");
   const auto directory = Common::directory_only(path);
-  Common::test_create_directory(directory);
-  if (MPIHelper::getCollectiveCommunication().size() == 1)
+  Common::create_directory(directory);
+  if (MPIHelper::getCommunication().size() == 1)
     vtk_writer.write(path, vtk_output_type);
   else
     vtk_writer.pwrite(Common::filename_only(path), directory, "", vtk_output_type);

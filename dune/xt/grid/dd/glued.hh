@@ -9,6 +9,9 @@
 //   René Fritze     (2018 - 2020)
 //   Tobias Leibner  (2017 - 2020)
 
+/// \file
+/// \brief Provides a domain decomposition grid glueing macro elements to refined local subdomain grids.
+
 #ifndef DUNE_XT_GRID_DD_GLUED_HH
 #define DUNE_XT_GRID_DD_GLUED_HH
 
@@ -48,6 +51,7 @@ namespace Dune::XT::Grid::DD {
 namespace Exceptions {
 
 
+/// \brief Exception thrown when a coupling intersection has a wrongly oriented normal.
 class intersection_orientation_is_broken : public Dune::InvalidStateException
 {};
 
@@ -58,6 +62,7 @@ class intersection_orientation_is_broken : public Dune::InvalidStateException
 #if HAVE_DUNE_GRID_GLUE
 
 
+/// \brief Counts the coupling intersections of a grid glue whose normal is not aligned with the local intersection.
 template <typename P0, typename P1>
 size_t check_for_broken_coupling_intersections(
     const GridGlue::GridGlue<P0, P1>& glue,
@@ -109,6 +114,7 @@ template <class MacroGridType, class LocalGridType, Layers layer = Layers::leaf>
 class GluedVTKWriter;
 
 
+/// \brief Domain decomposition grid equipping each macro element with its own local grid, plus their couplings.
 template <class MacroGridImp, class LocalGridImp, Layers layer = Layers::leaf>
 class Glued
 {
@@ -124,7 +130,6 @@ class Glued
     static constexpr bool value = true;
   };
 
-#  if HAVE_DUNE_ALUGRID
   template <class Comm, bool anything>
   struct allowed_local_grid<ALUGrid<3, 3, simplex, conforming, Comm>, anything>
   {
@@ -136,9 +141,8 @@ class Glued
   {
     static constexpr bool value = false;
   };
-#  endif // HAVE_DUNE_ALUGRID
 
-#  if HAVE_MPI && (HAVE_DUNE_UGGRID || HAVE_UG)
+#  if HAVE_MPI && HAVE_DUNE_UGGRID
   // UGGrid does not support multiple parallel instances in parallel and we have no means yet to create multiple
   // sequential grids once MPI was found.
   template <bool anything>
@@ -191,7 +195,7 @@ private:
     using ctype = typename GridView::ctype;
 
   public:
-    CouplingFaceDescriptor(const MacroIntersectionType& macro_intersection)
+    explicit CouplingFaceDescriptor(const MacroIntersectionType& macro_intersection)
       : macro_intersection_(macro_intersection)
     {
     }
@@ -223,11 +227,11 @@ private:
   }
 
 public:
-  Glued(MacroGridProviderType& macro_grid_provider,
-        const size_t num_local_refinements = 0,
-        const bool prepare_glues = false,
-        const bool allow_for_broken_orientation_of_coupling_intersections = false,
-        const ctype& allowed_overlap = 10 * XT::Common::FloatCmp::DefaultEpsilon<ctype>::value())
+  explicit Glued(MacroGridProviderType& macro_grid_provider,
+                 const size_t num_local_refinements = 0,
+                 const bool prepare_glues = false,
+                 const bool allow_for_broken_orientation_of_coupling_intersections = false,
+                 const ctype& allowed_overlap = 10 * XT::Common::FloatCmp::DefaultEpsilon<ctype>::value())
     : macro_grid_(macro_grid_provider)
     , allowed_overlap_(allowed_overlap)
     , macro_leaf_view_(macro_grid_.leaf_view())
@@ -431,8 +435,6 @@ public:
                  "max_local_level(macro_neighbor): " << max_local_level(macro_neighbor) << "\n"
                                                      << "   local_level_macro_neighbor:      "
                                                      << local_level_macro_neighbor);
-    int local_entity_grid_level = local_level_macro_entity;
-    int local_neighbor_grid_level = local_level_macro_neighbor;
     // in case of local level views, the local_level_macro... have to be non-negative
     if (layer == Layers::level) {
       if (local_level_macro_entity < 0)
@@ -449,10 +451,9 @@ public:
       if (local_level_macro_neighbor != -1)
         DUNE_THROW(XT::Common::Exceptions::you_are_using_this_wrong,
                    "local_level_macro_neighbor has to be -1 (is " << local_level_macro_neighbor << ")!");
-      // since the local leaf views may have been adapted, we use their respective sizes as keys for the glue map
-      local_entity_grid_level *= local_grid(macro_entity).leaf_view().indexSet().size(0);
-      local_neighbor_grid_level *= local_grid(macro_neighbor).leaf_view().indexSet().size(0);
     }
+    const int local_entity_grid_level = glue_key(macro_entity, local_level_macro_entity);
+    const int local_neighbor_grid_level = glue_key(macro_neighbor, local_level_macro_neighbor);
     const auto entity_index = macro_index_set.index(macro_entity);
     const auto neighbor_index = macro_index_set.index(macro_neighbor);
     auto& glues_for_this_entity_neighbor = glues_[entity_index][neighbor_index];
@@ -465,21 +466,21 @@ public:
       }
       // find the corresponding macro intersection ...
       for (auto&& macro_intersection : intersections(macro_leaf_view_, macro_entity)) {
-        if (macro_intersection.neighbor() && !macro_intersection.boundary()) {
-          const auto real_neighbor_ptr = macro_intersection.outside();
+        if (!macro_intersection.neighbor() || macro_intersection.boundary())
+          continue;
+        const auto real_neighbor_ptr = macro_intersection.outside();
 #  if DUNE_VERSION_GTE(DUNE_GRID, 2, 4)
-          const auto& real_neighbor = real_neighbor_ptr;
+        const auto& real_neighbor = real_neighbor_ptr;
 #  else
-          const auto& real_neighbor = *real_neighbor_ptr;
+        const auto& real_neighbor = *real_neighbor_ptr;
 #  endif
-          if (macro_index_set.index(real_neighbor) == neighbor_index)
-            glues_for_this_entity_neighbor[local_entity_grid_level][local_neighbor_grid_level] =
-                create_glue(macro_entity,
-                            macro_neighbor,
-                            macro_intersection,
-                            (layer == Layers::level) ? local_entity_grid_level : -1,
-                            (layer == Layers::level) ? local_neighbor_grid_level : -1);
-        }
+        if (macro_index_set.index(real_neighbor) == neighbor_index)
+          glues_for_this_entity_neighbor[local_entity_grid_level][local_neighbor_grid_level] =
+              create_glue(macro_entity,
+                          macro_neighbor,
+                          macro_intersection,
+                          (layer == Layers::level) ? local_entity_grid_level : -1,
+                          (layer == Layers::level) ? local_neighbor_grid_level : -1);
       } // ... find the corresponding macro intersection
     }
 
@@ -527,6 +528,53 @@ public:
     return local_grid(macro_entity_index).grid().maxLevel();
   }
 
+private:
+  // Returns true if all corners of the given local intersection geometry lie on a domain boundary intersection of the
+  // given macro entity.
+  template <class LocalIntersectionGeometryType>
+  bool local_intersection_lies_on_domain_boundary(const MacroEntityType& macro_entity,
+                                                  const LocalIntersectionGeometryType& local_intersection_geometry,
+                                                  const size_t num_corners) const
+  {
+    // walk the intersections of the macro entity
+    for (auto&& macro_intersection : intersections(macro_leaf_view_, macro_entity)) {
+      if (!macro_intersection.boundary() || macro_intersection.neighbor())
+        continue;
+      // This macro intersection lies on the domain boundary, check if the local intersection is contained.
+      size_t corners_lie_on_boundary = 0;
+      for (size_t ii = 0; ii < num_corners; ++ii) {
+        if (XT::Grid::contains(macro_intersection, local_intersection_geometry.corner(boost::numeric_cast<int>(ii))))
+          ++corners_lie_on_boundary;
+      }
+      if (corners_lie_on_boundary == num_corners)
+        return true;
+    }
+    return false;
+  } // ... local_intersection_lies_on_domain_boundary(...)
+
+  // Returns the indices (indexInInside) of all local boundary intersections of the given local entity which lie on the
+  // domain boundary of the given macro entity.
+  template <class LocalLeafViewType, class LocalEntityType>
+  std::vector<int> collect_local_domain_boundary_intersections(const LocalLeafViewType& local_leaf_view,
+                                                               const LocalEntityType& local_entity,
+                                                               const MacroEntityType& macro_entity) const
+  {
+    std::vector<int> local_boundary_intersections;
+    // walk the intersections
+    for (auto&& local_intersection : intersections(local_leaf_view, local_entity)) {
+      if (!local_intersection.boundary() || local_intersection.neighbor())
+        continue;
+      const auto local_intersection_geometry = local_intersection.geometry();
+      const auto num_corners = boost::numeric_cast<size_t>(local_intersection_geometry.corners());
+      // Check if all corners of the intersection lie on the domain boundary (aka the boundary intersection of the macro
+      // entity this local grid belongs to).
+      if (local_intersection_lies_on_domain_boundary(macro_entity, local_intersection_geometry, num_corners))
+        local_boundary_intersections.push_back(local_intersection.indexInInside());
+    } // walk the intersections
+    return local_boundary_intersections;
+  } // ... collect_local_domain_boundary_intersections(...)
+
+public:
   const std::vector<std::pair<MicroEntityType, std::vector<int>>>&
   local_boundary_entities(const MacroEntityType& macro_entity, const int local_level)
   {
@@ -549,45 +597,17 @@ public:
       // * walk the local grid (manually, to have access to the entity pointer)
       for (auto&& local_entity : elements(local_leaf_view)) {
         //        logger.debug() << "local_entity: " << local_leaf_view.indexSet().index(local_entity) << " ";
-        if (local_entity.hasBoundaryIntersections()) {
-          //          logger.debug() << "(boundary entity)" << std::endl;
-          std::vector<int> local_boundary_intersections;
-          // This entity has intersections on the local grid boundary, those could either be the domain boundary (which
-          // we are looking for) or a boundary to another local grid (which we are not looking for). To find out
-          // * walk the intersections
-          for (auto&& local_intersection : intersections(local_leaf_view, local_entity)) {
-            if (local_intersection.boundary() && !local_intersection.neighbor()) {
-              //              logger.debug() << "local_intersection: " << local_intersection.indexInInside() << ":" <<
-              //              std::endl;
-              const auto local_intersection_geometry = local_intersection.geometry();
-              const auto num_corners = boost::numeric_cast<size_t>(local_intersection_geometry.corners());
-              // ** Check if all corners of the intersection lie on the domain boundary (aka the boundary intersection
-              // of
-              //    the macro entity this local grid belongs to. Therefore
-              //    *** walk the intersections of the macro entity
-              for (auto&& macro_intersection : intersections(macro_leaf_view_, macro_entity)) {
-                if (macro_intersection.boundary() && !macro_intersection.neighbor()) {
-                  // This macro intersection lies on the domain boundary, check if the local intersection is contained.
-                  size_t corners_lie_on_boundary = 0;
-                  for (size_t ii = 0; ii < num_corners; ++ii) {
-                    if (XT::Grid::contains(macro_intersection,
-                                           local_intersection_geometry.corner(boost::numeric_cast<int>(ii))))
-                      ++corners_lie_on_boundary;
-                  }
-                  if (corners_lie_on_boundary == num_corners) {
-                    // add the information to the container
-                    local_boundary_intersections.push_back(local_intersection.indexInInside());
-                  } // add the information to the container
-                }
-              } //    *** walk the intersections of the macro entity
-            }
-          } // * walk the intersections
-          if (!local_boundary_intersections.empty()) {
-            // add this local entity and its local intersections to the container
-            boundary_entity_ptrs_with_local_intersections.emplace_back(local_entity, local_boundary_intersections);
-          }
-        } /*else
-          logger.debug() << "(inner entity)" << std::endl;*/
+        if (!local_entity.hasBoundaryIntersections())
+          continue;
+        //          logger.debug() << "(boundary entity)" << std::endl;
+        // This entity has intersections on the local grid boundary, those could either be the domain boundary (which
+        // we are looking for) or a boundary to another local grid (which we are not looking for).
+        const auto local_boundary_intersections =
+            collect_local_domain_boundary_intersections(local_leaf_view, local_entity, macro_entity);
+        if (!local_boundary_intersections.empty()) {
+          // add this local entity and its local intersections to the container
+          boundary_entity_ptrs_with_local_intersections.emplace_back(local_entity, local_boundary_intersections);
+        }
       } // * walk the local grid
     } // create the container
     return boundary_entity_ptrs_with_local_intersections;
@@ -629,84 +649,85 @@ public:
         for (const auto& element : boundary_entities_with_local_intersections) {
           const auto& local_entity = element.first;
           const auto& local_intersections = element.second;
-          if (!local_intersections.empty()) {
-            const size_t local_entity_index = local_grid_view.indexSet().index(local_entity);
-            boundary_visualization[macro_entity_index][local_entity_index] = static_cast<double>(macro_entity_index);
-          }
+          if (local_intersections.empty())
+            continue;
+          const size_t local_entity_index = local_grid_view.indexSet().index(local_entity);
+          boundary_visualization[macro_entity_index][local_entity_index] = static_cast<double>(macro_entity_index);
         }
       } else
         logger.debug() << "(inner entity)" << std::endl;
       for (auto&& macro_intersection : intersections(macro_leaf_view_, macro_entity)) {
-        if (!macro_intersection.boundary() && macro_intersection.neighbor()) {
-          const auto macro_neighbor_ptr = macro_intersection.outside();
+        if (macro_intersection.boundary() || !macro_intersection.neighbor())
+          continue;
+        const auto macro_neighbor_ptr = macro_intersection.outside();
 #  if DUNE_VERSION_GTE(DUNE_GRID, 2, 4)
-          const auto& macro_neighbor = macro_neighbor_ptr;
+        const auto& macro_neighbor = macro_neighbor_ptr;
 #  else
-          const auto& macro_neighbor = *macro_neighbor_ptr;
+        const auto& macro_neighbor = *macro_neighbor_ptr;
 #  endif
-          const size_t macro_neighbor_index = macro_leaf_view_.indexSet().index(macro_neighbor);
-          const auto local_neighbor_level = max_local_level(macro_neighbor);
-          const auto local_neighbor_grid_view =
-              extract_local_view<layer>()(*local_grids_[macro_neighbor_index], local_neighbor_level);
-          if (inside_outside_coupling_visualization[macro_neighbor_index].empty())
-            inside_outside_coupling_visualization[macro_neighbor_index] =
-                std::vector<double>(local_neighbor_grid_view.indexSet().size(0), -1);
-          if (outside_inside_coupling_visualization[macro_neighbor_index].empty())
-            outside_inside_coupling_visualization[macro_neighbor_index] =
-                std::vector<double>(local_neighbor_grid_view.indexSet().size(0), -1);
-          // walk the coupling, where this is the inside
-          size_t num_coupling_intersections = 0;
-          const auto& in_out_coupling_glue = coupling(macro_entity,
-                                                      local_level,
-                                                      macro_neighbor,
-                                                      local_neighbor_level,
-                                                      /*allow_for_broken_orientation_of_coupling_intersections=*/true);
-          const auto in_out_coupling_intersection_it_end = in_out_coupling_glue.template iend<0>();
-          for (auto in_out_coupling_intersection_it = in_out_coupling_glue.template ibegin<0>();
-               in_out_coupling_intersection_it != in_out_coupling_intersection_it_end;
-               ++in_out_coupling_intersection_it) {
-            ++num_coupling_intersections;
-            const auto& coupling_intersection = *in_out_coupling_intersection_it;
-            const auto local_entity = coupling_intersection.inside();
-            const size_t local_entity_index = local_grid_view.indexSet().index(local_entity);
-            inside_outside_coupling_visualization[macro_entity_index][local_entity_index] =
-                static_cast<double>(macro_entity_index);
-            const auto local_neighbor = coupling_intersection.outside();
-            const size_t local_neighbor_index = local_neighbor_grid_view.indexSet().index(local_neighbor);
-            inside_outside_coupling_visualization[macro_neighbor_index][local_neighbor_index] =
-                static_cast<double>(macro_neighbor_index);
-          }
-          // walk the coupling, where this is the outside
-          size_t out_in_num_coupling_intersections = 0;
-          const auto& out_in_coupling_glue = coupling(macro_neighbor,
-                                                      local_neighbor_level,
-                                                      macro_entity,
-                                                      local_level,
-                                                      /*allow_for_broken_orientation_of_coupling_intersections=*/true);
-          const auto out_in_coupling_intersection_it_end = out_in_coupling_glue.template iend<0>();
-          for (auto out_in_coupling_intersection_it = out_in_coupling_glue.template ibegin<0>();
-               out_in_coupling_intersection_it != out_in_coupling_intersection_it_end;
-               ++out_in_coupling_intersection_it) {
-            ++out_in_num_coupling_intersections;
-            const auto& coupling_intersection = *out_in_coupling_intersection_it;
-            const auto local_entity = coupling_intersection.inside();
-            const size_t local_entity_index = local_grid_view.indexSet().index(local_entity);
-            outside_inside_coupling_visualization[macro_neighbor_index][local_entity_index] =
-                static_cast<double>(macro_neighbor_index);
-            const auto local_neighbor = coupling_intersection.outside();
-            const size_t local_neighbor_index = local_neighbor_grid_view.indexSet().index(local_neighbor);
-            outside_inside_coupling_visualization[macro_entity_index][local_neighbor_index] =
-                static_cast<double>(macro_entity_index);
-          }
-          if (num_coupling_intersections != out_in_num_coupling_intersections)
-            DUNE_THROW(XT::Common::Exceptions::internal_error,
-                       "The coupling glue is broken!\n"
-                           << "macro entity (local level):   " << macro_entity_index << " (" << local_level << ")\n"
-                           << "macro neighbor (local level): " << macro_neighbor_index << " (" << local_neighbor_level
-                           << ")");
-          logger.debug() << "  " << num_coupling_intersections << " coupling intersections with neighbor "
-                         << macro_neighbor_index << std::endl;
+        const size_t macro_neighbor_index = macro_leaf_view_.indexSet().index(macro_neighbor);
+        const auto local_neighbor_level = max_local_level(macro_neighbor);
+        const auto local_neighbor_grid_view =
+            extract_local_view<layer>()(*local_grids_[macro_neighbor_index], local_neighbor_level);
+        if (inside_outside_coupling_visualization[macro_neighbor_index].empty())
+          inside_outside_coupling_visualization[macro_neighbor_index] =
+              std::vector<double>(local_neighbor_grid_view.indexSet().size(0), -1);
+        if (outside_inside_coupling_visualization[macro_neighbor_index].empty())
+          outside_inside_coupling_visualization[macro_neighbor_index] =
+              std::vector<double>(local_neighbor_grid_view.indexSet().size(0), -1);
+        // walk the coupling, where this is the inside
+        size_t num_coupling_intersections = 0;
+        const auto& in_out_coupling_glue = coupling(macro_entity,
+                                                    local_level,
+                                                    macro_neighbor,
+                                                    local_neighbor_level,
+                                                    /*allow_for_broken_orientation_of_coupling_intersections=*/true);
+        const auto in_out_coupling_intersection_it_end = in_out_coupling_glue.template iend<0>();
+        for (auto in_out_coupling_intersection_it = in_out_coupling_glue.template ibegin<0>();
+             in_out_coupling_intersection_it != in_out_coupling_intersection_it_end;
+             ++in_out_coupling_intersection_it) {
+          ++num_coupling_intersections;
+          const auto& coupling_intersection = *in_out_coupling_intersection_it;
+          const auto local_entity = coupling_intersection.inside();
+          const size_t local_entity_index = local_grid_view.indexSet().index(local_entity);
+          inside_outside_coupling_visualization[macro_entity_index][local_entity_index] =
+              static_cast<double>(macro_entity_index);
+          const auto local_neighbor = coupling_intersection.outside();
+          const size_t local_neighbor_index = local_neighbor_grid_view.indexSet().index(local_neighbor);
+          inside_outside_coupling_visualization[macro_neighbor_index][local_neighbor_index] =
+              static_cast<double>(macro_neighbor_index);
         }
+        // walk the coupling, where this is the outside
+        size_t out_in_num_coupling_intersections = 0;
+        const auto& out_in_coupling_glue = coupling(macro_neighbor,
+                                                    local_neighbor_level,
+                                                    macro_entity,
+                                                    local_level,
+                                                    /*allow_for_broken_orientation_of_coupling_intersections=*/true);
+        const auto out_in_coupling_intersection_it_end = out_in_coupling_glue.template iend<0>();
+        for (auto out_in_coupling_intersection_it = out_in_coupling_glue.template ibegin<0>();
+             out_in_coupling_intersection_it != out_in_coupling_intersection_it_end;
+             ++out_in_coupling_intersection_it) {
+          ++out_in_num_coupling_intersections;
+          const auto& coupling_intersection = *out_in_coupling_intersection_it;
+          // the glue is reversed: its inside belongs to the macro neighbor, its outside to the macro entity
+          const auto local_entity = coupling_intersection.inside();
+          const size_t local_entity_index = local_neighbor_grid_view.indexSet().index(local_entity);
+          outside_inside_coupling_visualization[macro_neighbor_index][local_entity_index] =
+              static_cast<double>(macro_neighbor_index);
+          const auto local_neighbor = coupling_intersection.outside();
+          const size_t local_neighbor_index = local_grid_view.indexSet().index(local_neighbor);
+          outside_inside_coupling_visualization[macro_entity_index][local_neighbor_index] =
+              static_cast<double>(macro_entity_index);
+        }
+        if (num_coupling_intersections != out_in_num_coupling_intersections)
+          DUNE_THROW(XT::Common::Exceptions::internal_error,
+                     "The coupling glue is broken!\n"
+                         << "macro entity (local level):   " << macro_entity_index << " (" << local_level << ")\n"
+                         << "macro neighbor (local level): " << macro_neighbor_index << " (" << local_neighbor_level
+                         << ")");
+        logger.debug() << "  " << num_coupling_intersections << " coupling intersections with neighbor "
+                       << macro_neighbor_index << std::endl;
       }
     } // walk the macro grid
     vtk_writer.addCellData(subdomain_visualization, "subdomains");
@@ -761,7 +782,7 @@ private:
   {
     const auto num_vertices = macro_entity.subEntities(dimDomain);
     FieldVector<ctype, dimDomain> lower_left(std::numeric_limits<ctype>::max());
-    FieldVector<ctype, dimDomain> upper_right(std::numeric_limits<ctype>::min());
+    FieldVector<ctype, dimDomain> upper_right(std::numeric_limits<ctype>::lowest());
     for (auto&& local_vertex_id : XT::Common::value_range(num_vertices)) {
       const auto vertex = macro_entity.template subEntity<dimDomain>(local_vertex_id).geometry().center();
       for (size_t dd = 0; dd < dimDomain; ++dd) {
@@ -827,6 +848,15 @@ private:
     }
   };
 
+  // The key of the given local level in the map of glues. Since the local leaf views (denoted by level -1) may have
+  // been adapted, we use their respective sizes.
+  int glue_key(const MacroEntityType& macro_entity, const int local_level) const
+  {
+    if (layer == Layers::leaf)
+      return -1 * local_grid(macro_entity).leaf_view().indexSet().size(0);
+    return local_level;
+  }
+
   template <class MacroIntersectionType>
   std::shared_ptr<GlueType> create_glue(const MacroEntityType& macro_entity,
                                         const MacroEntityType& macro_neighbor,
@@ -862,6 +892,61 @@ private:
     return glue;
   } // ... create_glue(...)
 
+  // Creates the glue between the given local levels of a single macro entity/neighbor pair and stores it.
+  template <class EntityGluesType, class MacroNeighborIndexType, class MacroIntersectionType>
+  void setup_glue_for_local_levels(EntityGluesType& entity_glues,
+                                   const MacroEntityType& macro_entity,
+                                   const MacroEntityType& macro_neighbor,
+                                   const MacroNeighborIndexType macro_neighbor_index,
+                                   const MacroIntersectionType& macro_intersection,
+                                   const int local_entity_level,
+                                   const int local_neighbor_level,
+                                   const bool allow_for_broken_orientation_of_coupling_intersections)
+  {
+    auto glue = create_glue(macro_entity, macro_neighbor, macro_intersection, local_entity_level, local_neighbor_level);
+    if (!allow_for_broken_orientation_of_coupling_intersections) {
+      const size_t brocken_intersections = check_for_broken_coupling_intersections(*glue);
+      if (brocken_intersections > 0)
+        DUNE_THROW(Exceptions::intersection_orientation_is_broken,
+                   "The coupling glue between the grid views of\n"
+                       << "  level " << local_entity_level << " on macro entity   "
+                       << macro_leaf_view_.indexSet().index(macro_entity) << " and\n"
+                       << "  level " << local_neighbor_level << " on macro neighbor "
+                       << macro_leaf_view_.indexSet().index(macro_neighbor) << "\n"
+                       << "contains\n"
+                       << "  " << brocken_intersections << "/" << glue->size() << " intersections with wrong"
+                       << "orientation!");
+    }
+    entity_glues[macro_neighbor_index][glue_key(macro_entity, local_entity_level)]
+                [glue_key(macro_neighbor, local_neighbor_level)] = glue;
+  } // ... setup_glue_for_local_levels(...)
+
+  // Creates the glues between all local levels of a single macro entity/neighbor pair and stores them.
+  template <class EntityGluesType, class MacroNeighborIndexType, class MacroIntersectionType>
+  void setup_glues_for_macro_pair(EntityGluesType& entity_glues,
+                                  const MacroEntityType& macro_entity,
+                                  const size_t macro_entity_index,
+                                  const MacroEntityType& macro_neighbor,
+                                  const MacroNeighborIndexType macro_neighbor_index,
+                                  const MacroIntersectionType& macro_intersection,
+                                  const bool allow_for_broken_orientation_of_coupling_intersections)
+  {
+    // the leaf view is denoted by level -1, see max_local_level() and coupling()
+    const int first_level = (layer == Layers::leaf) ? -1 : 0;
+    const int last_entity_level = max_local_level(macro_entity_index);
+    const int last_neighbor_level = max_local_level(macro_neighbor_index);
+    for (int local_entity_level = first_level; local_entity_level <= last_entity_level; ++local_entity_level)
+      for (int local_neighbor_level = first_level; local_neighbor_level <= last_neighbor_level; ++local_neighbor_level)
+        setup_glue_for_local_levels(entity_glues,
+                                    macro_entity,
+                                    macro_neighbor,
+                                    macro_neighbor_index,
+                                    macro_intersection,
+                                    local_entity_level,
+                                    local_neighbor_level,
+                                    allow_for_broken_orientation_of_coupling_intersections);
+  } // ... setup_glues_for_macro_pair(...)
+
   void setup_glues(const bool allow_for_broken_orientation_of_coupling_intersections = false)
   {
     const auto& macro_index_set = macro_leaf_view_.indexSet();
@@ -870,52 +955,22 @@ private:
       auto& entity_glues = glues_[macro_entity_index];
       // walk the neighbors ...
       for (auto&& macro_intersection : intersections(macro_leaf_view_, macro_entity)) {
-        if (macro_intersection.neighbor() && !macro_intersection.boundary()) {
-          const auto macro_neighbor_ptr = macro_intersection.outside();
+        if (!macro_intersection.neighbor() || macro_intersection.boundary())
+          continue;
+        const auto macro_neighbor_ptr = macro_intersection.outside();
 #  if DUNE_VERSION_GTE(DUNE_GRID, 2, 4)
-          const auto& macro_neighbor = macro_neighbor_ptr;
+        const auto& macro_neighbor = macro_neighbor_ptr;
 #  else
-          const auto& macro_neighbor = *macro_neighbor_ptr;
+        const auto& macro_neighbor = *macro_neighbor_ptr;
 #  endif
-          const auto macro_neighbor_index = macro_index_set.index(macro_neighbor);
-          if (layer == Layers::leaf) {
-            auto glue = create_glue(macro_entity, macro_neighbor, macro_intersection, -1, -1);
-            if (!allow_for_broken_orientation_of_coupling_intersections) {
-              const size_t brocken_intersections = check_for_broken_coupling_intersections(*glue);
-              if (brocken_intersections > 0)
-                DUNE_THROW(Exceptions::intersection_orientation_is_broken,
-                           "The coupling glue between the leaf grid views on macro entity   "
-                               << macro_leaf_view_.indexSet().index(macro_entity) << " and\n"
-                               << "  macro neighbor " << macro_leaf_view_.indexSet().index(macro_neighbor) << "\n"
-                               << "contains\n"
-                               << "  " << brocken_intersections << "/" << glue->size() << " intersections with wrong"
-                               << "orientation!");
-            }
-            entity_glues[macro_neighbor_index][-1][-1] = glue;
-          } else
-            for (auto local_entity_level :
-                 XT::Common::value_range(local_grids_[macro_entity_index]->grid().maxLevel() + 1))
-              for (auto local_neighbor_level :
-                   XT::Common::value_range(local_grids_[macro_neighbor_index]->grid().maxLevel() + 1)) {
-                auto glue = create_glue(
-                    macro_entity, macro_neighbor, macro_intersection, local_entity_level, local_neighbor_level);
-                if (!allow_for_broken_orientation_of_coupling_intersections) {
-                  const size_t brocken_intersections = check_for_broken_coupling_intersections(*glue);
-                  if (brocken_intersections > 0)
-                    DUNE_THROW(Exceptions::intersection_orientation_is_broken,
-                               "The coupling glue between the grid views of\n"
-                                   << "  level " << local_entity_level << " on macro entity   "
-                                   << macro_leaf_view_.indexSet().index(macro_entity) << " and\n"
-                                   << "  level " << local_neighbor_level << " on macro neighbor "
-                                   << macro_leaf_view_.indexSet().index(macro_neighbor) << "\n"
-                                   << "contains\n"
-                                   << "  " << brocken_intersections << "/" << glue->size()
-                                   << " intersections with wrong"
-                                   << "orientation!");
-                }
-                entity_glues[macro_neighbor_index][local_entity_level][local_neighbor_level] = glue;
-              }
-        }
+        const auto macro_neighbor_index = macro_index_set.index(macro_neighbor);
+        setup_glues_for_macro_pair(entity_glues,
+                                   macro_entity,
+                                   macro_entity_index,
+                                   macro_neighbor,
+                                   macro_neighbor_index,
+                                   macro_intersection,
+                                   allow_for_broken_orientation_of_coupling_intersections);
       } // ... walk the neighbors
     }
   } // ... setup_glues(...)
@@ -1052,6 +1107,7 @@ private:
 }; // class Glued
 
 
+/// \brief Writes per-subdomain VTK output for the local grids of a Glued domain decomposition grid.
 template <class MacroGridType, class LocalGridType, Layers layer>
 class GluedVTKWriter
 {
@@ -1083,7 +1139,7 @@ class GluedVTKWriter
 public:
   using GluedGridType = Glued<MacroGridType, LocalGridType, layer>;
 
-  GluedVTKWriter(const GluedGridType& glued_grid, const int local_level = -1)
+  explicit GluedVTKWriter(const GluedGridType& glued_grid, const int local_level = -1)
     : glued_grid_(glued_grid)
     , local_levels_(glued_grid_.num_subdomains(), -1)
   {
@@ -1249,14 +1305,14 @@ GluedVTKWriter<MG, LG, l> make_glued_vtk_writer(const Glued<MG, LG, l>& glued_gr
 #else // HAVE_DUNE_GRID_GLUE
 
 
-template <class MacroGridImp, class LocalGridImp, Layers layer = Layers::level>
+template <class MacroGridImp, class LocalGridImp, Layers layer = Layers::leaf>
 class GluedVTKWriter
 {
   static_assert(AlwaysFalse<MacroGridImp>::value, "You are missing dune-grid-glue!");
 };
 
 
-template <class MacroGridImp, class LocalGridImp, Layers layer = Layers::level>
+template <class MacroGridImp, class LocalGridImp, Layers layer = Layers::leaf>
 class Glued
 {
   static_assert(AlwaysFalse<MacroGridImp>::value, "You are missing dune-grid-glue!");

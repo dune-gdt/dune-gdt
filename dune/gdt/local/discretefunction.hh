@@ -10,6 +10,10 @@
 //   René Milk       (2017)
 //   Tobias Leibner  (2014, 2016 - 2017)
 
+/**
+ * \file  discretefunction.hh
+ * \brief Local (element-bound) view onto a discrete function, evaluating it from its DoF vector and local basis.
+ **/
 #ifndef DUNE_GDT_LOCAL_DISCRETEFUNCTION_HH
 #define DUNE_GDT_LOCAL_DISCRETEFUNCTION_HH
 
@@ -25,6 +29,9 @@ namespace Dune {
 namespace GDT {
 
 
+/**
+ * \brief Const local function representing a discrete function restricted to the element it is bound to.
+ */
 template <class Vector, class GridView, size_t range_dim = 1, size_t range_dim_cols = 1, class RangeField = double>
 class ConstLocalDiscreteFunction
   : public XT::Functions::
@@ -61,13 +68,21 @@ public:
   using typename BaseType::SingleDerivativeRangeReturnType;
   using typename BaseType::SingleDerivativeRangeType;
 
+  /**
+   * \note This local view borrows the space (it must not outlive spc, which holds for the usual case of local views
+   *       created by a discrete function) instead of copying it: a per-element view has no business owning a copy of
+   *       the space, and the copy used to make every local_function() call O(#grid elements) (review A3/D4).
+   *       In addition, a stateful global basis (e.g. the Raviart-Thomas basis, whose localized view reads the space's
+   *       per-element FE data) must see the live space, or every local function created before a grid adaptation reads
+   *       stale data afterwards.
+   */
   ConstLocalDiscreteFunction(const SpaceType& spc, const ConstDofVectorType& dof_vector)
     : BaseType()
-    , space_(spc.copy())
-    , space_is_fv_(space_->type() == GDT::SpaceType::finite_volume)
+    , space_(spc)
+    , space_is_fv_(space_.type() == GDT::SpaceType::finite_volume)
     , dof_vector_(dof_vector.localize())
-    , basis_(space_->basis().localize())
-    , basis_values_(space_is_fv_ ? 0 : space_->mapper().max_local_size())
+    , basis_(space_.basis().localize())
+    , basis_values_(space_is_fv_ ? 0 : space_.mapper().max_local_size())
     , dynamic_basis_values_(basis_values_.size())
     , basis_derivatives_(basis_values_.size())
     , dynamic_basis_derivatives_(basis_values_.size())
@@ -93,7 +108,7 @@ public:
 
   const SpaceType& space() const
   {
-    return *space_;
+    return space_;
   }
 
   const LocalBasisType& basis() const
@@ -283,7 +298,7 @@ public:
   /// \}
 
 private:
-  std::unique_ptr<const SpaceType> space_;
+  const SpaceType& space_;
   const bool space_is_fv_;
   ConstLocalDofVectorType dof_vector_;
   std::unique_ptr<LocalBasisType> basis_;
@@ -295,6 +310,10 @@ private:
 }; // class ConstLocalDiscreteFunction
 
 
+/**
+ * \brief Mutable local function representing a discrete function restricted to the element it is bound to, allowing
+ *        write access to the associated local DoFs.
+ */
 template <class V, class GV, size_t r = 1, size_t rC = 1, class R = double>
 class LocalDiscreteFunction : public ConstLocalDiscreteFunction<V, GV, r, rC, R>
 {
@@ -311,12 +330,6 @@ public:
   LocalDiscreteFunction(const SpaceType& spc, DofVectorType& dof_vector)
     : BaseType(spc, dof_vector)
     , dof_vector_(dof_vector.localize())
-  {
-  }
-
-  LocalDiscreteFunction(const SpaceType& spc, DofVectorType& dof_vector, const ElementType& ent)
-    : BaseType(spc, dof_vector, ent)
-    , dof_vector_(dof_vector.localize(ent))
   {
   }
 

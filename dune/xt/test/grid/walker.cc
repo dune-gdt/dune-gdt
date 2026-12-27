@@ -11,15 +11,11 @@
 
 #include <dune/xt/test/main.hxx>
 
-#if DUNE_VERSION_GTE(DUNE_COMMON, 3, 9) && HAVE_TBB // EXADUNE
-#  include <dune/grid/utility/partitioning/seedlist.hh>
-#endif
-
 #include <dune/xt/common/logstreams.hh>
-#include <dune/xt/common/parallel/partitioner.hh>
 
 #include <dune/xt/grid/gridprovider/cube.hh>
 #include <dune/xt/grid/functors/boundary-detector.hh>
+#include <dune/xt/grid/functors/bounding-box.hh>
 #include <dune/xt/grid/parallel/partitioning/ranged.hh>
 #include <dune/xt/grid/walker.hh>
 
@@ -34,7 +30,11 @@ template <class T>
 struct GridWalkerTest : public ::testing::Test
 {
   static constexpr size_t griddim = T::value;
-  static constexpr size_t level = 128;
+  // Number of elements per dimension (passed as num_elements to make_cube_grid, not a refinement level). Kept small on
+  // purpose: at 128 the 3d instance builds a ~2M-element grid and walks it repeatedly, which times out under the
+  // instrumented coverage build (the test is killed before it can flush its profile, so the whole TU reports 0%). All
+  // assertions below are invariants that hold at any resolution, so a small grid exercises the same code paths.
+  static constexpr size_t level = 8;
   using GridType = Dune::YaspGrid<griddim, Dune::EquidistantOffsetCoordinates<double, griddim>>;
   using GridLayerType = typename GridType::LeafGridView;
   using EntityType = extract_entity_t<GridLayerType>;
@@ -69,18 +69,6 @@ struct GridWalkerTest : public ::testing::Test
 
     list<function<void()>> element_tests({test1, test2, test3});
     list<function<void()>> intersection_tests({test4, test5});
-#if DUNE_VERSION_GTE(DUNE_COMMON, 3, 9) && HAVE_TBB // EXADUNE
-    // exadune guard for SeedListPartitioning
-    auto test0 = [&] {
-      const auto& set = gv.grid().leafIndexSet();
-      IndexSetPartitioner<GridLayerType> partitioner(set);
-      EXPECT_EQ(set.size(0), partitioner.partitions());
-      Dune::SeedListPartitioning<GridType, 0> partitioning(gv, partitioner);
-      walker.append(counter);
-      walker.walk(partitioning);
-    };
-    tests.push_back(test0);
-#endif // DUNE_VERSION_GTE(DUNE_COMMON, 3, 9) && HAVE_TBB
 
     for (const auto& test : element_tests) {
       count = 0;
@@ -245,4 +233,21 @@ TYPED_TEST(GridWalkerTest, boundaries)
 TYPED_TEST(GridWalkerTest, walker_to_walker)
 {
   this->check_walker_to_walker();
+}
+
+GTEST_TEST(MinMaxCoordinateFunctor, works_for_negative_coordinates)
+{
+  using GridType = Dune::YaspGrid<2, Dune::EquidistantOffsetCoordinates<double, 2>>;
+  const auto grid = make_cube_grid<GridType>(-3., -1., 4u);
+  for (const bool use_tbb : {false, true}) {
+    MinMaxCoordinateFunctor<typename GridType::LeafGridView> bounding_box;
+    auto walker = make_walker(grid.leaf_view());
+    walker.append(bounding_box);
+    walker.walk(use_tbb);
+    const auto result = bounding_box.result();
+    for (size_t ii = 0; ii < 2; ++ii) {
+      EXPECT_DOUBLE_EQ(-3., result.first[ii]);
+      EXPECT_DOUBLE_EQ(-1., result.second[ii]);
+    }
+  }
 }

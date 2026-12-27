@@ -9,12 +9,14 @@
 //   René Fritze     (2016, 2018 - 2020)
 //   Tobias Leibner  (2018, 2020)
 
+/// \file
+/// \brief Provides grid providers that manage a hierarchy of refined grids for experimental order of convergence
+///        (EOC) studies.
+
 #ifndef DUNE_XT_GRID_PROVIDER_EOC_HH
 #define DUNE_XT_GRID_PROVIDER_EOC_HH
 
-#if HAVE_DUNE_ALUGRID
-#  include <dune/alugrid/grid.hh>
-#endif
+#include <dune/alugrid/grid.hh>
 
 #include <dune/xt/grid/gridprovider/provider.hh>
 #include <dune/xt/grid/gridprovider/factory.hh>
@@ -97,6 +99,8 @@ private:
 }; // class LevelBasedEOCGridProvider
 
 
+/// \brief Behaves like a XT::Grid::GridProvider while holding a separate, independently refined leaf grid per
+///        refinement level (plus a finer reference grid) for EOC studies.
 template <class GridImp>
 class LeafBasedEOCGridProvider
 {
@@ -167,6 +171,8 @@ private:
 }; // class LeafBasedEOCGridProvider
 
 
+/// \brief EOC grid provider for a given grid type, defaulting to the level-based variant (specialized per grid where a
+///        leaf-based hierarchy is required).
 template <class G>
 class EOCGridProvider : public LevelBasedEOCGridProvider<G>
 {
@@ -179,8 +185,6 @@ public:
 };
 
 
-#if HAVE_DUNE_ALUGRID
-
 template <class Comm>
 class EOCGridProvider<Dune::ALUGrid<2, 2, simplex, conforming, Comm>>
   : public LeafBasedEOCGridProvider<Dune::ALUGrid<2, 2, simplex, conforming, Comm>>
@@ -192,8 +196,6 @@ public:
   {
   }
 };
-
-#endif // HAVE_DUNE_ALUGRID
 
 
 } // namespace Dune::XT::Grid

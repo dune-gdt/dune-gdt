@@ -8,8 +8,15 @@
 //   Felix Schindler (2018)
 //   René Fritze     (2018)
 
+/**
+ * \file  default.hh
+ * \brief Default implementations of the local finite element interfaces (FE, FE family and L2 interpolation).
+ **/
 #ifndef DUNE_GDT_LOCAL_FINITE_ELEMENTS_DEFAULT_HH
 #define DUNE_GDT_LOCAL_FINITE_ELEMENTS_DEFAULT_HH
+
+#include <mutex>
+#include <shared_mutex>
 
 #include <dune/geometry/quadraturerules.hh>
 
@@ -66,6 +73,23 @@ public:
     , basis_(std::move(bas_ptr))
     , coefficients_(std::move(coeffs_ptr))
     , interpolation_(std::move(inter_ptr))
+    , lagrange_points_(lps)
+    , powered_(pwrd)
+  {
+    check_input();
+  }
+
+  LocalFiniteElementDefault(const int ord,
+                            std::unique_ptr<BasisType> bas_ptr,
+                            std::unique_ptr<CoefficientsType> coeffs_ptr,
+                            std::unique_ptr<InterpolationType> inter_ptr,
+                            std::vector<DomainType> lps = {},
+                            const bool pwrd = false)
+    : geometry_type_(bas_ptr->geometry_type())
+    , order_(ord)
+    , basis_(std::unique_ptr<const BasisType>(std::move(bas_ptr)))
+    , coefficients_(std::unique_ptr<const CoefficientsType>(std::move(coeffs_ptr)))
+    , interpolation_(std::unique_ptr<const InterpolationType>(std::move(inter_ptr)))
     , lagrange_points_(lps)
     , powered_(pwrd)
   {
@@ -155,6 +179,12 @@ private:
 }; // class LocalFiniteElementDefault
 
 
+/**
+ * \brief Implements LocalFiniteElementFamilyInterface by lazily creating and caching local finite elements from a
+ *        user-provided factory, with cache accesses synchronized by a shared mutex.
+ * \note  get() may be called concurrently from several threads; this class is the single synchronized home of the
+ *        finite element cache (spaces, mappers and bases all funnel through it).
+ */
 template <class D, size_t d, class R = double, size_t r = 1, size_t rC = 1>
 class ThreadSafeDefaultLocalFiniteElementFamily : public LocalFiniteElementFamilyInterface<D, d, R, r, rC>
 {
@@ -164,7 +194,7 @@ class ThreadSafeDefaultLocalFiniteElementFamily : public LocalFiniteElementFamil
 public:
   using typename BaseType::LocalFiniteElementType;
 
-  ThreadSafeDefaultLocalFiniteElementFamily(
+  explicit ThreadSafeDefaultLocalFiniteElementFamily(
       std::function<std::unique_ptr<LocalFiniteElementType>(const GeometryType&, const int&)> factory)
     : factory_(factory)
   {
@@ -176,7 +206,7 @@ public:
     // we do not even try to create the FEs in a thread safe way, they will just be recreated when required
   }
 
-  ThreadSafeDefaultLocalFiniteElementFamily(ThisType&& source)
+  ThreadSafeDefaultLocalFiniteElementFamily(ThisType&& source) noexcept
     : factory_(std::move(source.factory_))
     , fes_(std::move(source.fes_))
   {
@@ -185,26 +215,36 @@ public:
   const LocalFiniteElementType& get(const GeometryType& geometry_type, const int order) const override final
   {
     const auto key = std::make_pair(geometry_type, order);
-    // if the FE already exists, no need to lock since at() is thread safe and we are returning the object reference,
-    // not a map iterator which might get invalidated
-    // TODO: Double checked locking pattern is not thread-safe without memory barriers.
-    if (fes_.count(key) == 0) {
-      // the FE needs to be created, we need to lock
-      [[maybe_unused]] std::lock_guard<std::mutex> guard(mutex_);
-      // and to check again if someone else created the FE while we were waiting to acquire the lock
-      if (fes_.count(key) == 0)
-        fes_[key] = factory_(geometry_type, order);
+    {
+      // common case: the FE already exists, a shared lock suffices (references into the map remain valid while other
+      // threads insert)
+      std::shared_lock read_guard(mutex_);
+      const auto it = fes_.find(key);
+      if (it != fes_.end())
+        return *it->second;
     }
-    return *fes_.at(key);
+    // the FE (probably) needs to be created, we need exclusive access; someone else may have created it while we were
+    // waiting to acquire the lock, so we have to check again
+    std::scoped_lock write_guard(mutex_);
+    auto it = fes_.find(key);
+    if (it == fes_.end()) {
+      // create first, insert afterwards: a throwing factory must not leave an empty entry behind
+      auto fe = factory_(geometry_type, order);
+      it = fes_.emplace(key, std::move(fe)).first;
+    }
+    return *it->second;
   } // ... get(...)
 
 private:
   const std::function<std::unique_ptr<LocalFiniteElementType>(const GeometryType&, const int&)> factory_;
   mutable std::map<std::pair<GeometryType, int>, std::unique_ptr<LocalFiniteElementType>> fes_;
-  mutable std::mutex mutex_;
+  mutable std::shared_mutex mutex_;
 }; // class ThreadSafeDefaultLocalFiniteElementFamily
 
 
+/**
+ * \brief Implements LocalFiniteElementInterpolationInterface by L2 projection onto a given local basis.
+ */
 template <class D, size_t d, class R, size_t r = 1>
 class LocalL2FiniteElementInterpolation : public LocalFiniteElementInterpolationInterface<D, d, R, r, 1>
 {
@@ -217,7 +257,7 @@ public:
 
   using LocalBasisType = LocalFiniteElementBasisInterface<D, d, R, r, 1>;
 
-  LocalL2FiniteElementInterpolation(const LocalBasisType& local_basis)
+  explicit LocalL2FiniteElementInterpolation(const LocalBasisType& local_basis)
     : local_basis_(local_basis.copy())
   {
   }
@@ -255,13 +295,14 @@ public:
     dofs *= 0.;
     std::vector<RangeType> basis_values(local_basis_->size());
     RangeType function_value;
-    for (auto&& quadrature_point : QuadratureRules<D, d>::rule(this->geometry_type(), order + local_basis_->order())) {
+    const auto quadrature_rule = QuadratureRules<D, d>::rule(this->geometry_type(), order + local_basis_->order());
+    for (auto&& quadrature_point : quadrature_rule) {
       const auto point_in_reference_element = quadrature_point.position();
       const auto quadrature_weight = quadrature_point.weight();
       local_basis_->evaluate(point_in_reference_element, basis_values);
       function_value = local_function(point_in_reference_element);
       for (size_t ii = 0; ii < local_basis_->size(); ++ii)
-        dofs[ii] = (basis_values[ii] * function_value) * quadrature_weight;
+        dofs[ii] += (basis_values[ii] * function_value) * quadrature_weight;
     }
   } // ... interpolate(...)
 

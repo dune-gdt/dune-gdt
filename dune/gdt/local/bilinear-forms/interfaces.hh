@@ -8,6 +8,10 @@
 //   Felix Schindler (2018)
 //   René Fritze     (2018)
 
+/**
+ * \file  interfaces.hh
+ * \brief Interface for local bilinear forms.
+ **/
 #ifndef DUNE_GDT_LOCAL_BILINEAR_FORMS_INTERFACES_HH
 #define DUNE_GDT_LOCAL_BILINEAR_FORMS_INTERFACES_HH
 
@@ -82,9 +86,10 @@ public:
   using LocalTestBasisType = XT::Functions::ElementFunctionSetInterface<E, t_r, t_rC, TR>;
   using LocalAnsatzBasisType = XT::Functions::ElementFunctionSetInterface<E, a_r, a_rC, AR>;
 
-  LocalElementBilinearFormInterface(const XT::Common::ParameterType& param_type = {},
-                                    const std::string& logging_prefix = "",
-                                    const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
+  explicit LocalElementBilinearFormInterface(
+      const XT::Common::ParameterType& param_type = {},
+      const std::string& logging_prefix = "",
+      const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
     : XT::Common::ParametricInterface(param_type)
     , Logger(logging_prefix.empty() ? "LocalElementBilinearForm" : logging_prefix, logging_state)
   {
@@ -94,7 +99,7 @@ public:
 
   LocalElementBilinearFormInterface(const ThisType&) = default;
 
-  LocalElementBilinearFormInterface(ThisType&&) = default;
+  LocalElementBilinearFormInterface(ThisType&&) noexcept = default;
 
   virtual ~LocalElementBilinearFormInterface() = default;
 
@@ -182,7 +187,7 @@ public:
   using LocalTestBasisType = XT::Functions::ElementFunctionSetInterface<E, t_r, t_rC, TR>;
   using LocalAnsatzBasisType = XT::Functions::ElementFunctionSetInterface<E, a_r, a_rC, AR>;
 
-  LocalCouplingIntersectionBilinearFormInterface(
+  explicit LocalCouplingIntersectionBilinearFormInterface(
       const XT::Common::ParameterType& param_type = {},
       const std::string& logging_prefix = "",
       const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
@@ -193,7 +198,7 @@ public:
 
   LocalCouplingIntersectionBilinearFormInterface(const ThisType&) = default;
 
-  LocalCouplingIntersectionBilinearFormInterface(ThisType&&) = default;
+  LocalCouplingIntersectionBilinearFormInterface(ThisType&&) noexcept = default;
 
   virtual ~LocalCouplingIntersectionBilinearFormInterface() = default;
 
@@ -302,9 +307,10 @@ public:
   using LocalTestBasisType = XT::Functions::ElementFunctionSetInterface<E, t_r, t_rC, TR>;
   using LocalAnsatzBasisType = XT::Functions::ElementFunctionSetInterface<E, a_r, a_rC, AR>;
 
-  LocalIntersectionBilinearFormInterface(const XT::Common::ParameterType& param_type = {},
-                                         const std::string& logging_prefix = "",
-                                         const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
+  explicit LocalIntersectionBilinearFormInterface(
+      const XT::Common::ParameterType& param_type = {},
+      const std::string& logging_prefix = "",
+      const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
     : XT::Common::ParametricInterface(param_type)
     , Logger(logging_prefix.empty() ? "LocalIntersectionBilinearForm" : logging_prefix, logging_state)
   {
@@ -312,7 +318,7 @@ public:
 
   LocalIntersectionBilinearFormInterface(const ThisType&) = default;
 
-  LocalIntersectionBilinearFormInterface(ThisType&&) = default;
+  LocalIntersectionBilinearFormInterface(ThisType&&) noexcept = default;
 
   virtual ~LocalIntersectionBilinearFormInterface() = default;
 

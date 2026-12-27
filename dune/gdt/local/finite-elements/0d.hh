@@ -8,6 +8,10 @@
 //   Felix Schindler (2018)
 //   René Fritze     (2018)
 
+/**
+ * \file  0d.hh
+ * \brief Local finite element on point-like (0d) reference elements and its basis, interpolation and coefficients.
+ **/
 #ifndef DUNE_GDT_LOCAL_FINITE_ELEMENTS_0D_HH
 #define DUNE_GDT_LOCAL_FINITE_ELEMENTS_0D_HH
 
@@ -159,7 +163,7 @@ class Local0dFiniteElementCoefficients : public LocalFiniteElementCoefficientsIn
   using BaseType = LocalFiniteElementCoefficientsInterface<D, 0>;
 
 public:
-  Local0dFiniteElementCoefficients(const size_t r = 1)
+  explicit Local0dFiniteElementCoefficients(const size_t r = 1)
     : geometry_type_(GeometryTypes::simplex(0))
     , local_keys_(r)
   {

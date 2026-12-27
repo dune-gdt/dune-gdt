@@ -9,25 +9,28 @@
 //   René Fritze     (2013, 2015 - 2016, 2018 - 2019)
 //   Tobias Leibner  (2017, 2020)
 
+/// \file
+/// \brief Algebraic multigrid solver specialization backed by the FASP library.
+
 #ifndef DUNE_XT_LA_SOLVER_FASP_HH
 #define DUNE_XT_LA_SOLVER_FASP_HH
 
 #if HAVE_FASP
-#  if HAVE_EIGEN
 
 extern "C"
 {
-#    include "fasp_functs.h"
+#  include "fasp_functs.h"
 }
 
-#    include <dune/xt/la/container/eigen.hh>
+#  include <dune/xt/la/container/eigen.hh>
 
-#    include "interface.hh"
+#  include "interface.hh"
 
 namespace Dune {
 namespace XT {
 namespace LA {
 
+/// \brief Algebraic multigrid solver for an EigenRowMajorSparseMatrix using the FASP library.
 template <class ElementImp>
 class AmgSolver<Dune::XT::LA::EigenRowMajorSparseMatrix<ElementImp>, Dune::XT::LA::EigenDenseVector<ElementImp>>
   : public SolverInterface<Dune::XT::LA::EigenRowMajorSparseMatrix<ElementImp>,
@@ -371,7 +374,6 @@ private:
 } // namespace XT
 } // namespace Dune
 
-#  endif // HAVE_EIGEN
 #endif // HAVE_FASP
 
 #endif // DUNE_XT_LA_SOLVER_FASP_HH

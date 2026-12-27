@@ -8,6 +8,9 @@
 //   René Fritze    (2018 - 2020)
 //   Tobias Leibner (2017 - 2018, 2020)
 
+/// \file
+/// \brief Cholesky (LL^T) and tridiagonal LDL^T factorizations and corresponding solvers.
+
 #ifndef DUNE_XT_LA_ALGORITHMS_CHOLESKY_HH
 #define DUNE_XT_LA_ALGORITHMS_CHOLESKY_HH
 
@@ -32,7 +35,8 @@ void tridiagonal_ldlt(FirstVectorType& diag, SecondVectorType& subdiag)
 {
   using V1 = Common::VectorAbstraction<FirstVectorType>;
   using V2 = Common::VectorAbstraction<SecondVectorType>;
-  V1::set_entry(diag, 0, V1::get_entry(diag, 0));
+  if (diag.size() == 0)
+    return;
   for (size_t ii = 0; ii < diag.size() - 1; ++ii) {
     if (!(V1::get_entry(diag, ii) > 0)) // use !(.. > 0) instead of (.. <= 0) to also throw on NaNs
       DUNE_THROW(MathError, "LDL^T factorization failed!");
@@ -40,6 +44,9 @@ void tridiagonal_ldlt(FirstVectorType& diag, SecondVectorType& subdiag)
     V1::set_entry(
         diag, ii + 1, V1::get_entry(diag, ii + 1) - V1::get_entry(diag, ii) * std::pow(V2::get_entry(subdiag, ii), 2));
   }
+  // also check the last pivot (as LAPACK's dpttrf does), the loop above only validates d_0, ..., d_{n-2}
+  if (!(V1::get_entry(diag, diag.size() - 1) > 0))
+    DUNE_THROW(MathError, "LDL^T factorization failed!");
 }
 
 template <class FirstVectorType, class SecondVectorType, class VectorType>
@@ -51,8 +58,15 @@ solve_tridiag_ldlt(const FirstVectorType& diag, const SecondVectorType& subdiag,
   using V = Common::VectorAbstraction<VectorType>;
   using ScalarType = typename V::ScalarType;
   size_t size = vec.size();
+  if (size == 0)
+    return;
   thread_local auto L =
       eye_matrix<CommonSparseMatrix<ScalarType>>(size, diagonal_pattern(size, size) + diagonal_pattern(size, size, -1));
+  // the thread local matrix above is only created once per thread, so it has to be recreated whenever this thread
+  // solves a system of a different size
+  if (L.rows() != size)
+    L = eye_matrix<CommonSparseMatrix<ScalarType>>(size,
+                                                   diagonal_pattern(size, size) + diagonal_pattern(size, size, -1));
   for (size_t ii = 0; ii < size - 1; ++ii)
     L.set_entry(ii + 1, ii, V2::get_entry(subdiag, ii));
   // solve LDL^T x = rhs;
@@ -95,7 +109,10 @@ void cholesky_rowwise(MatrixType& A)
       for (size_t kk = 0; kk < jj; ++kk)
         L_ij -= M::get_entry(L, ii, kk) * M::get_entry(L, jj, kk);
       L_ij /= M::get_entry(L, jj, jj);
-      if (!only_set_nonzero || !XT::Common::is_zero(L_ij))
+      // for sparse matrices, only write entries that are part of the sparsity pattern; an entry certainly is if its
+      // currently stored value is nonzero, and it has to be overwritten then even if L_ij is exactly zero (otherwise
+      // the stale value of A would poison the remaining factorization)
+      if (!only_set_nonzero || !XT::Common::is_zero(L_ij) || !XT::Common::is_zero(M::get_entry(L, ii, jj)))
         M::set_entry(L, ii, jj, L_ij);
     } // jj
     auto L_ii = M::get_entry(A, ii, ii);
@@ -127,10 +144,32 @@ void cholesky_colwise(MatrixType& A)
       for (size_t kk = 0; kk < jj; ++kk)
         L_ij -= M::get_entry(L, ii, kk) * M::get_entry(L, jj, kk);
       L_ij *= L_jj_inv;
-      if (!only_set_nonzero || !XT::Common::is_zero(L_ij))
+      // see the comment in cholesky_rowwise: a stored nonzero entry has to be overwritten even if L_ij is zero
+      if (!only_set_nonzero || !XT::Common::is_zero(L_ij) || !XT::Common::is_zero(M::get_entry(L, ii, jj)))
         M::set_entry(L, ii, jj, L_ij);
     } // ii
   } // jj
+}
+
+template <class Field, class EntryType, class RowPtrType, class ColIdxType>
+Field csr_row_dot_product(const EntryType* entries,
+                          const ColIdxType* column_indices,
+                          const RowPtrType* row_pointers,
+                          const size_t ii,
+                          const size_t jj,
+                          Field L_ij)
+{
+  auto ll = row_pointers[ii];
+  auto kk = row_pointers[jj];
+  while (ll < row_pointers[ii + 1] && kk < row_pointers[jj + 1] && size_t(column_indices[kk]) < jj) {
+    if (column_indices[ll] < column_indices[kk])
+      ++ll;
+    else if (column_indices[ll] > column_indices[kk])
+      ++kk;
+    else
+      L_ij -= entries[ll++] * entries[kk++];
+  }
+  return L_ij;
 }
 
 template <class MatrixType>
@@ -146,18 +185,10 @@ cholesky_csr(MatrixType& A)
   for (size_t ii = 0; ii < size; ++ii) {
     for (size_t jj = 0; jj < ii; ++jj) {
       auto L_ij = M::get_entry(A, ii, jj);
-      auto ll = row_pointers[ii];
-      auto kk = row_pointers[jj];
-      while (ll < row_pointers[ii + 1] && kk < row_pointers[jj + 1] && size_t(column_indices[kk]) < jj) {
-        if (column_indices[ll] < column_indices[kk])
-          ++ll;
-        else if (column_indices[ll] > column_indices[kk])
-          ++kk;
-        else
-          L_ij -= entries[ll++] * entries[kk++];
-      }
+      L_ij = csr_row_dot_product(entries, column_indices, row_pointers, ii, jj, L_ij);
       L_ij /= M::get_entry(L, jj, jj);
-      if (!XT::Common::is_zero(L_ij))
+      // see the comment in cholesky_rowwise: a stored nonzero entry has to be overwritten even if L_ij is zero
+      if (!XT::Common::is_zero(L_ij) || !XT::Common::is_zero(M::get_entry(L, ii, jj)))
         M::set_entry(L, ii, jj, L_ij);
     } // jj
     auto L_ii = M::get_entry(A, ii, ii);
@@ -252,6 +283,8 @@ struct LDLTSolver
   static void tridiagonal_ldlt(FirstVectorType& diag, SecondVectorType& subdiag)
   {
     const size_t size = diag.size();
+    if (size == 0 && subdiag.size() == 0)
+      return; // nothing to factorize (and size - 1 would wrap around below)
     if (subdiag.size() != size - 1)
       DUNE_THROW(InvalidStateException, "Wrong size of diag and subdiag!");
 #if HAVE_MKL || HAVE_LAPACKE
@@ -268,6 +301,8 @@ struct LDLTSolver
   solve_tridiagonal_ldlt_factorized(const FirstVectorType& diag, const SecondVectorType& subdiag, RhsType& rhs)
   {
     const size_t size = diag.size();
+    if (size == 0)
+      return; // nothing to solve (and size - 1 would wrap around below)
     assert(subdiag.size() == size - 1);
     if (false) {
       ;
@@ -296,12 +331,14 @@ struct LDLTSolver
 } // namespace internal
 
 
+/// \brief Computes the Cholesky (LL^T) factorization of a symmetric positive definite matrix in place.
 template <class MatrixType>
 typename std::enable_if_t<Common::is_matrix<MatrixType>::value, void> cholesky(MatrixType& A)
 {
   internal::CholeskySolver<MatrixType>::cholesky(A);
 } // void solve_lower_triangular(...)
 
+/// \brief Solves L L^T x = rhs in place given the Cholesky factor L (result overwrites rhs).
 template <class MatrixType, class VectorType>
 typename std::enable_if_t<Common::is_matrix<MatrixType>::value && Common::is_vector<VectorType>::value, void>
 solve_cholesky_factorized(const MatrixType& L, VectorType& rhs)
@@ -312,6 +349,7 @@ solve_cholesky_factorized(const MatrixType& L, VectorType& rhs)
 } // void solve_lower_triangular(...)
 
 
+/// \brief Computes the LDL^T factorization of a symmetric tridiagonal matrix in place (given diagonal and subdiagonal).
 template <class FirstVectorType, class SecondVectorType>
 typename std::enable_if_t<Common::is_vector<FirstVectorType>::value && Common::is_vector<SecondVectorType>::value, void>
 tridiagonal_ldlt(FirstVectorType& diag, SecondVectorType& subdiag)
@@ -320,6 +358,7 @@ tridiagonal_ldlt(FirstVectorType& diag, SecondVectorType& subdiag)
 } // void tridiagonal_ldlt(...)
 
 
+/// \brief Solves a tridiagonal system in place given its LDL^T factorization (rhs may be a vector or matrix).
 template <class FirstVectorType, class SecondVectorType, class RhsType>
 typename std::enable_if_t<Common::is_vector<FirstVectorType>::value && Common::is_vector<SecondVectorType>::value
                               && (Common::is_vector<RhsType>::value || Common::is_matrix<RhsType>::value),

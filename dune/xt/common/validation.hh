@@ -9,6 +9,10 @@
 //   René Fritze     (2012 - 2013, 2015 - 2016, 2018 - 2020)
 //   Tobias Leibner  (2014, 2020)
 
+/// \file
+/// \brief Provides the ValidatorInterface and a collection of validator classes for checking values against
+/// constraints.
+
 #ifndef DUNE_XT_COMMON_VALIDATION_HH
 #define DUNE_XT_COMMON_VALIDATION_HH
 
@@ -62,7 +66,11 @@ class ValidateAny : public ValidatorInterface<T, ValidateAny<T>>
 
 public:
   inline ValidateAny() = default;
-  inline ValidateAny(const ThisType&) {}
+  inline ValidateAny(const ThisType&) = default;
+  inline ValidateAny(ThisType&&) = default;
+  inline ValidateAny& operator=(const ThisType&) = default;
+  inline ValidateAny& operator=(ThisType&&) = default;
+  inline ~ValidateAny() = default;
 
   inline bool operator()(const T&) const
   {
@@ -108,7 +116,7 @@ template <class T>
 class ValidateLess : public ValidatorInterface<T, ValidateLess<T>>
 {
 public:
-  ValidateLess(const T& lhs)
+  explicit ValidateLess(const T& lhs)
     : lhs_(lhs)
   {
   }
@@ -131,7 +139,7 @@ template <class T>
 class ValidateGreater : public ValidatorInterface<T, ValidateGreater<T>>
 {
 public:
-  ValidateGreater(const T& lhs)
+  explicit ValidateGreater(const T& lhs)
     : lhs_(lhs)
   {
   }
@@ -155,11 +163,11 @@ template <class T, class Validator>
 class ValidateInverse : public ValidatorInterface<T, ValidateInverse<T, Validator>>
 {
 public:
-  ValidateInverse(const Validator validator = Validator())
+  explicit ValidateInverse(const Validator validator = Validator())
     : validator_(validator)
   {
   }
-  ValidateInverse(const T arg)
+  explicit ValidateInverse(const T arg)
     : validator_(Validator(arg))
   {
   }

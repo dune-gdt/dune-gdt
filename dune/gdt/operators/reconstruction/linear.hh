@@ -8,6 +8,10 @@
 //   Rene Milk      (2017 - 2018)
 //   Tobias Leibner (2017)
 
+/**
+ * \file  linear.hh
+ * \brief Operators reconstructing a piecewise linear (slope limited) function from finite volume cell averages.
+ **/
 #ifndef DUNE_GDT_OPERATORS_RECONSTRUCTION_LINEAR_HH
 #define DUNE_GDT_OPERATORS_RECONSTRUCTION_LINEAR_HH
 
@@ -29,6 +33,9 @@ namespace Dune {
 namespace GDT {
 
 
+/**
+ * \brief Element functor computing the (limited) linear slopes per coordinate direction on each element.
+ */
 template <class AnalyticalFluxType, class BoundaryValueType, class GV, class EigenvectorWrapperType>
 class LinearSlopeElementFunctor : public XT::Grid::ElementFunctor<GV>
 {
@@ -140,7 +147,12 @@ private:
     return true;
   } // void fill_stencils(...)
 
-  const GV& grid_view_;
+  // Stored BY VALUE (GV is a cheap, copyable leaf-view handle, like DiscontinuousLagrangeSpace
+  // itself stores it): LocalLinearReconstructionOperator constructs this functor from its by-value
+  // `target_space` constructor parameter's grid_view(), which is destroyed when that constructor
+  // returns -- a reference here would dangle and segfault on the first fill_stencils() access (this
+  // operator was never instantiated before it was bound to Python, which is why it went unnoticed).
+  const GV grid_view_;
   const std::vector<LocalVectorType>& source_values_;
   const BoundaryValueType& boundary_values_;
   const AnalyticalFluxType& analytical_flux_;
@@ -153,6 +165,10 @@ private:
 };
 
 
+/**
+ * \brief Local (per element) reconstruction storing the reconstructed values at the intersection centers in a
+ *        DiscreteValuedGridFunction.
+ */
 template <class AnalyticalFluxType,
           class BoundaryValueType,
           class GV,
@@ -182,7 +198,7 @@ public:
                                                       const XT::Common::Parameter& param,
                                                       const bool flux_is_affine = false)
     : slope_functor_(std::make_unique<SlopeFunctorType>(
-        grid_view, source_values, boundary_values, analytical_flux, slope, param, flux_is_affine))
+          grid_view, source_values, boundary_values, analytical_flux, slope, param, flux_is_affine))
     , reconstructed_function_(reconstructed_function)
   {
   }
@@ -220,6 +236,10 @@ private:
 }; // class LocalPointwiseLinearReconstructionOperator
 
 
+/**
+ * \brief Local (per element) reconstruction interpolating the reconstructed slopes into a first-order DG target
+ *        function.
+ */
 template <class AnalyticalFluxType,
           class BoundaryValueType,
           class GV,
@@ -251,7 +271,7 @@ public:
                                              const XT::Common::Parameter& param,
                                              const bool flux_is_affine = false)
     : slope_functor_(std::make_unique<SlopeFunctorType>(
-        target_space.grid_view(), source_values, boundary_values, analytical_flux, slope, param, flux_is_affine))
+          target_space.grid_view(), source_values, boundary_values, analytical_flux, slope, param, flux_is_affine))
     , target_space_(target_space)
     , target_vector_(target_vector)
     , target_(target_space_, target_vector_, "range")
@@ -304,6 +324,9 @@ private:
 }; // class LocalLinearReconstructionOperator
 
 
+/**
+ * \brief Operator reconstructing a piecewise linear (slope limited) first-order DG function from cell averages.
+ */
 template <class AnalyticalFluxImp,
           class BoundaryValueImp,
           class GV,
@@ -411,7 +434,10 @@ public:
     return source_space_;
   }
 
-  const auto& assembly_grid_view() const override final
+  // NOTE: a virtual function must not have a deduced (auto) return type ([dcl.spec.auto]), so this
+  // spells out the AssemblyGridViewType the interface declares (this operator was never instantiated
+  // before it was bound to Python, which is why the deduced return type went unnoticed).
+  const GV& assembly_grid_view() const final
   {
     return source_space_.grid_view();
   }
@@ -443,6 +469,10 @@ private:
 }; // class LinearReconstructionOperator<...>
 
 
+/**
+ * \brief Reconstruction operator storing only the reconstructed values at the intersection centers (cheaper than a full
+ *        first-order DG reconstruction for large dimRange).
+ */
 // Does not reconstruct a full first-order DG function, but only stores the reconstructed values at the intersection
 // centers. This avoids the interpolation in this operator and the evaluation of the reconstructed function in the
 // finite volume operator which are both quite expensive for large dimRange.

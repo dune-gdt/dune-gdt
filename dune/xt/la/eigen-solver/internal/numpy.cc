@@ -18,12 +18,25 @@ namespace Dune::XT::LA::internal {
 
 bool numpy_eigensolver_available()
 {
-  try {
-    PybindXI::GlobalInterpreter().import_module("numpy.linalg");
-  } catch (...) {
-    return false;
-  }
-  return true;
+  // Cached: this is queried once per quadrature point per element in some code paths (see
+  // ElementwiseMinimumFunctionHelper), and neither the interpreter nor numpy can appear or disappear over the lifetime
+  // of the process. Static initialization is thread-safe, so the probe runs exactly once even under a parallel walk.
+  static const bool available = []() {
+    try {
+      // Constructing the global interpreter embeds one only if the process does not already run one, so this works
+      // both from a standalone C++ program and from inside Python. It has to happen before the GIL is acquired --
+      // there is nothing to acquire until an interpreter exists.
+      auto& interpreter = PybindXI::GlobalInterpreter();
+      // Held here rather than only inside import_module(), because the module it hands back is released again at the
+      // end of this statement, and dropping a reference also requires the GIL.
+      pybind11::gil_scoped_acquire acquire_gil;
+      interpreter.import_module("numpy.linalg");
+    } catch (...) {
+      return false;
+    }
+    return true;
+  }();
+  return available;
 } // ... numpy_eigensolver_available(...)
 
 

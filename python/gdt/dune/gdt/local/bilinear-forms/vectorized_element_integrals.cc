@@ -151,7 +151,7 @@ public:
     return c;
   } // ... bind(...)
 
-  VectorizedLocalElementIntegralBilinearForm(
+  explicit VectorizedLocalElementIntegralBilinearForm(
       IntegrandType integrand,
       const int integrand_order = 0,
       const XT::Common::ParameterType& integrand_parameters = {},
@@ -170,7 +170,7 @@ public:
 
   VectorizedLocalElementIntegralBilinearForm(const ThisType& other) = default;
 
-  VectorizedLocalElementIntegralBilinearForm(ThisType&& source) = default;
+  VectorizedLocalElementIntegralBilinearForm(ThisType&& source) noexcept = default;
 
   std::unique_ptr<BaseType> copy() const override final
   {
@@ -188,6 +188,8 @@ public:
     namespace py = pybind11;
     LOG_(debug) << "apply2(test_basis.size()=" << test_basis.size(param)
                 << ", ansatz_basis.size()=" << ansatz_basis.size(param) << ", param=" << param << ")" << std::endl;
+    // the callers release the GIL around the assembly, but numpy arrays are created below
+    const py::gil_scoped_acquire gil;
     // prepare integand
     const auto& element = ansatz_basis.element();
     assert(test_basis.element() == element && "This must not happen!");
@@ -207,7 +209,8 @@ public:
     py::array_t<double> quadrature_points(/*shape=*/{num_quadrature_points, size_t(d)});
     auto access_to_quadrature_points = quadrature_points.mutable_unchecked<2>();
     size_t pp = 0;
-    for (const auto& quadrature_point : QuadratureRules<D, d>::rule(element.type(), integrand_order_)) {
+    const auto quadrature_rule = QuadratureRules<D, d>::rule(element.type(), integrand_order_);
+    for (const auto& quadrature_point : quadrature_rule) {
       integration_factor[pp] = element.geometry().integrationElement(quadrature_point.position());
       quadrature_weight[pp] = quadrature_point.weight();
       for (size_t ii = 0; ii < d; ++ii)

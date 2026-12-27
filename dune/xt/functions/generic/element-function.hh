@@ -9,6 +9,9 @@
 //   René Fritze     (2019 - 2020)
 //   Tobias Leibner  (2020 - 2021)
 
+/// \file
+/// \brief Provides generic element functions defined by lambda expressions or std::functions.
+
 #ifndef DUNE_XT_FUNCTIONS_GENERIC_ELEMENT_FUNCTION_HH
 #define DUNE_XT_FUNCTIONS_GENERIC_ELEMENT_FUNCTION_HH
 
@@ -230,7 +233,7 @@ public:
       const std::array<size_t, d>&, const DomainType&, const Common::Parameter&)>;
   using GenericPostBindFunctionType = std::function<void(const ElementType&)>;
 
-  GenericElementFunction(
+  explicit GenericElementFunction(
       GenericOrderFunctionType order_func,
       GenericEvaluateFunctionType evaluate_func = default_evaluate_function(),
       const Common::ParameterType& param_type = {},
@@ -246,7 +249,7 @@ public:
   {
   }
 
-  GenericElementFunction(
+  explicit GenericElementFunction(
       const int ord,
       GenericEvaluateFunctionType evaluate_lambda = default_evaluate_function(),
       const Common::ParameterType& param_type = {},

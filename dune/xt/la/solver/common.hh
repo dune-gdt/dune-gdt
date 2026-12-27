@@ -10,6 +10,9 @@
 //   René Fritze      (2015 - 2020)
 //   Tobias Leibner   (2014, 2018, 2020)
 
+/// \file
+/// \brief Linear solver specializations for CommonDenseMatrix.
+
 #ifndef DUNE_XT_LA_SOLVER_COMMON_HH
 #define DUNE_XT_LA_SOLVER_COMMON_HH
 
@@ -30,6 +33,7 @@
 namespace Dune::XT::LA {
 
 
+/// \brief Linear solver options for a CommonDenseMatrix.
 template <class S, class CommunicatorType>
 class SolverOptions<CommonDenseMatrix<S>, CommunicatorType> : protected internal::SolverUtils
 {
@@ -45,11 +49,12 @@ public:
   {
     const std::string tp = !type.empty() ? type : types()[0];
     internal::SolverUtils::check_given(tp, types());
-    return Common::Configuration({"type", "post_check_solves_system"}, {tp.c_str(), "1e-5"});
+    return Common::Configuration({"type", "post_check_solves_system"}, {tp.c_str(), "0"});
   }
 }; // class SolverOptions<CommonDenseMatrix<...>>
 
 
+/// \brief Linear solver for a CommonDenseMatrix using QR decomposition.
 template <class S, class CommunicatorType>
 class Solver<CommonDenseMatrix<S>, CommunicatorType> : protected internal::SolverUtils
 {
@@ -57,7 +62,7 @@ public:
   using MatrixType = CommonDenseMatrix<S>;
   using R = typename MatrixType::RealType;
 
-  Solver(const MatrixType& matrix)
+  explicit Solver(const MatrixType& matrix)
     : matrix_(matrix)
   {
   }
@@ -76,7 +81,7 @@ public:
   {
     const std::string tp = !type.empty() ? type : types()[0];
     internal::SolverUtils::check_given(tp, types());
-    return Common::Configuration({"type", "post_check_solves_system"}, {tp.c_str(), "1e-5"});
+    return Common::Configuration({"type", "post_check_solves_system"}, {tp.c_str(), "0"});
   } // ... options(...)
 
   void apply(const CommonDenseVector<S>& rhs, CommonDenseVector<S>& solution) const

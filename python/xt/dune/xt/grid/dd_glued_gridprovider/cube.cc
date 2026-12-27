@@ -38,7 +38,8 @@ struct make_cube_dd_grid
         },
         "macro_grid"_a,
         "local_element_type"_a,
-        "num_refinements"_a = 0);
+        "num_refinements"_a = 0,
+        pybind11::keep_alive<0, 1>());
   } // ... bind(...)
 }; // struct make_cube_dd_grid<...>
 
@@ -53,12 +54,10 @@ PYBIND11_MODULE(_grid_dd_glued_gridprovider_cube, m)
 
 #if HAVE_DUNE_GRID_GLUE
   make_cube_dd_grid<YASP_2D_EQUIDISTANT_OFFSET, YASP_2D_EQUIDISTANT_OFFSET, Cube>::bind(m);
-#  if HAVE_DUNE_ALUGRID
   make_cube_dd_grid<ALU_2D_SIMPLEX_CONFORMING, ALU_2D_SIMPLEX_CONFORMING, Simplex>::bind(m);
   make_cube_dd_grid<YASP_2D_EQUIDISTANT_OFFSET, ALU_2D_SIMPLEX_CONFORMING, Simplex>::bind(m);
 
   make_cube_dd_grid<ALU_2D_CUBE, ALU_2D_CUBE, Cube>::bind(m);
   make_cube_dd_grid<ALU_2D_CUBE, ALU_2D_SIMPLEX_CONFORMING, Simplex>::bind(m);
-#  endif
 #endif
 }

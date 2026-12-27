@@ -7,6 +7,10 @@
 // Authors:
 //   Felix Schindler (2019)
 
+/**
+ * \file  laplace-ipdg.hh
+ * \brief Local integrands for the consistency terms of the Laplace operator in IPDG discretizations.
+ **/
 #ifndef DUNE_GDT_LOCAL_INTEGRANDS_LAPLACE_IPDG_HH
 #define DUNE_GDT_LOCAL_INTEGRANDS_LAPLACE_IPDG_HH
 
@@ -101,7 +105,7 @@ public:
   {
   }
 
-  InnerCoupling(ThisType&& source) = default;
+  InnerCoupling(ThisType&& source) noexcept = default;
 
   std::unique_ptr<BaseType> copy_as_quaternary_intersection_integrand() const final
   {
@@ -300,7 +304,7 @@ public:
 #pragma GCC diagnostic pop
 
 
-  DirichletCoupling(ThisType&& source) = default;
+  DirichletCoupling(ThisType&& source) noexcept = default;
 
 protected:
   void post_bind(const IntersectionType& intersection) final

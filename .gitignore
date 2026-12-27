@@ -53,9 +53,9 @@ data
 cmake/modules/petsc
 .idea
 __pycache__
-dune/xt/test/gtest/lib
 data
 !dune/xt/data
+!dune/gdt/data
 .libs
 *.o
 *.la
@@ -71,4 +71,11 @@ compile_commands.json
 build-cmake
 .secrets
 wheelhouse
-/tutorials/source/*.vtu
+/docs/source/*.vtu
+venvs
+/.vcpkg-root/
+# `vcpkg install` run by hand from the manifest root (the presets install into
+# build/<preset>/vcpkg_installed, which build/ already covers)
+/vcpkg_installed/
+tmp
+/.ci/docker.env

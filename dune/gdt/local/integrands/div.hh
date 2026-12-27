@@ -7,6 +7,10 @@
 // Authors:
 //   Tobias Leibner  (2019)
 
+/**
+ * \file  div.hh
+ * \brief Local integrands involving the divergence of a basis paired with another basis.
+ **/
 #ifndef DUNE_GDT_LOCAL_INTEGRANDS_DIV_HH
 #define DUNE_GDT_LOCAL_INTEGRANDS_DIV_HH
 
@@ -105,7 +109,7 @@ public:
   {
   }
 
-  LocalElementAnsatzValueTestDivProductIntegrand(ThisType&& source) = default;
+  LocalElementAnsatzValueTestDivProductIntegrand(ThisType&& source) noexcept = default;
 
   std::unique_ptr<BaseType> copy_as_binary_element_integrand() const override final
   {
@@ -190,7 +194,7 @@ public:
   {
   }
 
-  LocalElementAnsatzDivTestValueProductIntegrand(ThisType&& source) = default;
+  LocalElementAnsatzDivTestValueProductIntegrand(ThisType&& source) noexcept = default;
 
   std::unique_ptr<BaseType> copy_as_binary_element_integrand() const override final
   {

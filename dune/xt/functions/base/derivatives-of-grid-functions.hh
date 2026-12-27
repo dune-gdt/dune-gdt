@@ -8,6 +8,9 @@
 //   Felix Schindler (2020)
 //   René Fritze     (2020)
 
+/// \file
+/// \brief Grid functions representing derivatives (gradient, divergence) of other grid functions.
+
 #ifndef DUNE_XT_FUNCTIONS_BASE_DERIVATIVES_OF_GRID_FUNCTIONS_HH
 #define DUNE_XT_FUNCTIONS_BASE_DERIVATIVES_OF_GRID_FUNCTIONS_HH
 
@@ -16,6 +19,7 @@
 #include <dune/xt/functions/grid-function.hh>
 #include <dune/xt/functions/interfaces/grid-function.hh>
 #include <dune/xt/functions/type_traits.hh>
+#include <dune/xt/common/type_traits.hh>
 
 #include "derivatives-of-element-functions.hh"
 
@@ -23,6 +27,7 @@
 namespace Dune::XT::Functions {
 
 
+/// \brief Grid function representing a derivative (selected by DerivativeType) of a given grid function.
 template <class GridFunctionType, DerivativeType derivative>
 class DerivativeGridFunction
   : public GridFunctionInterface<typename internal::DerivativeElementFunctionHelper<GridFunctionType, derivative>::E,
@@ -95,13 +100,14 @@ private:
 }; // class DerivativeGridFunction
 
 
+/// \brief Grid function representing the divergence of a given grid function.
 template <class GridFunctionType>
 class DivergenceGridFunction : public DerivativeGridFunction<GridFunctionType, DerivativeType::divergence>
 {
   using BaseType = DerivativeGridFunction<GridFunctionType, DerivativeType::divergence>;
 
 public:
-  template <class... Args>
+  template <class... Args, typename = Common::require_not_self_t<DivergenceGridFunction, Args...>>
   explicit DivergenceGridFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
@@ -109,13 +115,14 @@ public:
 }; // class DivergenceGridFunction
 
 
+/// \brief Grid function representing the gradient of a given grid function.
 template <class GridFunctionType>
 class GradientGridFunction : public DerivativeGridFunction<GridFunctionType, DerivativeType::gradient>
 {
   using BaseType = DerivativeGridFunction<GridFunctionType, DerivativeType::gradient>;
 
 public:
-  template <class... Args>
+  template <class... Args, typename = Common::require_not_self_t<GradientGridFunction, Args...>>
   explicit GradientGridFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {

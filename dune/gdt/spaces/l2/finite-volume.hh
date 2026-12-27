@@ -10,6 +10,10 @@
 //   René Milk       (2017)
 //   Tobias Leibner  (2014, 2016, 2018)
 
+/**
+ * \file  finite-volume.hh
+ * \brief Finite volume (piecewise constant) discrete function space and its factory functions.
+ **/
 #ifndef DUNE_GDT_SPACES_L2_FINITE_VOLUME_HH
 #define DUNE_GDT_SPACES_L2_FINITE_VOLUME_HH
 
@@ -35,6 +39,9 @@ class FiniteVolumeSpace
 };
 
 
+/**
+ * \brief Finite volume space of piecewise constant, vector-valued (rC == 1) discrete functions.
+ */
 template <class GV, size_t r, class R>
 class FiniteVolumeSpace<GV, r, 1, R> : public SpaceInterface<GV, r, 1, R>
 {
@@ -55,28 +62,39 @@ private:
   using MapperImplementation = FiniteVolumeMapper<GridViewType, r, 1>;
   using GlobalBasisImplementation = FiniteVolumeGlobalBasis<GridViewType, r, R>;
 
+  /**
+   * Holds everything the read-only interface of this space exposes. The core is shared between all copies of a space
+   * (mapper and basis reference the core's grid view, so its address has to be stable anyway), which makes copy()
+   * O(1) instead of a full mapper rebuild over the whole grid view (review A3/C7/D4).
+   */
+  struct Core
+  {
+    explicit Core(GridViewType grd_vw)
+      : grid_view(std::move(grd_vw))
+      , mapper(grid_view)
+      , basis(grid_view)
+    {
+    }
+
+    const GridViewType grid_view;
+    std::unique_ptr<const LocalLagrangeFiniteElementFamily<D, d, R, r>> local_finite_elements{
+        std::make_unique<const LocalLagrangeFiniteElementFamily<D, d, R, r>>()};
+    MapperImplementation mapper;
+    GlobalBasisImplementation basis;
+  }; // struct Core
+
 public:
-  FiniteVolumeSpace(GridViewType grd_vw)
+  explicit FiniteVolumeSpace(GridViewType grd_vw)
     : BaseType()
-    , grid_view_(grd_vw)
-    , local_finite_elements_(std::make_unique<const LocalLagrangeFiniteElementFamily<D, d, R, r>>())
-    , mapper_(grid_view_)
-    , basis_(grid_view_)
+    , core_(std::make_shared<Core>(std::move(grd_vw)))
   {
     this->update_after_adapt();
   }
 
-  FiniteVolumeSpace(const ThisType& other)
-    : BaseType(other)
-    , grid_view_(other.grid_view_)
-    , local_finite_elements_(std::make_unique<const LocalLagrangeFiniteElementFamily<D, d, R, r>>())
-    , mapper_(grid_view_)
-    , basis_(grid_view_)
-  {
-    this->update_after_adapt();
-  }
+  /// \note Shares the core (grid view, finite elements, mapper and basis) with other, \sa Core.
+  FiniteVolumeSpace(const ThisType&) = default;
 
-  FiniteVolumeSpace(ThisType&&) = default;
+  FiniteVolumeSpace(ThisType&&) noexcept = default;
 
   ThisType& operator=(const ThisType&) = delete;
 
@@ -89,22 +107,22 @@ public:
 
   const GridViewType& grid_view() const override final
   {
-    return grid_view_;
+    return core_->grid_view;
   }
 
   const MapperType& mapper() const override final
   {
-    return mapper_;
+    return core_->mapper;
   }
 
   const GlobalBasisType& basis() const override final
   {
-    return basis_;
+    return core_->basis;
   }
 
   const LocalFiniteElementFamilyType& finite_elements() const override final
   {
-    return *local_finite_elements_;
+    return *core_->local_finite_elements;
   }
 
   SpaceType type() const override final
@@ -163,11 +181,12 @@ public:
     }
   } // ... restrict_to(...)
 
+  /// \note Updates the shared core, i.e. all copies of this space see the updated mapper and basis.
   void update_after_adapt() override final
   {
     // update mapper and basis
-    mapper_.update_after_adapt();
-    basis_.update_after_adapt();
+    core_->mapper.update_after_adapt();
+    core_->basis.update_after_adapt();
     this->create_communicator();
   }
 
@@ -198,31 +217,40 @@ public:
   } // ... prolong_onto(...)
 
 private:
-  const GridViewType grid_view_;
-  std::unique_ptr<const LocalLagrangeFiniteElementFamily<D, d, R, r>> local_finite_elements_;
-  MapperImplementation mapper_;
-  GlobalBasisImplementation basis_;
+  std::shared_ptr<Core> core_;
 }; // class FiniteVolumeSpace< ..., r, 1 >
 
 
+/**
+ * \brief Creates a FiniteVolumeSpace with given range dimensions and range field type over a grid view.
+ */
 template <size_t r, size_t rC, class R, class GV>
 FiniteVolumeSpace<GV, r, rC, R> make_finite_volume_space(const GV& grid_view)
 {
   return FiniteVolumeSpace<GV, r, rC, R>(grid_view);
 }
 
+/**
+ * \brief Creates a FiniteVolumeSpace with given range dimensions and double range field over a grid view.
+ */
 template <size_t r, size_t rC, class GV>
 FiniteVolumeSpace<GV, r, rC, double> make_finite_volume_space(const GV& grid_view)
 {
   return FiniteVolumeSpace<GV, r, rC, double>(grid_view);
 }
 
+/**
+ * \brief Creates a scalar-columns FiniteVolumeSpace with given range dimension and double range field over a grid view.
+ */
 template <size_t r, class GV>
 FiniteVolumeSpace<GV, r, 1, double> make_finite_volume_space(const GV& grid_view)
 {
   return FiniteVolumeSpace<GV, r, 1, double>(grid_view);
 }
 
+/**
+ * \brief Creates a scalar FiniteVolumeSpace with double range field over a grid view.
+ */
 template <class GV>
 FiniteVolumeSpace<GV, 1, 1, double> make_finite_volume_space(const GV& grid_view)
 {

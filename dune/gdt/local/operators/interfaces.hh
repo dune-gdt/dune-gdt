@@ -10,6 +10,10 @@
 //   René Milk       (2017)
 //   Tobias Leibner  (2016 - 2017)
 
+/**
+ * \file  interfaces.hh
+ * \brief Interfaces for local operators acting on single elements or intersections.
+ **/
 #ifndef DUNE_GDT_LOCAL_OPERATORS_INTERFACES_HH
 #define DUNE_GDT_LOCAL_OPERATORS_INTERFACES_HH
 
@@ -32,6 +36,9 @@ namespace Dune {
 namespace GDT {
 
 
+/**
+ * \brief Interface for local operators mapping a source grid function to a local range on a single element.
+ */
 template <class SourceVector,
           class SourceGridView,
           size_t source_range_dim = 1,
@@ -76,7 +83,8 @@ public:
   using SourceSpaceType = typename DiscreteSourceType::SpaceType;
 
   // Allows construction without source, source has to be set by a call to with_source before calling apply
-  LocalElementOperatorInterface(const size_t num_local_sources = 1, const XT::Common::ParameterType& param_type = {})
+  explicit LocalElementOperatorInterface(const size_t num_local_sources = 1,
+                                         const XT::Common::ParameterType& param_type = {})
     : XT::Common::ParametricInterface(param_type)
     , source_()
     , local_sources_(0)
@@ -85,9 +93,9 @@ public:
       local_sources_.emplace_back(nullptr);
   }
 
-  LocalElementOperatorInterface(const SourceType& source,
-                                const size_t num_local_sources = 1,
-                                const XT::Common::ParameterType& param_type = {})
+  explicit LocalElementOperatorInterface(const SourceType& source,
+                                         const size_t num_local_sources = 1,
+                                         const XT::Common::ParameterType& param_type = {})
     : XT::Common::ParametricInterface(param_type)
     , source_(source)
     , local_sources_(0)
@@ -161,6 +169,10 @@ protected:
 }; // class LocalElementOperatorInterface
 
 
+/**
+ * \brief Interface for local operators mapping a source grid function to local ranges on the inside and outside of an
+ *        intersection.
+ */
 template <class Intersection,
           class SourceVector,
           class SourceGridView,
@@ -215,8 +227,8 @@ public:
   using LocalOutsideRangeType = LocalDiscreteFunction<ORV, ORGV, r_r, r_rC, RF>;
 
   // Allows construction without source, source has to be set by a call to with_source before calling apply
-  LocalIntersectionOperatorInterface(const size_t num_local_sources = 2,
-                                     const XT::Common::ParameterType& param_type = {})
+  explicit LocalIntersectionOperatorInterface(const size_t num_local_sources = 2,
+                                              const XT::Common::ParameterType& param_type = {})
     : XT::Common::ParametricInterface(param_type)
     , source_()
     , local_sources_(0)
@@ -225,9 +237,9 @@ public:
       local_sources_.emplace_back(nullptr);
   }
 
-  LocalIntersectionOperatorInterface(const SourceType& src,
-                                     const size_t num_local_sources = 2,
-                                     const XT::Common::ParameterType& param_type = {})
+  explicit LocalIntersectionOperatorInterface(const SourceType& src,
+                                              const size_t num_local_sources = 2,
+                                              const XT::Common::ParameterType& param_type = {})
     : XT::Common::ParametricInterface(param_type)
     , source_(src)
     , local_sources_(0)

@@ -10,6 +10,9 @@
 //   Sven Kaulmann   (2013)
 //   Tobias Leibner  (2014, 2016, 2019 - 2020)
 
+/// \file
+/// \brief Provides functors and helpers to visualize per-element data of a grid as VTK output.
+
 #ifndef DUNE_XT_GRID_OUTPUT_ENTITY_VISUALIZATION_HH
 #define DUNE_XT_GRID_OUTPUT_ENTITY_VISUALIZATION_HH
 
@@ -32,6 +35,7 @@
 
 namespace Dune::XT::Grid {
 
+/// \brief Collection of functors and helpers to attach and write per-element data as VTK output.
 struct ElementVisualization
 {
   // demonstrate attaching data to elements
@@ -51,7 +55,7 @@ struct ElementVisualization
     vtkwriter.addCellData(values, "data");
     const std::string piecefilesFolderName = "piecefiles";
     const std::string piecefilesPath = f.dir() + "/" + piecefilesFolderName + "/";
-    Common::test_create_directory(piecefilesPath);
+    Common::create_directory(piecefilesPath);
     vtkwriter.pwrite(f.filename(), f.dir(), piecefilesFolderName, Dune::VTK::appendedraw);
   }
 
@@ -60,7 +64,7 @@ struct ElementVisualization
   {
   public:
     using Element = extract_entity_t<GridViewType>;
-    FunctorBase(std::string filename = "Functor", std::string dirname = ".")
+    explicit FunctorBase(std::string filename = "Functor", std::string dirname = ".")
       : filename_(std::move(filename))
       , dir_(std::move(dirname))
     {
@@ -95,7 +99,7 @@ struct ElementVisualization
   {
   public:
     using Element = typename FunctorBase<GridViewType>::Element;
-    VolumeFunctor(const std::string& filename = "VolumeFunctor", const std::string& dirname = ".")
+    explicit VolumeFunctor(const std::string& filename = "VolumeFunctor", const std::string& dirname = ".")
       : FunctorBase<GridViewType>(filename, dirname)
     {
     }
@@ -111,14 +115,14 @@ struct ElementVisualization
   {
   public:
     using Element = typename FunctorBase<GridViewType>::Element;
-    ProcessIdFunctor(const std::string& filename = "ProcessIDFunctor", const std::string& dirname = ".")
+    explicit ProcessIdFunctor(const std::string& filename = "ProcessIDFunctor", const std::string& dirname = ".")
       : FunctorBase<GridViewType>(filename, dirname)
     {
     }
 
     double operator()(const Element& /*ent*/) const
     {
-      return Dune::MPIHelper::getCollectiveCommunication().rank();
+      return Dune::MPIHelper::getCommunication().rank();
     }
   };
 
@@ -129,9 +133,9 @@ struct ElementVisualization
 
   public:
     using Element = typename FunctorBase<GridViewType>::Element;
-    BoundaryIDFunctor(const GridViewType& view,
-                      const std::string& filename = "BoundaryIDFunctor",
-                      const std::string& dirname = ".")
+    explicit BoundaryIDFunctor(const GridViewType& view,
+                               const std::string& filename = "BoundaryIDFunctor",
+                               const std::string& dirname = ".")
       : FunctorBase<GridViewType>(filename, dirname)
       , gridview_(view)
     {
@@ -164,9 +168,9 @@ struct ElementVisualization
 
   public:
     using Element = typename FunctorBase<GridViewType>::Element;
-    BoundaryIDFunctor(const GridViewType& view,
-                      const std::string& filename = "BoundaryIDFunctor",
-                      const std::string& dirname = ".")
+    explicit BoundaryIDFunctor(const GridViewType& view,
+                               const std::string& filename = "BoundaryIDFunctor",
+                               const std::string& dirname = ".")
       : FunctorBase<GridViewType>(filename, dirname)
       , gridview_(view)
     {
@@ -224,7 +228,7 @@ struct ElementVisualization
 
   public:
     using Element = typename FunctorBase<GridViewType>::Element;
-    AreaMarker(const std::string& filename = "AreaFunctor", const std::string& dirname = ".")
+    explicit AreaMarker(const std::string& filename = "AreaFunctor", const std::string& dirname = ".")
       : FunctorBase<GridViewType>(filename, dirname)
     {
     }
@@ -257,7 +261,7 @@ struct ElementVisualization
   {
   public:
     using Element = typename FunctorBase<GridViewType>::Element;
-    GeometryFunctor(const std::string& filename = "GeometryFunctor", const std::string& dirname = ".")
+    explicit GeometryFunctor(const std::string& filename = "GeometryFunctor", const std::string& dirname = ".")
       : FunctorBase<GridViewType>(filename, dirname)
     {
     }
@@ -284,7 +288,8 @@ struct ElementVisualization
   {
   public:
     using Element = typename FunctorBase<GridViewType>::Element;
-    PartitionTypeFunctor(const std::string& filename = "PartitionTypeFunctor", const std::string& dirname = ".")
+    explicit PartitionTypeFunctor(const std::string& filename = "PartitionTypeFunctor",
+                                  const std::string& dirname = ".")
       : FunctorBase<GridViewType>(filename, dirname)
     {
     }
@@ -304,9 +309,9 @@ struct ElementVisualization
 
   public:
     using Element = typename FunctorBase<GridViewType>::Element;
-    IndexFunctor(const GridViewType& view,
-                 const std::string& filename = "IndexFunctor",
-                 const std::string& dirname = ".")
+    explicit IndexFunctor(const GridViewType& view,
+                          const std::string& filename = "IndexFunctor",
+                          const std::string& dirname = ".")
       : FunctorBase<GridViewType>(filename, dirname)
       , gridview_(view)
     {
@@ -342,6 +347,7 @@ struct ElementVisualization
   }
 };
 
+/// \brief Writes the entity index of each element to VTK files, one per grid level.
 template <class GridType>
 void visualize_index_per_level(const GridType& grid_, const std::string& filename)
 {

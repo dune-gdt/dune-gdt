@@ -8,6 +8,10 @@
 //   Felix Schindler (2019 - 2020)
 //   Tobias Leibner  (2019 - 2020)
 
+/**
+ * \file  laplace-ipdg-flux-reconstruction.hh
+ * \brief Operator reconstructing the diffusive flux of an interior penalty DG discretization of the Laplace operator.
+ **/
 #ifndef DUNE_GDT_OPERATORS_LAPLACE_IPDG_FLUX_RECONSTRUCTION_HH
 #define DUNE_GDT_OPERATORS_LAPLACE_IPDG_FLUX_RECONSTRUCTION_HH
 
@@ -103,7 +107,7 @@ public:
   {
   }
 
-  LaplaceIpdgFluxReconstructionOperator(ThisType&&) = default;
+  LaplaceIpdgFluxReconstructionOperator(ThisType&&) noexcept = default;
 
   // pull in methods from various base classes
   using BaseType::apply;
@@ -178,8 +182,9 @@ public:
                   std::max(intersection_Pk_basis.order(),
                            std::max(local_source_element->order(param),
                                     std::max(intersection_Pk_basis.order(), local_source_neighbor->order(param))));
-              for (auto&& quadrature_point : QuadratureRules<D, d - 1>::rule(
-                       intersection.type(), 2 * std::max(max_polorder, rt_basis->order()))) {
+              const auto quadrature_rule_face =
+                  QuadratureRules<D, d - 1>::rule(intersection.type(), 2 * std::max(max_polorder, rt_basis->order()));
+              for (auto&& quadrature_point : quadrature_rule_face) {
                 const auto point_on_reference_intersection = quadrature_point.position();
                 const auto point_in_reference_element =
                     intersection.geometryInInside().global(point_on_reference_intersection);
@@ -222,13 +227,16 @@ public:
                                          * (rt_basis_values[local_key_index] * normal)
                                          * intersection_Pk_basis_values[jj]);
                 }
+                // The numerical flux of the theta-IPDG family is theta-independent (the symmetry prefactor only
+                // weights the symmetry term {K grad(v)}[u], which contributes to the potential, not to the flux),
+                // see e.g. [Arnold, Brezzi, Cockburn, Marini, 2002] or [Ern, Stephansen, Vohralik, 2010]:
+                // t_h . n = -{K grad(u_h)}_omega . n + penalty [u_h]
                 for (size_t jj = 0; jj < intersection_Pk_basis.size(); ++jj)
                   rhs[jj] += quadrature_weight * integration_factor
                              * (penalty * (source_value_element - source_value_neighbor)
-                                - symmetry_prefactor_
-                                      * (normal
-                                         * (weight_minus * (diffusion_element * source_grad_element)
-                                            + weight_plus * (diffusion_neighbor * source_grad_neighbor))))
+                                - (normal
+                                   * (weight_minus * (diffusion_element * source_grad_element)
+                                      + weight_plus * (diffusion_neighbor * source_grad_neighbor))))
                              * intersection_Pk_basis_values[jj];
               }
             } else {
@@ -245,8 +253,9 @@ public:
             there_are_intersection_dofs_to_determine = true;
             // do a face quadrature
             const int max_polorder = std::max(intersection_Pk_basis.order(), local_source_element->order(param));
-            for (auto&& quadrature_point :
-                 QuadratureRules<D, d - 1>::rule(intersection.type(), 2 * std::max(max_polorder, rt_basis->order()))) {
+            const auto quadrature_rule_boundary =
+                QuadratureRules<D, d - 1>::rule(intersection.type(), 2 * std::max(max_polorder, rt_basis->order()));
+            for (auto&& quadrature_point : quadrature_rule_boundary) {
               const auto point_on_reference_intersection = quadrature_point.position();
               const auto point_in_reference_element =
                   intersection.geometryInInside().global(point_on_reference_intersection);
@@ -275,10 +284,10 @@ public:
                                    quadrature_weight * integration_factor * (rt_basis_values[local_key_index] * normal)
                                        * intersection_Pk_basis_values[jj]);
               }
+              // as on inner intersections: the numerical flux is theta-independent
               for (size_t jj = 0; jj < intersection_Pk_basis.size(); ++jj)
                 rhs[jj] += quadrature_weight * integration_factor
-                           * (penalty * source_value_element
-                              - symmetry_prefactor_ * (normal * (diffusion_element * source_grad_element)))
+                           * (penalty * source_value_element - (normal * (diffusion_element * source_grad_element)))
                            * intersection_Pk_basis_values[jj];
             }
           }

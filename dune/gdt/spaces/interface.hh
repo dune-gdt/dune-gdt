@@ -11,6 +11,10 @@
 //   Sven Kaulmann   (2014)
 //   Tobias Leibner  (2014, 2016 - 2017)
 
+/**
+ * \file  interface.hh
+ * \brief Interface for discrete function spaces, tying together mapper, basis and finite elements.
+ **/
 #ifndef DUNE_GDT_SPACES_INTERFACE_HH
 #define DUNE_GDT_SPACES_INTERFACE_HH
 
@@ -46,6 +50,10 @@ template <class V, class GV, size_t r, size_t rC, class R>
 class ConstDiscreteFunction;
 
 
+/**
+ * \brief Interface for discrete function spaces, providing grid view, mapper, basis, finite elements and
+ *        functionality for adaptation and parallel communication.
+ */
 template <class GridView, size_t range_dim = 1, size_t range_dim_columns = 1, class RangeField = double>
 class SpaceInterface : public XT::Common::WithLogger<SpaceInterface<GridView, range_dim, range_dim_columns, RangeField>>
 {
@@ -72,17 +80,24 @@ public:
 
   using DofCommunicatorType = typename DofCommunicationChooser<GridViewType>::Type;
 
-  SpaceInterface(const std::string& logging_prefix = "",
-                 const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
+  explicit SpaceInterface(const std::string& logging_prefix = "",
+                          const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
     : Logger(logging_prefix.empty() ? "Space" : logging_prefix, logging_state)
     , dof_communicator_(nullptr)
     , adapted_(false)
   {
   }
 
-  SpaceInterface(const ThisType& other) = default;
+  /// \note The copy does not inherit the state of an ongoing adaptation cycle of other: post_adapt() is only called on
+  ///       other, the copy would thus ignore the next call to adapt(). Updating a space twice in one cycle is harmless.
+  SpaceInterface(const ThisType& other)
+    : Logger(other)
+    , dof_communicator_(other.dof_communicator_)
+    , adapted_(false)
+  {
+  }
 
-  SpaceInterface(ThisType&& source) = default;
+  SpaceInterface(ThisType&& source) noexcept = default;
 
   virtual ThisType* copy() const = 0;
 
@@ -153,7 +168,7 @@ public:
       auto element_basis = this->basis().localize();
       element_restriction_FE_data = element_basis->default_data(element.type());
       element_basis->restore(element, element_restriction_FE_data);
-      auto lhs = LocalElementIntegralBilinearForm<E, r, rC, R, R>(LocalProductIntegrand<E, r, R, R>())
+      auto lhs = make_local_element_integral_bilinear_form(LocalProductIntegrand<E, r, R, R>())
                      .apply2(*element_basis, *element_basis);
       DynamicVector<R> rhs(element_basis->size(), 0.);
       for (auto&& child_element : descendantElements(element, element.level() + 1)) {
@@ -187,15 +202,24 @@ public:
         // compute rhs for the L2 projection
         rhs += LocalElementIntegralFunctional<E, r, rC, R, R>(
                    /*order=*/
+                   // the integrand below is the *product* of a basis function and the restriction
+                   // data, so its polynomial degree is the sum of both orders; the previous max()
+                   // selected a quadrature that cannot integrate the product exactly (e.g. a
+                   // 1-point rule for the degree-2 product of two P1 functions), skewing the
+                   // projection (found by test_coarsening_restores_representable_polynomials)
                    [&](const auto& basis, const auto&) {
-                     return std::max(basis.order(), restriction_data_as_function_on_child_element.order());
+                     return basis.order() + restriction_data_as_function_on_child_element.order();
                    },
                    /*integrand_evaluation=*/
                    [&](const auto& basis, const auto& x, auto& result, const auto&) {
                      const auto restriction_data_value = restriction_data_as_function_on_child_element.evaluate(x);
                      basis.evaluate(x, child_basis_values);
+                     // result[ii], not result: assigning the DynamicVector directly fills *every* entry with
+                     // the ii-th integrand, leaving the whole rhs at the last basis function's value -- which
+                     // made this L2 projection return a constant for any space with more than one local DoF
+                     // (found by test_coarsening_restores_representable_polynomials)
                      for (size_t ii = 0; ii < basis.size(); ++ii)
-                       result = child_basis_values[ii] * restriction_data_value;
+                       result[ii] = child_basis_values[ii] * restriction_data_value;
                    })
                    .apply(element_basis_on_child_element);
       }
@@ -381,6 +405,9 @@ private:
 }; // class SpaceInterface
 
 
+/**
+ * \brief Writes a short textual representation of a space (type and number of DoFs) to an output stream.
+ */
 template <class GV, size_t r, size_t rC, class R>
 std::ostream& operator<<(std::ostream& out, const SpaceInterface<GV, r, rC, R>& space)
 {

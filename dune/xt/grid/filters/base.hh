@@ -9,6 +9,10 @@
 //   René Fritze     (2018 - 2020)
 //   Tobias Leibner  (2019 - 2020)
 
+/// \file
+/// \brief Defines the ElementFilter and IntersectionFilter interfaces and their logical combination operators used to
+/// restrict the Walker.
+
 #ifndef DUNE_XT_GRID_FILTERS_BASE_HH
 #define DUNE_XT_GRID_FILTERS_BASE_HH
 
@@ -128,17 +132,17 @@ public:
 
   mutable Common::DefaultLogger logger;
 
-  IntersectionFilter(const std::string& logging_prefix = "xt.grid.intersectionfilter",
-                     const std::array<bool, 3>& logging_state = Common::default_logger_state())
+  explicit IntersectionFilter(const std::string& logging_prefix = "xt.grid.intersectionfilter",
+                              const std::array<bool, 3>& logging_state = Common::default_logger_state())
     : logger(logging_prefix, logging_state)
   {
   }
 
   IntersectionFilter(const IntersectionFilter<GL>&) = default;
 
-  IntersectionFilter(IntersectionFilter<GL>&&) = default;
+  IntersectionFilter(IntersectionFilter<GL>&&) noexcept = default;
 
-  virtual ~IntersectionFilter<GridViewType>() = default;
+  virtual ~IntersectionFilter() = default;
 
   virtual IntersectionFilter<GridViewType>* copy() const = 0;
 
@@ -307,12 +311,12 @@ public:
   using typename BaseType::GridViewType;
   using typename BaseType::IntersectionType;
 
-  NegatedIntersectionFilter(const BaseType& filter)
+  explicit NegatedIntersectionFilter(const BaseType& filter)
     : filter_(filter.copy())
   {
   }
 
-  NegatedIntersectionFilter(BaseType*&& filter)
+  explicit NegatedIntersectionFilter(BaseType*&& filter)
     : filter_(std::move(filter))
   {
   }
@@ -341,12 +345,12 @@ public:
   using typename BaseType::ElementType;
   using typename BaseType::GridViewType;
 
-  NegatedElementFilter(const BaseType& filter)
+  explicit NegatedElementFilter(const BaseType& filter)
     : filter_(filter.copy())
   {
   }
 
-  NegatedElementFilter(BaseType*&& filter)
+  explicit NegatedElementFilter(BaseType*&& filter)
     : filter_(std::move(filter))
   {
   }

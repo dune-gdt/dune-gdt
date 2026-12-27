@@ -7,6 +7,10 @@
 // Authors:
 //   Felix Schindler (2020)
 
+/**
+ * \file  indicator.hh
+ * \brief Local operators evaluating a bilinear form to compute indicator quantities.
+ **/
 #ifndef DUNE_GDT_LOCAL_OPERATORS_INDICATOR_HH
 #define DUNE_GDT_LOCAL_OPERATORS_INDICATOR_HH
 
@@ -19,6 +23,10 @@ namespace Dune {
 namespace GDT {
 
 
+/**
+ * \brief Local element operator that applies a bilinear form to the source on each element and writes the resulting
+ *        scalar indicator value into the local range.
+ */
 template <class SV,
           class SGV,
           size_t s_r = 1,
@@ -41,7 +49,7 @@ public:
   using LocalBilinearFormType = LocalElementBilinearFormInterface<E, s_r, s_rC, SF, RF, s_r, s_rC, SF>;
 
   // When using this constructor, source has to be set by a call to with_source before calling apply
-  LocalElementBilinearFormIndicatorOperator(const LocalBilinearFormType& bilinear_form)
+  explicit LocalElementBilinearFormIndicatorOperator(const LocalBilinearFormType& bilinear_form)
     : BaseType(1)
     , local_bilinear_form_(bilinear_form.copy())
   {
@@ -85,6 +93,10 @@ private:
 }; // class LocalElementBilinearFormIndicatorOperator
 
 
+/**
+ * \brief Local intersection operator that applies a coupling bilinear form across an intersection and writes the
+ *        resulting scalar indicator value into the local range.
+ */
 template <class I,
           class SV,
           class SGV,
@@ -111,7 +123,7 @@ public:
   using LocalBilinearFormType = LocalCouplingIntersectionBilinearFormInterface<I, s_r, s_rC, SF, RF, s_r, s_rC, SF>;
 
   // When using this constructor, source has to be set by a call to with_source before calling apply
-  LocalCouplingIntersectionBilinearFormIndicatorOperator(const LocalBilinearFormType& bilinear_form)
+  explicit LocalCouplingIntersectionBilinearFormIndicatorOperator(const LocalBilinearFormType& bilinear_form)
     : BaseType(2)
     , local_bilinear_form_(bilinear_form.copy())
   {
@@ -178,6 +190,10 @@ private:
 }; // class LocalCouplingIntersectionBilinearFormIndicatorOperator
 
 
+/**
+ * \brief Local intersection operator that applies an intersection bilinear form and writes the resulting scalar
+ *        indicator value into the local range.
+ */
 template <class I,
           class SV,
           class SGV,
@@ -204,7 +220,7 @@ public:
   using LocalBilinearFormType = LocalIntersectionBilinearFormInterface<I, s_r, s_rC, SF, RF, s_r, s_rC, SF>;
 
   // When using this constructor, source has to be set by a call to with_source before calling apply
-  LocalIntersectionBilinearFormIndicatorOperator(const LocalBilinearFormType& bilinear_form)
+  explicit LocalIntersectionBilinearFormIndicatorOperator(const LocalBilinearFormType& bilinear_form)
     : BaseType(1)
     , local_bilinear_form_(bilinear_form.copy())
   {

@@ -9,18 +9,23 @@
 //   René Fritze     (2017 - 2020)
 //   Tobias Leibner  (2018, 2020)
 
+/// \file
+/// \brief Default matrix-inverter specializations for arbitrary matrix types.
+
 #ifndef DUNE_XT_LA_MATRIX_INVERTER_DEFAULT_HH
 #define DUNE_XT_LA_MATRIX_INVERTER_DEFAULT_HH
 
 #include <dune/xt/la/algorithms/qr.hh>
 #include <dune/xt/la/exceptions.hh>
 #include <dune/xt/la/matrix-inverter.hh>
+#include <dune/xt/common/type_traits.hh>
 
 #include "internal/base.hh"
 
 namespace Dune::XT::LA {
 
 
+/// \brief Default matrix-inverter options for a generic matrix type.
 template <class MatrixType>
 class MatrixInverterOptions<MatrixType, true>
 {
@@ -41,6 +46,7 @@ public:
 }; // class MatrixInverterOptions<MatrixType, true>
 
 
+/// \brief Default matrix-inverter for a generic matrix type.
 template <class MatrixImp>
 class MatrixInverter<MatrixImp, true> : public internal::MatrixInverterBase<MatrixImp>
 {
@@ -49,7 +55,7 @@ class MatrixInverter<MatrixImp, true> : public internal::MatrixInverterBase<Matr
 public:
   using MatrixType = typename BaseType::MatrixType;
 
-  template <class... Args>
+  template <class... Args, typename = Common::require_not_self_t<MatrixInverter, Args...>>
   explicit MatrixInverter(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {

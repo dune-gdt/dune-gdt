@@ -8,6 +8,9 @@
 //   René Fritze    (2019 - 2020)
 //   Tobias Leibner (2019 - 2020)
 
+/// \file
+/// \brief Read-only and read-write views onto a rectangular sub-block of a matrix.
+
 #ifndef DUNE_XT_LA_CONTAINER_MATRIX_VIEW_HH
 #define DUNE_XT_LA_CONTAINER_MATRIX_VIEW_HH
 
@@ -63,6 +66,7 @@ MatrixImp& empty_matrix_ref()
 } // namespace internal
 
 
+/// \brief Read-only view onto a rectangular sub-block of an existing matrix.
 template <class MatrixImp>
 class ConstMatrixView
   : public MatrixInterface<internal::ConstMatrixViewTraits<MatrixImp>, typename MatrixImp::ScalarType>
@@ -124,8 +128,8 @@ public:
   }
 
   // Moving from another view is fine
-  ConstMatrixView(ThisType&& other) = default;
-  ThisType& operator=(ThisType&& other) = default;
+  ConstMatrixView(ThisType&& other) noexcept = default;
+  ThisType& operator=(ThisType&& other) noexcept = default;
 
   // No assignment as this is a const view
   ThisType& operator=(const ThisType& other) = delete;
@@ -288,6 +292,7 @@ private:
   mutable std::shared_ptr<SparsityPatternDefault> pattern_;
 }; // class ConstMatrixView
 
+/// \brief Read-write view onto a rectangular sub-block of an existing matrix.
 template <class MatrixImp>
 class MatrixView : public MatrixInterface<internal::MatrixViewTraits<MatrixImp>, typename MatrixImp::ScalarType>
 {
@@ -343,8 +348,8 @@ public:
   }
 
   // Moving from another view is fine
-  MatrixView(ThisType&& other) = default;
-  ThisType& operator=(ThisType&& other) = default;
+  MatrixView(ThisType&& other) noexcept = default;
+  ThisType& operator=(ThisType&& other) noexcept = default;
 
   // Allow copy assignment from any dune-xt-la matrix
   template <class Mat>
@@ -361,7 +366,7 @@ public:
   // Ensure assignment from another view copies the contents
   ThisType& operator=(const ThisType& other)
   {
-    return operator=<ThisType>(other);
+    return operator= <ThisType>(other);
   }
 
   inline ThisType copy() const

@@ -48,7 +48,10 @@ public:
     using namespace pybind11::literals;
 
     c.def(
-        "assemble", [](type& self, const bool parallel) { self.assemble(parallel); }, "parallel"_a = false);
+        "assemble",
+        [](type& self, const bool parallel) { self.assemble(parallel); },
+        "parallel"_a = false,
+        py::call_guard<py::gil_scoped_release>());
     c.def(
         "apply",
         [](type& self, const V& source, const XT::Common::Parameter& param) { return self.apply(source, param); },
@@ -112,6 +115,25 @@ struct FunctionalInterface_for_all_grids<V, Dune::XT::Common::tuple_null_type>
 {
   static void bind(pybind11::module& /*m*/) {}
 };
+
+
+// Shared by interfaces_istl_1d.cc/_2d.cc/_3d.cc: see DUNE_GDT_BIND_OPERATOR_MODULE for rationale.
+// Type-only (grid-named classes are unique across modules), so no __all__ / trampoline needed.
+#define DUNE_GDT_BIND_FUNCTIONAL_INTERFACES_ISTL_MODULE(dim)                                                           \
+  namespace py = pybind11;                                                                                             \
+  using namespace Dune;                                                                                                \
+  using namespace Dune::XT;                                                                                            \
+  using namespace Dune::GDT;                                                                                           \
+                                                                                                                       \
+  py::module::import("dune.xt.common");                                                                                \
+  py::module::import("dune.xt.la");                                                                                    \
+  py::module::import("dune.xt.grid");                                                                                  \
+  py::module::import("dune.xt.functions");                                                                             \
+                                                                                                                       \
+  py::module::import("dune.gdt._spaces_interface");                                                                    \
+                                                                                                                       \
+  FunctionalInterface_for_all_grids<LA::IstlDenseVector<double>,                                                       \
+                                    XT::Grid::bindings::Available##dim##dGridTypes>::bind(m)
 
 
 #endif // PYTHON_DUNE_GDT_FUNCTIONALS_INTERFACES_HH

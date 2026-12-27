@@ -7,6 +7,10 @@
 // Authors:
 //   Felix Schindler (2020)
 
+/**
+ * \file  linear-advection.hh
+ * \brief Local binary element integrand for a linear advection operator.
+ **/
 #ifndef DUNE_GDT_LOCAL_INTEGRANDS_LINEAR_ADVECTION_HH
 #define DUNE_GDT_LOCAL_INTEGRANDS_LINEAR_ADVECTION_HH
 
@@ -64,7 +68,7 @@ public:
   {
   }
 
-  LocalLinearAdvectionIntegrand(ThisType&& source) = default;
+  LocalLinearAdvectionIntegrand(ThisType&& source) noexcept = default;
 
   std::unique_ptr<BaseType> copy_as_binary_element_integrand() const override final
   {

@@ -8,26 +8,31 @@
 //   Felix Schindler (2018)
 //   René Fritze     (2018)
 
+/**
+ * \file  engquist-osher.hh
+ * \brief Engquist-Osher numerical flux for advection problems.
+ **/
 #ifndef DUNE_GDT_LOCAL_NUMERICAL_FLUXES_ENGQUIST_OSHER_HH
 #define DUNE_GDT_LOCAL_NUMERICAL_FLUXES_ENGQUIST_OSHER_HH
 
-#include <functional>
-
 #include <dune/geometry/quadraturerules.hh>
-
-#include <dune/grid/onedgrid.hh>
+#include <dune/geometry/type.hh>
 
 #include "interface.hh"
+#include <dune/xt/common/type_traits.hh>
 
 namespace Dune {
 namespace GDT {
 
 
+/**
+ * \brief Implementation of NumericalFluxInterface using the Engquist-Osher numerical flux (only available for m == 1).
+ */
 template <class I, size_t d, size_t m = 1, class R = double>
 class NumericalEngquistOsherFlux : public internal::ThisNumericalFluxIsNotAvailableForTheseDimensions<I, d, m, R>
 {
 public:
-  template <class... Args>
+  template <class... Args, typename = XT::Common::require_not_self_t<NumericalEngquistOsherFlux, Args...>>
   explicit NumericalEngquistOsherFlux(Args&&... /*args*/)
     : internal::ThisNumericalFluxIsNotAvailableForTheseDimensions<I, d, m, R>()
   {
@@ -49,12 +54,12 @@ public:
   using typename BaseType::StateType;
   using typename BaseType::XIndependentFluxType;
 
-  NumericalEngquistOsherFlux(const FluxType& flx)
+  explicit NumericalEngquistOsherFlux(const FluxType& flx)
     : BaseType(flx)
   {
   }
 
-  NumericalEngquistOsherFlux(const XIndependentFluxType& flx)
+  explicit NumericalEngquistOsherFlux(const XIndependentFluxType& flx)
     : BaseType(flx)
   {
   }
@@ -75,21 +80,17 @@ public:
                   const XT::Common::Parameter& param = {}) const override final
   {
     this->compute_entity_coords(x_in_intersection_coords);
-    auto integrate_f = [&](const LocalFluxType& local_flux,
-                           const auto& x,
-                           const auto& s,
-                           const std::function<double(const R&, const R&)>& min_max) {
-      if (!(s[0] > 0.))
+    auto integrate_f = [&](const LocalFluxType& local_flux, const auto& x, const auto& s, const auto& min_max) {
+      if (s[0] == 0.)
         return 0.;
+      // integrate over the state interval [0, s[0]] by mapping a reference line quadrature affinely; for negative
+      // states the scaling by s[0] yields the correctly oriented integral
       double ret = 0.;
-      const OneDGrid state_grid(1, 0., s[0]);
-      const auto state_interval = *state_grid.leafGridView().template begin<0>();
-      for (const auto& quadrature_point : QuadratureRules<R, 1>::rule(state_interval.type(), local_flux.order(param))) {
-        const auto local_uu = quadrature_point.position();
-        const auto uu = state_interval.geometry().global(local_uu);
+      const auto quadrature_rule_state = QuadratureRules<R, 1>::rule(GeometryTypes::line, local_flux.order(param));
+      for (const auto& quadrature_point : quadrature_rule_state) {
+        const StateType uu(quadrature_point.position()[0] * s[0]);
         const auto df = local_flux.jacobian(x, uu, param);
-        ret +=
-            state_interval.geometry().integrationElement(local_uu) * quadrature_point.weight() * min_max(n * df[0], 0.);
+        ret += s[0] * quadrature_point.weight() * min_max(n * df[0], 0.);
       }
       return ret;
     };
@@ -112,6 +113,9 @@ private:
 }; // class NumericalEngquistOsherFlux
 
 
+/**
+ * \brief Creates a NumericalEngquistOsherFlux from an x- and state-dependent flux function.
+ */
 template <class I, size_t d, size_t m, class R>
 NumericalEngquistOsherFlux<I, d, m, R>
 make_numerical_engquist_osher_flux(const XT::Functions::FluxFunctionInterface<I, m, d, m, R>& flux)
@@ -119,6 +123,9 @@ make_numerical_engquist_osher_flux(const XT::Functions::FluxFunctionInterface<I,
   return NumericalEngquistOsherFlux<I, d, m, R>(flux);
 }
 
+/**
+ * \brief Creates a NumericalEngquistOsherFlux from a state-dependent (x-independent) flux function.
+ */
 template <class I, size_t d, size_t m, class R>
 NumericalEngquistOsherFlux<I, d, m, R>
 make_numerical_engquist_osher_flux(const XT::Functions::FunctionInterface<m, d, m, R>& flux)

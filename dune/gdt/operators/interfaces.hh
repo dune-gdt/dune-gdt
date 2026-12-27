@@ -9,6 +9,11 @@
 //   René Fritze     (2016, 2018)
 //   Tobias Leibner  (2014, 2016 - 2017)
 
+/**
+ * \file  interfaces.hh
+ * \brief Interfaces for bilinear forms and operators (BilinearFormInterface, ForwardOperatorInterface,
+ * OperatorInterface).
+ **/
 #ifndef DUNE_GDT_OPERATORS_INTERFACES_HH
 #define DUNE_GDT_OPERATORS_INTERFACES_HH
 
@@ -55,6 +60,9 @@ template <class AGV, size_t s_r, size_t s_rC, size_t r_r, size_t r_rC, class F, 
 class MatrixOperator;
 
 
+/**
+ * \brief Interface for bilinear forms acting on a range and a source grid function (providing apply2()).
+ */
 template <class SourceGridView,
           size_t source_dim = 1,
           size_t source_dim_cols = 1,
@@ -113,7 +121,7 @@ public:
 
   BilinearFormInterface(const ThisType& other) = default;
 
-  BilinearFormInterface(ThisType&& source) = default;
+  BilinearFormInterface(ThisType&& source) noexcept = default;
 
   virtual ~BilinearFormInterface() = default;
 
@@ -157,6 +165,9 @@ public:
 }; // class BilinearFormInterface
 
 
+/**
+ * \brief Interface for operators which can only be applied to a source (providing apply() into a range vector).
+ */
 template <class SGV,
           size_t s_r = 1,
           size_t s_rC = 1,
@@ -193,7 +204,7 @@ public:
 
   ForwardOperatorInterface(const ThisType& other) = default;
 
-  ForwardOperatorInterface(ThisType&& source) = default;
+  ForwardOperatorInterface(ThisType&& source) noexcept = default;
 
   virtual ~ForwardOperatorInterface() = default;
 
@@ -380,7 +391,7 @@ public:
 
   OperatorInterface(const ThisType& other) = default;
 
-  OperatorInterface(ThisType&& source) = default;
+  OperatorInterface(ThisType&& source) noexcept = default;
 
   ~OperatorInterface() override = default;
 
@@ -1053,8 +1064,8 @@ protected:
     const auto available_types = this->jacobian_options();
     DUNE_THROW_IF(!opts.has_key("type"),
                   Exceptions::operator_error,
-                  "missing key 'type' in given opts!"
-                      << "\n\n   available type: " << print(available_types) << "\n   opts = " << print(opts));
+                  "missing key 'type' in given opts!" << "\n\n   available type: " << print(available_types)
+                                                      << "\n   opts = " << print(opts));
     const auto type = opts.get<std::string>("type");
     DUNE_THROW_IF(std::find(available_types.begin(), available_types.end(), type) == available_types.end(),
                   Exceptions::operator_error,
@@ -1067,8 +1078,8 @@ protected:
     const auto available_types = this->invert_options();
     DUNE_THROW_IF(!opts.has_key("type"),
                   Exceptions::operator_error,
-                  "missing key 'type' in given opts!"
-                      << "\n\n   available type: " << print(available_types) << "\n   opts = " << print(opts));
+                  "missing key 'type' in given opts!" << "\n\n   available type: " << print(available_types)
+                                                      << "\n   opts = " << print(opts));
     const auto type = opts.get<std::string>("type");
     DUNE_THROW_IF(std::find(available_types.begin(), available_types.end(), type) == available_types.end(),
                   Exceptions::operator_error,

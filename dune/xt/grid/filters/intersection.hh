@@ -9,6 +9,10 @@
 //   René Fritze     (2014 - 2020)
 //   Tobias Leibner  (2015 - 2020)
 
+/// \file
+/// \brief Provides concrete IntersectionFilter implementations (within the ApplyOn namespace) for selecting subsets of
+/// grid intersections.
+
 #ifndef DUNE_XT_GRID_FILTERS_INTERSECTION_HH
 #define DUNE_XT_GRID_FILTERS_INTERSECTION_HH
 
@@ -235,16 +239,16 @@ public:
       const auto inside_index = grid_view.indexSet().index(entity);
       outside_indices_to_ignore[inside_index] = std::set<size_t>();
       for (auto&& intersection : intersections(grid_view, entity)) {
-        if (intersection.neighbor() && entity_range.count(intersection.outside())) {
-          const auto outside_index = grid_view.indexSet().index(intersection.outside());
-          if (inside_index > outside_index)
-            outside_indices_to_ignore[inside_index].insert(outside_index);
-        }
+        if (!(intersection.neighbor() && entity_range.count(intersection.outside())))
+          continue;
+        const auto outside_index = grid_view.indexSet().index(intersection.outside());
+        if (inside_index > outside_index)
+          outside_indices_to_ignore[inside_index].insert(outside_index);
       }
     }
   }
 
-  InnerIntersectionsOnceMap(const std::map<size_t, std::set<size_t>>& outside_indices_to_ignore)
+  explicit InnerIntersectionsOnceMap(const std::map<size_t, std::set<size_t>>& outside_indices_to_ignore)
     : outside_indices_to_ignore_(outside_indices_to_ignore)
   {
   }
@@ -470,7 +474,7 @@ public:
     InnerIntersectionsOnceMap<GV>::fill_ignore_map(outside_indices_to_ignore, entity_range, grid_view);
   }
 
-  PeriodicBoundaryIntersectionsOnceMap(const std::map<size_t, std::set<size_t>>& outside_indices_to_ignore)
+  explicit PeriodicBoundaryIntersectionsOnceMap(const std::map<size_t, std::set<size_t>>& outside_indices_to_ignore)
     : outside_indices_to_ignore_(outside_indices_to_ignore)
   {
   }

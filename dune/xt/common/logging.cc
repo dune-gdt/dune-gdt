@@ -41,13 +41,19 @@ void Logging::deinit()
 
 Logging::~Logging()
 {
-  deinit();
+  // deinit() writes to and closes logfile_; an ofstream with exceptions enabled, or a full disk,
+  // would otherwise propagate out of the destructor and terminate the program during static
+  // teardown. There is nothing left to report to at this point, so swallow it.
+  try {
+    deinit();
+  } catch (...) {
+  }
 }
 
 void Logging::create(int logflags, const std::string& logfile, const std::string& datadir, const std::string& _logdir)
 {
   using namespace boost::filesystem;
-  const auto& comm = Dune::MPIHelper::getCollectiveCommunication();
+  const auto& comm = Dune::MPIHelper::getCommunication();
   boost::format log_fn("%s%s");
   if (comm.size() > 1) {
     const std::string rank = (boost::format("%08d") % comm.rank()).str();
@@ -56,7 +62,7 @@ void Logging::create(int logflags, const std::string& logfile, const std::string
   logflags_ = logflags;
   path logdir = path(datadir) / _logdir;
   filename_ = logdir / (log_fn % logfile % ".log").str();
-  test_create_directory(filename_.string());
+  create_directory_of(filename_.string());
   const bool file_logging = ((logflags_ & LOG_FILE) != 0);
   if (file_logging) {
     logfile_.open(filename_);

@@ -121,9 +121,9 @@ public:
     return c;
   } // ... bind(...)
 
-  VectorizedLocalElementIntegralFunctional(IntegrandType integrand,
-                                           const int integrand_order = 0,
-                                           const XT::Common::ParameterType& integrand_parameters = {})
+  explicit VectorizedLocalElementIntegralFunctional(IntegrandType integrand,
+                                                    const int integrand_order = 0,
+                                                    const XT::Common::ParameterType& integrand_parameters = {})
     : BaseType(integrand_parameters)
     , integrand_(integrand)
     , integrand_order_(integrand_order)
@@ -132,7 +132,7 @@ public:
 
   VectorizedLocalElementIntegralFunctional(const ThisType& other) = default;
 
-  VectorizedLocalElementIntegralFunctional(ThisType&& source) = default;
+  VectorizedLocalElementIntegralFunctional(ThisType&& source) noexcept = default;
 
   std::unique_ptr<BaseType> copy() const override final
   {
@@ -146,6 +146,8 @@ public:
              const XT::Common::Parameter& param = {}) const override final
   {
     namespace py = pybind11;
+    // the callers release the GIL around the assembly, but numpy arrays are created below
+    const py::gil_scoped_acquire gil;
     // prepare integand
     const auto& element = basis.element();
     // prepare storage
@@ -162,7 +164,8 @@ public:
     py::array_t<double> quadrature_points(/*shape=*/{num_quadrature_points, size_t(d)});
     auto access_to_quadrature_points = quadrature_points.mutable_unchecked<2>();
     size_t pp = 0;
-    for (const auto& quadrature_point : QuadratureRules<D, d>::rule(element.type(), integrand_order_)) {
+    const auto quadrature_rule = QuadratureRules<D, d>::rule(element.type(), integrand_order_);
+    for (const auto& quadrature_point : quadrature_rule) {
       integration_factor[pp] = element.geometry().integrationElement(quadrature_point.position());
       quadrature_weight[pp] = quadrature_point.weight();
       for (size_t ii = 0; ii < d; ++ii)

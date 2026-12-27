@@ -8,6 +8,10 @@
 //   Felix Schindler (2018)
 //   René Fritze     (2018)
 
+/**
+ * \file  advection-dg.hh
+ * \brief Local discontinuous Galerkin operators for advection problems.
+ **/
 #ifndef DUNE_GDT_LOCAL_OPERATORS_ADVECTION_DG_HH
 #define DUNE_GDT_LOCAL_OPERATORS_ADVECTION_DG_HH
 
@@ -18,6 +22,7 @@
 
 #include <dune/xt/common/memory.hh>
 #include <dune/xt/common/parameter.hh>
+#include <dune/xt/grid/entity.hh>
 #include <dune/xt/grid/intersection.hh>
 
 #include <dune/gdt/exceptions.hh>
@@ -57,7 +62,7 @@ public:
   using LocalMassMatrixProviderType = LocalMassMatrixProvider<RGV, m, 1, RF>;
 
   // When using this constructor, source has to be set by a call to with_source before calling apply
-  LocalAdvectionDgVolumeOperator(const FluxType& flux)
+  explicit LocalAdvectionDgVolumeOperator(const FluxType& flux)
     : BaseType(1, flux.parameter_type())
     , flux_(flux)
     , local_flux_(flux_.local_function())
@@ -134,7 +139,8 @@ public:
     const auto u_order = u_->order(param);
     const auto local_basis_order = basis.order(param);
     const auto integrand_order = local_flux_->order(param) * u_order + std::max(local_basis_order - 1, 0);
-    for (const auto& quadrature_point : QuadratureRules<D, d>::rule(element().type(), integrand_order)) {
+    const auto quadrature_rule_vol = QuadratureRules<D, d>::rule(element().type(), integrand_order);
+    for (auto&& quadrature_point : quadrature_rule_vol) {
       // prepare
       const auto point_in_reference_element = quadrature_point.position();
       const auto integration_factor = element().geometry().integrationElement(point_in_reference_element);
@@ -143,9 +149,24 @@ public:
       basis.jacobians(point_in_reference_element, basis_jacobians_, param);
       const auto source_value = u_->evaluate(point_in_reference_element, param);
       const auto flux_value = local_flux_->evaluate(point_in_reference_element, source_value, param);
-      // compute
-      for (size_t ii = 0; ii < basis.size(param); ++ii)
-        local_dofs_[ii] += integration_factor * quadrature_weight * -1. * (flux_value * basis_jacobians_[ii]);
+      // compute the contraction of the flux with the basis jacobians, i.e. sum_{r, s} f(u)_{s, r}
+      // d/dx_s phi_r. NOTE: the previous spelling `flux_value * basis_jacobians_[ii]` (a
+      // FieldVector<RF, d> times a FieldMatrix<RF, 1, d> for m == 1) only ever compiled for d == 1,
+      // where FieldVector<RF, 1> converts to/from scalars -- like boundary_treatment, this operator
+      // was never instantiated for d > 1 before the Python bindings.
+      for (size_t ii = 0; ii < basis.size(param); ++ii) {
+        RF flux_dot_jacobian = 0.;
+        if constexpr (m == 1) {
+          // flux_value is a FieldVector<RF, d>, basis_jacobians_[ii] a FieldMatrix<RF, 1, d>
+          flux_dot_jacobian = flux_value * basis_jacobians_[ii][0];
+        } else {
+          // flux_value is a FieldMatrix<RF, d, m>, basis_jacobians_[ii] a FieldMatrix<RF, m, d>
+          for (size_t rr = 0; rr < m; ++rr)
+            for (size_t ss = 0; ss < d; ++ss)
+              flux_dot_jacobian += flux_value[ss][rr] * basis_jacobians_[ii][rr][ss];
+        }
+        local_dofs_[ii] += integration_factor * quadrature_weight * -1. * flux_dot_jacobian;
+      }
     }
     // apply local mass matrix, if required (not optimal, uses a temporary)
     if (local_mass_matrices_.valid())
@@ -208,7 +229,7 @@ public:
   using LocalMassMatrixProviderType = LocalMassMatrixProvider<IRGV, m, 1, IRR>;
 
   // When using this constructor, source has to be set by a call to with_source before calling apply
-  LocalAdvectionDgCouplingOperator(const NumericalFluxType& numerical_flux, bool compute_outside = true)
+  explicit LocalAdvectionDgCouplingOperator(const NumericalFluxType& numerical_flux, bool compute_outside = true)
     : BaseType(2, numerical_flux.parameter_type())
     , numerical_flux_(numerical_flux.copy())
     , local_flux_inside_(numerical_flux_->flux().local_function())
@@ -312,7 +333,8 @@ public:
     const auto v_order = v_->order(param);
     const auto integrand_order = std::max(inside_basis.order(param), outside_basis.order(param))
                                  + std::max(inside_flux_order * u_order, outside_flux_order * v_order);
-    for (const auto& quadrature_point : QuadratureRules<D, d - 1>::rule(intersection().type(), integrand_order)) {
+    const auto quadrature_rule = QuadratureRules<D, d - 1>::rule(intersection().type(), integrand_order);
+    for (const auto& quadrature_point : quadrature_rule) {
       // prepare
       const auto point_in_reference_intersection = quadrature_point.position();
       const auto integration_factor = intersection().geometry().integrationElement(point_in_reference_intersection);
@@ -413,6 +435,22 @@ public:
   }
 
   /// Applies the inverse of the local mass matrix.
+  /// When using this constructor, source has to be set by a call to with_source before calling apply
+  /// (like the source-less constructor of LocalAdvectionFvBoundaryTreatmentByCustomExtrapolationOperator,
+  /// which is what AdvectionDgOperator::boundary_treatment requires).
+  LocalAdvectionDgBoundaryTreatmentByCustomNumericalFluxOperator(
+      const LocalMassMatrixProviderType& local_mass_matrices,
+      LambdaType numerical_boundary_flux,
+      const int numerical_flux_order,
+      const XT::Common::ParameterType& numerical_flux_param_type = {})
+    : BaseType(1, numerical_flux_param_type)
+    , numerical_boundary_flux_(numerical_boundary_flux)
+    , numerical_flux_order_(numerical_flux_order)
+    , local_mass_matrices_(local_mass_matrices)
+  {
+  }
+
+  /// Applies the inverse of the local mass matrix.
   LocalAdvectionDgBoundaryTreatmentByCustomNumericalFluxOperator(
       const SourceType& source,
       const LocalMassMatrixProviderType& local_mass_matrices,
@@ -473,7 +511,8 @@ public:
     inside_local_dofs_.resize(inside_basis.size(param));
     inside_local_dofs_ *= 0.;
     const auto integrand_order = inside_basis.order(param) + numerical_flux_order_ * u_->order(param);
-    for (const auto& quadrature_point : QuadratureRules<D, d - 1>::rule(intersection().type(), integrand_order)) {
+    const auto quadrature_rule = QuadratureRules<D, d - 1>::rule(intersection().type(), integrand_order);
+    for (const auto& quadrature_point : quadrature_rule) {
       // prepare
       const auto point_in_reference_intersection = quadrature_point.position();
       const auto integration_factor = intersection().geometry().integrationElement(point_in_reference_intersection);
@@ -551,6 +590,23 @@ public:
   }
 
   /// Applies the inverse of the local mass matrix.
+  /// When using this constructor, source has to be set by a call to with_source before calling apply
+  /// (like the source-less constructor of LocalAdvectionFvBoundaryTreatmentByCustomExtrapolationOperator,
+  /// which is what AdvectionDgOperator::boundary_treatment requires).
+  LocalAdvectionDgBoundaryTreatmentByCustomExtrapolationOperator(
+      const LocalMassMatrixProviderType& local_mass_matrices,
+      const NumericalFluxType& numerical_flux,
+      LambdaType boundary_extrapolation_lambda,
+      const XT::Common::ParameterType& boundary_treatment_param_type = {})
+    : BaseType(1, numerical_flux.parameter_type() + boundary_treatment_param_type)
+    , numerical_flux_(numerical_flux.copy())
+    , local_flux_(numerical_flux_->flux().local_function())
+    , extrapolate_(boundary_extrapolation_lambda)
+    , local_mass_matrices_(local_mass_matrices)
+  {
+  }
+
+  /// Applies the inverse of the local mass matrix.
   LocalAdvectionDgBoundaryTreatmentByCustomExtrapolationOperator(
       const SourceType& source,
       const LocalMassMatrixProviderType& local_mass_matrices,
@@ -612,7 +668,8 @@ public:
     inside_local_dofs_.resize(inside_basis.size(param));
     inside_local_dofs_ *= 0.;
     const auto integrand_order = inside_basis.order(param) + local_flux_->order(param) * u_->order(param);
-    for (const auto& quadrature_point : QuadratureRules<D, d - 1>::rule(intersection().type(), integrand_order)) {
+    const auto quadrature_rule = QuadratureRules<D, d - 1>::rule(intersection().type(), integrand_order);
+    for (const auto& quadrature_point : quadrature_rule) {
       // prepare
       const auto point_in_reference_intersection = quadrature_point.position();
       const auto integration_factor = intersection().geometry().integrationElement(point_in_reference_intersection);
@@ -656,6 +713,9 @@ private:
 }; // class LocalAdvectionDgBoundaryTreatmentByCustomExtrapolationOperator
 
 
+/**
+ * \brief Local DG element operator adding artificial viscosity for shock capturing based on a smoothed jump indicator.
+ */
 template <class SV, class SGV, size_t m = 1, class SF = double, class RF = SF, class RGV = SGV, class RV = SV>
 class LocalAdvectionDgArtificialViscosityShockCapturingOperator
   : public LocalElementOperatorInterface<SV, SGV, m, 1, SF, m, 1, RF, RGV, RV>
@@ -675,10 +735,10 @@ public:
   using LocalMassMatrixProviderType = LocalMassMatrixProvider<RGV, m, 1, RF>;
 
   // When using this constructor, source has to be set by a call to with_source before calling apply
-  LocalAdvectionDgArtificialViscosityShockCapturingOperator(const SGV& assembly_grid_view,
-                                                            const double& nu_1 = 0.2,
-                                                            const double& alpha_1 = 1.0,
-                                                            const size_t index = 0)
+  explicit LocalAdvectionDgArtificialViscosityShockCapturingOperator(const SGV& assembly_grid_view,
+                                                                     const double& nu_1 = 0.2,
+                                                                     const double& alpha_1 = 1.0,
+                                                                     const size_t index = 0)
     : BaseType(2)
     , assembly_grid_view_(assembly_grid_view)
     , nu_1_(nu_1)
@@ -777,15 +837,13 @@ public:
       return;
     // compute jump indicator (8.176)
     double element_jump_indicator = 0;
-    double element_boundary_without_domain_boundary = (d == 1) ? 1. : 0.;
     for (auto&& intersection : intersections(assembly_grid_view_, element())) {
       if (intersection.neighbor() && !intersection.boundary()) {
-        if (d > 1)
-          element_boundary_without_domain_boundary += XT::Grid::diameter(intersection);
         const auto neighbor = intersection.outside();
         v_->bind(neighbor);
         const auto integration_order = std::pow(std::max(u_->order(param), v_->order(param)), 2);
-        for (auto&& quadrature_point : QuadratureRules<D, d - 1>::rule(intersection.type(), integration_order)) {
+        const auto quadrature_rule_face = QuadratureRules<D, d - 1>::rule(intersection.type(), integration_order);
+        for (auto&& quadrature_point : quadrature_rule_face) {
           const auto point_in_reference_intersection = quadrature_point.position();
           const auto point_in_reference_element =
               intersection.geometryInInside().global(point_in_reference_intersection);
@@ -799,8 +857,10 @@ public:
               integration_factor * quadrature_weight * std::pow(value_on_element - value_on_neighbor, 2);
         }
       }
-      element_jump_indicator /= element_boundary_without_domain_boundary * element().geometry().volume();
     }
+    // normalize once by h_K |K|^(3/4) as in (8.176) (this used to happen within the intersection loop above, dividing
+    // earlier faces' contributions repeatedly and yielding 0/0 = NaN on elements touching the domain boundary)
+    element_jump_indicator /= XT::Grid::diameter(element()) * std::pow(element().geometry().volume(), 0.75);
     // compute smoothed discrete jump indicator (8.180)
     double smoothed_discrete_jump_indicator = 0;
     const double xi_min = 0.5;
@@ -811,21 +871,26 @@ public:
       smoothed_discrete_jump_indicator = 1;
     else
       smoothed_discrete_jump_indicator =
-          0.5 * std::sin(M_PI * (element_jump_indicator - (xi_max - xi_min)) / (2 * (xi_max - xi_min))) + 0.5;
+          0.5 * std::sin(M_PI * (element_jump_indicator - 0.5 * (xi_min + xi_max)) / (xi_max - xi_min)) + 0.5;
     // evaluate artificial viscosity form (8.183)
     if (smoothed_discrete_jump_indicator > 0) {
       const auto h = element().geometry().volume();
-      for (const auto& quadrature_point : QuadratureRules<D, d>::rule(
-               element().type(), std::max(0, u_->order(param) - 1) + std::max(0, basis.order(param) - 1))) {
+      const auto quadrature_rule_visc = QuadratureRules<D, d>::rule(
+          element().type(), std::max(0, u_->order(param) - 1) + std::max(0, basis.order(param) - 1));
+      for (auto&& quadrature_point : quadrature_rule_visc) {
         const auto point_in_reference_element = quadrature_point.position();
         const auto integration_factor = element().geometry().integrationElement(point_in_reference_element);
         const auto quadrature_weight = quadrature_point.weight();
         const auto source_jacobian = u_->jacobian(point_in_reference_element, param);
         basis.jacobians(point_in_reference_element, basis_jacobians_, param);
-        // compute beta_h
-        for (size_t ii = 0; ii < basis.size(param); ++ii)
+        // compute beta_h, the viscous form acts on all m components (Frobenius product of the jacobians)
+        for (size_t ii = 0; ii < basis.size(param); ++ii) {
+          double grad_u_times_grad_basis = 0.;
+          for (size_t rr = 0; rr < m; ++rr)
+            grad_u_times_grad_basis += source_jacobian[rr] * basis_jacobians_[ii][rr];
           local_dofs_[ii] += integration_factor * quadrature_weight * nu_1_ * std::pow(h, alpha_1_)
-                             * smoothed_discrete_jump_indicator * (source_jacobian[0] * basis_jacobians_[ii][0]);
+                             * smoothed_discrete_jump_indicator * grad_u_times_grad_basis;
+        }
       }
     }
     // apply local mass matrix, if required (not optimal, uses a temporary)

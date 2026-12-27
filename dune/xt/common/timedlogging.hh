@@ -41,6 +41,7 @@
 namespace Dune::XT::Common {
 
 
+//! returns a Timer started at program startup, measuring the seconds elapsed since then
 DUNE_EXPORT inline const Timer& SecondsSinceStartup()
 {
   static Timer timer_;
@@ -48,6 +49,7 @@ DUNE_EXPORT inline const Timer& SecondsSinceStartup()
 }
 
 
+//! returns the process-wide default {info, debug, warn} enabled-state used to initialize new DefaultLoggers
 DUNE_EXPORT inline std::array<bool, 3>& default_logger_state()
 {
   static std::array<bool, 3> state_{{false, false, true}};
@@ -80,10 +82,10 @@ public:
   std::array<bool, 3> state;
   size_t copy_count{0};
 
-  DefaultLogger(const std::string& prfx = "",
-                const std::array<bool, 3>& initial_state = default_logger_state(),
-                std::array<std::string, 3> colors = {{"blue", "darkgray", "red"}},
-                bool global_timer = true);
+  explicit DefaultLogger(const std::string& prfx = "",
+                         const std::array<bool, 3>& initial_state = default_logger_state(),
+                         std::array<std::string, 3> colors = {{"blue", "darkgray", "red"}},
+                         bool global_timer = true);
 
   DefaultLogger(const DefaultLogger&);
 
@@ -158,11 +160,12 @@ public:
 #  error Macro LOG_ already defined, open an issue at https://zivgitlab.uni-muenster.de/ag-ohlberger/dune-community/dune-xt/-/issues !
 #else
 #  define LOG__(base, type)                                                                                            \
-    if (base ::logger.type##_enabled())                                                                                \
-    base ::logger.type()
+    if (base::logger.type##_enabled())                                                                                 \
+    base::logger.type()
 #endif
 
 
+/// \brief CRTP-style mixin that adds a DefaultLogger member and logs ctor/dtor/assignment calls (mostly for debugging).
 template <typename T = void>
 class WithLogger
 {
@@ -171,7 +174,7 @@ class WithLogger
 public:
   mutable DefaultLogger logger;
 
-  WithLogger(const std::string& id, const std::array<bool, 3>& initial_state = {{true, true, true}})
+  explicit WithLogger(const std::string& id, const std::array<bool, 3>& initial_state = {{true, true, true}})
     : logger(id, initial_state)
   {
     LOG_(debug) << "WithLogger(this=" << this << ")" << std::endl;
@@ -443,16 +446,17 @@ public:
 
   NoOpEnableDebugLoggingForCtors(const ThisType& other) = default;
 
-  NoOpEnableDebugLoggingForCtors(ThisType&& source) = default;
+  NoOpEnableDebugLoggingForCtors(ThisType&& source) noexcept = default;
 
   ~NoOpEnableDebugLoggingForCtors() = default;
 
   ThisType& operator=(const ThisType& other) = default;
 
-  ThisType& operator=(ThisType&& source) = default;
+  ThisType& operator=(ThisType&& source) noexcept = default;
 
 }; // class NoOpEnableDebugLoggingForCtors
 
+/// \brief Active variant of EnableDebugLoggingForCtors that actually emits ctor/dtor debug output via the TimedLogger.
 template <typename T = void>
 class ActiveEnableDebugLoggingForCtors
 {

@@ -10,6 +10,10 @@
 //   Tim Keil        (2018)
 //   Tobias Leibner  (2016 - 2021)
 
+/// \file
+/// \brief Provides ReinterpretLocalizableFunction to reinterpret a grid function from its grid layer on a different
+/// grid layer.
+
 #ifndef DUNE_XT_FUNCTIONS_BASE_REINTERPRET_HH
 #define DUNE_XT_FUNCTIONS_BASE_REINTERPRET_HH
 
@@ -66,7 +70,7 @@ public:
   {
   }
 
-  ReinterpretLocalizableFunction(ThisType&&) = default;
+  ReinterpretLocalizableFunction(ThisType&&) noexcept = default;
 
 
 private:
@@ -120,7 +124,7 @@ private:
     {
       // See if we find a source element which contais target_element completely. Therefore
       // * collect all vertices
-      const auto& reference_element = ReferenceElements<D, d>::general(target_element.type());
+      const auto reference_element = ReferenceElements<D, d>::general(target_element.type());
       const auto num_vertices = reference_element.size(1);
       if (vertices_.size() != num_vertices)
         vertices_.resize(num_vertices);

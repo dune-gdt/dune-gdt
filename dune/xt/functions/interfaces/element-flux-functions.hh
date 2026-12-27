@@ -10,6 +10,9 @@
 //   Tim Keil        (2018)
 //   Tobias Leibner  (2017, 2019 - 2020)
 
+/// \file
+/// \brief Defines the interfaces for element-local flux functions f(x, u) and sets thereof.
+
 #ifndef DUNE_XT_FUNCTIONS_INTERFACES_ELEMENT_FLUX_FUNCTIONS_HH
 #define DUNE_XT_FUNCTIONS_INTERFACES_ELEMENT_FLUX_FUNCTIONS_HH
 
@@ -100,14 +103,14 @@ public:
   /// \}
 
 
-  ElementFluxFunctionSetInterface(const XT::Common::ParameterType& param_type = {})
+  explicit ElementFluxFunctionSetInterface(const XT::Common::ParameterType& param_type = {})
     : Common::ParametricInterface(param_type)
   {
   }
 
   ElementFluxFunctionSetInterface(const ThisType& other) = default;
 
-  ElementFluxFunctionSetInterface(ThisType&& source) = default;
+  ElementFluxFunctionSetInterface(ThisType&& source) noexcept = default;
 
   ~ElementFluxFunctionSetInterface() override = default;
 
@@ -397,18 +400,18 @@ public:
 
   /// \}
 
-  ElementFluxFunctionInterface(const XT::Common::ParameterType& param_type = {})
+  explicit ElementFluxFunctionInterface(const XT::Common::ParameterType& param_type = {})
     : BaseType(param_type)
   {
   }
 
   ElementFluxFunctionInterface(const ThisType& other) = default;
-  ElementFluxFunctionInterface(ThisType&& source) = default;
+  ElementFluxFunctionInterface(ThisType&& source) noexcept = default;
 
   virtual ~ElementFluxFunctionInterface() = default;
 
   ThisType& operator=(const ThisType& other) = default;
-  ThisType& operator=(ThisType&& source) = default;
+  ThisType& operator=(ThisType&& source) noexcept = default;
 
   using BaseType::evaluate;
   using BaseType::jacobian;

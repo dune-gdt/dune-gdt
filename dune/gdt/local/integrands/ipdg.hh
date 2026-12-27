@@ -7,6 +7,10 @@
 // Authors:
 //   Felix Schindler (2019)
 
+/**
+ * \file  ipdg.hh
+ * \brief Local penalty integrands for interior penalty discontinuous Galerkin (IPDG) discretizations.
+ **/
 #ifndef DUNE_GDT_LOCAL_INTEGRANDS_IPDG_HH
 #define DUNE_GDT_LOCAL_INTEGRANDS_IPDG_HH
 
@@ -41,6 +45,9 @@ static std::function<double(const Intersection&)> default_intersection_diameter(
 } // namespace internal
 
 
+/**
+ * \brief Local quaternary intersection integrand computing the weighted IPDG penalty term on inner intersections.
+ */
 template <class I>
 class InnerPenalty : public LocalQuaternaryIntersectionIntegrandInterface<I>
 {
@@ -104,7 +111,7 @@ public:
   {
   }
 
-  InnerPenalty(ThisType&& source) = default;
+  InnerPenalty(ThisType&& source) noexcept = default;
 
   std::unique_ptr<BaseType> copy_as_quaternary_intersection_integrand() const final
   {
@@ -208,6 +215,9 @@ private:
 }; // InnerPenalty
 
 
+/**
+ * \brief Local binary intersection integrand computing the weighted IPDG penalty term on boundary intersections.
+ */
 template <class I>
 class BoundaryPenalty : public LocalBinaryIntersectionIntegrandInterface<I>
 {
@@ -251,7 +261,7 @@ public:
   }
 #pragma GCC diagnostic pop
 
-  BoundaryPenalty(ThisType&& source) = default;
+  BoundaryPenalty(ThisType&& source) noexcept = default;
 
   std::unique_ptr<BaseType> copy_as_binary_intersection_integrand() const final
   {

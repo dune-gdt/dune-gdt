@@ -17,6 +17,21 @@
     },
     {
       "pattern": "^https://www.researchgate.net"
+    },
+    {
+      "pattern": "^https://zivgitlab.uni-muenster.de"
+    },
+    {
+      "pattern": "^https://gitlab\\.dune-project\\.org(?:/|$)"
+    },
+    {
+      "pattern": "^tutorials$"
+    },
+    {
+      "pattern": "^examples$"
+    },
+    {
+      "pattern": "^benchmarks$"
     }
   ]
 }

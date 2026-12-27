@@ -1,0 +1,37 @@
+{
+  "default-registry": {
+    "kind": "builtin",
+    "baseline": "d015e31e90838a4c9dfa3eed45979bc70d9357fc"
+  },
+  "registries": [
+    {
+      "kind": "git",
+      "repository": "https://github.com/dune-gdt/vcpkg-registry",
+      "baseline": "a485449ba3de3bd2ae4b9d6a6f04c98d05eb87f5",
+      "packages": [
+        "alberta",
+        "autoconf",
+        "autoconf-archive",
+        "automake",
+        "dune-alugrid",
+        "dune-common",
+        "dune-geometry",
+        "dune-grid",
+        "dune-grid-glue",
+        "dune-istl",
+        "dune-localfunctions",
+        "dune-testtools",
+        "dune-uggrid",
+        "dune-vtk",
+        "gmp",
+        "gmsh",
+        "lapack-reference",
+        "libtirpc",
+        "libtool",
+        "mpfr",
+        "pybind11",
+        "uv"
+      ]
+    }
+  ]
+}

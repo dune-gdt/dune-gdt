@@ -10,6 +10,9 @@
 //   Tim Keil        (2018)
 //   Tobias Leibner  (2014 - 2020)
 
+/// \file
+/// \brief Functions associated with the ESV2007 benchmark test case (force, exact solution and diffusion cutoff).
+
 #ifndef DUNEXT_FUNCTIONS_ESV2007_HH
 #define DUNEXT_FUNCTIONS_ESV2007_HH
 
@@ -17,11 +20,9 @@
 
 #include <dune/geometry/quadraturerules.hh>
 
-#if HAVE_EIGEN
-#  include <dune/xt/common/disable_warnings.hh>
-#  include <Eigen/Eigenvalues>
-#  include <dune/xt/common/reenable_warnings.hh>
-#endif
+#include <dune/xt/common/disable_warnings.hh>
+#include <Eigen/Eigenvalues>
+#include <dune/xt/common/reenable_warnings.hh>
 
 #include <dune/xt/common/configuration.hh>
 #include <dune/xt/la/eigen-solver.hh>
@@ -35,6 +36,7 @@
 namespace Dune::XT::Functions::ESV2007 {
 
 
+/// \brief Right hand side force of the ESV2007 test case 1 (only available in 2d with scalar range).
 template <size_t d, size_t r, size_t rC = 1, class R = double>
 class Testcase1Force : public FunctionInterface<d, r, rC, R>
 {
@@ -72,8 +74,8 @@ public:
     return config;
   } // ... defaults(...)
 
-  Testcase1Force(const size_t ord = defaults().template get<int>("integration_order"),
-                 std::string nm = "ESV2007Testcase1Force")
+  explicit Testcase1Force(const size_t ord = defaults().template get<int>("integration_order"),
+                          std::string nm = "ESV2007Testcase1Force")
     : order_(static_cast<int>(ord))
     , name_(std::move(nm))
   {
@@ -81,7 +83,7 @@ public:
 
   Testcase1Force(const ThisType&) = default;
 
-  Testcase1Force(ThisType&&) = default;
+  Testcase1Force(ThisType&&) noexcept = default;
 
 private:
   ThisType* copy_as_function_impl() const override
@@ -134,6 +136,7 @@ private:
 }; // class Testcase1Force
 
 
+/// \brief Exact solution of the ESV2007 test case 1 (only available in 2d with scalar range).
 template <size_t d, size_t r, size_t rC = 1, class R = double>
 class Testcase1ExactSolution : public FunctionInterface<d, r, rC, R>
 {
@@ -171,8 +174,8 @@ public:
     return config;
   } // ... defaults(...)
 
-  Testcase1ExactSolution(const size_t ord = defaults().template get<int>("integration_order"),
-                         std::string nm = "ESV2007Testcase1ExactSolution")
+  explicit Testcase1ExactSolution(const size_t ord = defaults().template get<int>("integration_order"),
+                                  std::string nm = "ESV2007Testcase1ExactSolution")
     : order_(static_cast<int>(ord))
     , name_(std::move(nm))
   {
@@ -180,7 +183,7 @@ public:
 
   Testcase1ExactSolution(const ThisType&) = default;
 
-  Testcase1ExactSolution(ThisType&&) = default;
+  Testcase1ExactSolution(ThisType&&) noexcept = default;
 
 private:
   ThisType* copy_as_function_impl() const override
@@ -233,6 +236,9 @@ private:
 }; // class Testcase1ExactSolution
 
 
+/// \brief Elementwise constant cutoff function derived from a diffusion tensor, used in ESV2007 a posteriori error
+///        estimation (value is the Poincare constant times the squared element diameter divided by the minimal
+///        eigenvalue of the diffusion on the element).
 template <class E, class R = double>
 class CutoffFunction : public GridFunctionInterface<E, 1, 1, R>
 {
@@ -302,17 +308,18 @@ private:
       {
         local_diffusion_->bind(ele);
         value_ = std::numeric_limits<R>::max();
+        // \sa ElementwiseMinimumFunction on why the eigen solver options are built once rather than per quadrature
+        // point, and on why sharing them across a parallel grid walk is safe.
+        static const Common::Configuration eigen_solver_options(
+            {{"type", LA::EigenSolverOptions<Common::FieldMatrix<R, d, d>>::types().at(0)},
+             {"assert_positive_eigenvalues", "1e-15"}});
         for (const auto& quadrature_point :
              Dune::QuadratureRules<double, d>::rule(ele.type(), local_diffusion_->order() + 2)) {
           const auto point_in_reference_element = quadrature_point.position();
           Common::FieldMatrix<R, d, d> diffusion_tensor_value(0.);
           diffusion_tensor_value = local_diffusion_->evaluate(point_in_reference_element);
-          value_ = std::min(value_,
-                            LA::make_eigen_solver(diffusion_tensor_value,
-                                                  {{"type", LA::eigen_solver_types(diffusion_tensor_value).at(0)},
-                                                   {"assert_positive_eigenvalues", "1e-15"}})
-                                .min_eigenvalues(1)
-                                .at(0));
+          value_ = std::min(
+              value_, LA::make_eigen_solver(diffusion_tensor_value, eigen_solver_options).min_eigenvalues(1).at(0));
         }
         const auto hh = Grid::entity_diameter(ele);
         value_ = (poincare_constant_ * hh * hh) / value_;
@@ -373,7 +380,7 @@ public:
   {
   }
 
-  CutoffFunction(ThisType&&) = default;
+  CutoffFunction(ThisType&&) noexcept = default;
 
 
 private:

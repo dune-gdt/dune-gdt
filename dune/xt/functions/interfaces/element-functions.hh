@@ -10,6 +10,10 @@
 //   Tim Keil        (2018)
 //   Tobias Leibner  (2017, 2019 - 2021)
 
+/// \file
+/// \brief Defines the interfaces for element-local functions and sets thereof, together with their arithmetic
+/// combinations.
+
 #ifndef DUNE_XT_FUNCTIONS_INTERFACES_ELEMENT_FUNCTIONS_HH
 #define DUNE_XT_FUNCTIONS_INTERFACES_ELEMENT_FUNCTIONS_HH
 
@@ -131,14 +135,14 @@ public:
   /// \}
 
 
-  ElementFunctionSetInterface(const XT::Common::ParameterType& param_type = {})
+  explicit ElementFunctionSetInterface(const XT::Common::ParameterType& param_type = {})
     : Common::ParametricInterface(param_type)
   {
   }
 
   ElementFunctionSetInterface(const ThisType& other) = default;
 
-  ElementFunctionSetInterface(ThisType&& source) = default;
+  ElementFunctionSetInterface(ThisType&& source) noexcept = default;
 
   ~ElementFunctionSetInterface() override = default;
 
@@ -489,18 +493,18 @@ public:
 
   /// \}
 
-  ElementFunctionInterface(const XT::Common::ParameterType& param_type = {})
+  explicit ElementFunctionInterface(const XT::Common::ParameterType& param_type = {})
     : BaseType(param_type)
   {
   }
 
   ElementFunctionInterface(const ThisType& other) = default;
-  ElementFunctionInterface(ThisType&& source) = default;
+  ElementFunctionInterface(ThisType&& source) noexcept = default;
 
   ~ElementFunctionInterface() override = default;
 
   ThisType& operator=(const ThisType& other) = default;
-  ThisType& operator=(ThisType&& source) = default;
+  ThisType& operator=(ThisType&& source) noexcept = default;
 
   using BaseType::evaluate;
 
@@ -584,10 +588,10 @@ public:
     // prepare result
     RangeSelector::ensure_size(result);
     // call actual evaluate
-    auto tmp_result = std::make_unique<std::vector<RangeType>>(1);
-    this->evaluate(point_in_reference_element, *tmp_result, param);
+    std::vector<RangeType> tmp_result(1);
+    this->evaluate(point_in_reference_element, tmp_result, param);
     // convert
-    RangeSelector::convert((*tmp_result)[0], result);
+    RangeSelector::convert(tmp_result[0], result);
   } // ... evaluate(...)
 
   virtual void jacobian(const DomainType& point_in_reference_element,
@@ -597,10 +601,10 @@ public:
     // prepare result
     DerivativeRangeSelector::ensure_size(result);
     // call actual jacobians
-    auto tmp_result = std::make_unique<std::vector<DerivativeRangeType>>(1);
-    this->jacobians(point_in_reference_element, *tmp_result, param);
+    std::vector<DerivativeRangeType> tmp_result(1);
+    this->jacobians(point_in_reference_element, tmp_result, param);
     // convert
-    DerivativeRangeSelector::convert((*tmp_result)[0], result);
+    DerivativeRangeSelector::convert(tmp_result[0], result);
   } // ... jacobians(...)
 
   virtual void derivative(const std::array<size_t, d>& alpha,
@@ -611,10 +615,10 @@ public:
     // prepare result
     DerivativeRangeSelector::ensure_size(result);
     // call actual derivatives
-    auto tmp_result = std::make_unique<std::vector<DerivativeRangeType>>(1);
-    this->derivatives(alpha, point_in_reference_element, *tmp_result, param);
+    std::vector<DerivativeRangeType> tmp_result(1);
+    this->derivatives(alpha, point_in_reference_element, tmp_result, param);
     // convert
-    DerivativeRangeSelector::convert((*tmp_result)[0], result);
+    DerivativeRangeSelector::convert(tmp_result[0], result);
   } // ... derivatives(...)
 
   /**

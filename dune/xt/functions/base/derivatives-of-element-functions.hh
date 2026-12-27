@@ -9,6 +9,9 @@
 //   René Fritze     (2019 - 2020)
 //   Tobias Leibner  (2020)
 
+/// \file
+/// \brief Element functions representing a derivative (gradient or divergence) of a given element function.
+
 #ifndef DUNE_XT_FUNCTIONS_BASE_DERIVATIVES_OF_ELEMENT_FUNCTIONS_HH
 #define DUNE_XT_FUNCTIONS_BASE_DERIVATIVES_OF_ELEMENT_FUNCTIONS_HH
 
@@ -16,6 +19,7 @@
 
 #include <dune/xt/functions/interfaces/element-functions.hh>
 #include <dune/xt/functions/type_traits.hh>
+#include <dune/xt/common/type_traits.hh>
 
 
 namespace Dune::XT::Functions {
@@ -158,6 +162,8 @@ public:
 } // namespace internal
 
 
+/// \brief Element function representing the given derivative (gradient or divergence) of a given element function,
+///        computed from its jacobian.
 template <class ElementFunctionType, DerivativeType derivative>
 class DerivativeElementFunction
   : public ElementFunctionInterface<
@@ -180,21 +186,21 @@ public:
   using typename BaseType::ElementType;
   using typename BaseType::RangeReturnType;
 
-  DerivativeElementFunction(ElementFunctionType& func)
+  explicit DerivativeElementFunction(ElementFunctionType& func)
     : BaseType()
     , func_(func)
     , do_post_bind_(true)
   {
   }
 
-  DerivativeElementFunction(std::shared_ptr<ElementFunctionType> func)
+  explicit DerivativeElementFunction(std::shared_ptr<ElementFunctionType> func)
     : BaseType()
     , func_(func)
     , do_post_bind_(true)
   {
   }
 
-  DerivativeElementFunction(std::unique_ptr<ElementFunctionType>&& func)
+  explicit DerivativeElementFunction(std::unique_ptr<ElementFunctionType>&& func)
     : BaseType()
     , func_(std::move(func))
     , do_post_bind_(true)
@@ -257,7 +263,7 @@ class DivergenceElementFunction : public DerivativeElementFunction<ElementFuncti
   using BaseType = DerivativeElementFunction<ElementFunctionType, DerivativeType::divergence>;
 
 public:
-  template <class... Args>
+  template <class... Args, typename = Common::require_not_self_t<DivergenceElementFunction, Args...>>
   explicit DivergenceElementFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
@@ -276,7 +282,7 @@ class GradientElementFunction : public DerivativeElementFunction<ElementFunction
   using BaseType = DerivativeElementFunction<ElementFunctionType, DerivativeType::gradient>;
 
 public:
-  template <class... Args>
+  template <class... Args, typename = Common::require_not_self_t<GradientElementFunction, Args...>>
   explicit GradientElementFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {

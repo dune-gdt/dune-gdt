@@ -11,7 +11,7 @@
 #define DUNE_GDT_PYTHON_OPERATORS_MATRIX_BASED_HH
 
 #include <pybind11/pybind11.h>
-#include <pybind11/stl.h> // <-- for conversion of std::array< ... >, gives registry issue otherwise
+#include <pybind11/stl.h> // <-- for the conversion of std::array
 
 #include <dune/xt/grid/type_traits.hh>
 #include <dune/xt/grid/functors/interfaces.hh>
@@ -262,7 +262,8 @@ private:
           "sparsity_pattern"_a,
           "logging_prefix"_a = "",
           py::keep_alive<0, 1>(),
-          py::keep_alive<0, 2>());
+          py::keep_alive<0, 2>(),
+          py::keep_alive<0, 3>());
       if (std::is_same<MatrixTag, XT::LA::bindings::Istl>::value) {
         m.def(
             FactoryName.c_str(),
@@ -392,113 +393,26 @@ public:
     bindings::OperatorInterface<M, AGV, s, r, SGV, RGV>::addbind_methods(c);
 
     // additional methods
-    //    c.def("clear", [](type& self) { self.clear(); });
-
+    //
+    // The finalized idiom to fill a MatrixOperator with local bilinear forms is two-level:
+    // collect the local forms in a BilinearForm (via "+="), then append that whole form here
+    // (or via "+="). Local-form-by-local-form append directly onto the MatrixOperator is no
+    // longer part of the C++ API (see dune/gdt/operators/matrix.hh).
     c.def(
         "append",
         [](type& self,
            const BilinearFormType& bilinear_form,
            const XT::Common::Parameter& param,
-           std::array<bool, 6>& contributions) { self.append(bilinear_form, param, contributions); },
+           const std::array<bool, 6>& contributions) { self.append(bilinear_form, param, contributions); },
         "bilinear_form"_a,
         "param"_a = XT::Common::Parameter(),
         "contributions"_a = std::array<bool, 6>({true, true, true, true, true, true}));
-
-    //    c.def(
-    //        "append",
-    //        [](type& self,
-    //           const BilinearFormType& bilinear_form,
-    //           const XT::Common::Parameter& param,
-    //           const bool& anything,
-    //           std::array<bool, 6>& contributions) {
-    ////            std::array<bool, 6> contributions({true, true, true, true, true, true});
-    //            self.append(bilinear_form, param, contributions);
-    //        },
-    //        "bilinear_form"_a,
-    //        "param"_a = XT::Common::Parameter(),
-    //        "anything"_a = true,  // <- this is here due to the registry error for append with 3 arguments
-    //        "contributions"_a = std::array<bool, 6>({true, true, true, true, true, true})
-    //        );
-
-
-    // NOTE: THIS METHOD CAN NOT BE BOUND SINCE THIS RESULTS IN A REGISTRY ERROR !
-    //    c.def("__iadd__", // function ptr signature required for the right return type
-    //          (type & (type::*)(const BilinearFormType&, const XT::Common::Parameter&, const std::array<bool, 6>&)) &
-    //          type::append, "bilinear_form"_a, "param"_a = XT::Common::Parameter(), "contributions"_a =
-    //          std::array<bool, 6>({true, true, true, true, true, true}), py::is_operator());
-
-    //    c.def("__iadd__", // function ptr signature required for the right return type
-    //          (type
-    //           & (type::*)(const std::tuple<const BilinearFormType&,
-    //                                        const XT::Common::Parameter&,
-    //                                        const XT::Grid::ElementFilter<AGV>&>&))
-    //              & type::operator+=,
-    //          "tuple_of_bilinearform_param_elementfilter"_a,
-    //          py::is_operator());
-    //    c.def(
-    //        "append",
-    //        [](type& self,
-    //           const LocalIntersectionBilinearFormInterface<I, r, 1, F, F, s, 1, F>& local_intersection_bilinear_form,
-    //           const XT::Common::Parameter& param) {
-    //          self.append(local_intersection_bilinear_form, param);
-    //        },
-    //        "local_intersection_bilinear_form"_a,
-    //        "param"_a = XT::Common::Parameter(),
-    //        "intersection_filter"_a = XT::Grid::ApplyOn::AllIntersections<AGV>());
-    //    c.def("__iadd__", // function ptr signature required for the right return type
-    //          (type
-    //           & (type::*)(const LocalIntersectionBilinearFormInterface<I, r, 1, F, F, s, 1, F>&,
-    //                       const XT::Common::Parameter&,
-    //                       const XT::Grid::IntersectionFilter<AGV>&))
-    //              & type::append,
-    //          "local_intersection_bilinear_form"_a,
-    //          "param"_a = XT::Common::Parameter(),
-    //          "intersection_filter"_a = XT::Grid::ApplyOn::AllIntersections<AGV>(),
-    //          py::is_operator());
-    //    c.def("__iadd__", // function ptr signature required for the right return type
-    //          (type
-    //           & (type::*)(const std::tuple<const LocalIntersectionBilinearFormInterface<I, r, 1, F, F, s, 1, F>&,
-    //                                        const XT::Common::Parameter&,
-    //                                        const XT::Grid::IntersectionFilter<AGV>&>&))
-    //              & type::operator+=,
-    //          "tuple_of_localintersectionbilinearform_param_elementfilter"_a,
-    //          py::is_operator());
-    //    c.def(
-    //        "append",
-    //        [](type& self,
-    //           const LocalCouplingIntersectionBilinearFormInterface<I, r, 1, F, F, s, 1, F>&
-    //               local_coupling_intersection_bilinear_form,
-    //           const XT::Common::Parameter& param,
-    //           const XT::Grid::IntersectionFilter<AGV>& intersection_filter) {
-    //          self.append(local_coupling_intersection_bilinear_form, param, intersection_filter);
-    //        },
-    //        "local_coupling_intersection_bilinear_form"_a,
-    //        "param"_a = XT::Common::Parameter(),
-    //        "intersection_filter"_a = XT::Grid::ApplyOn::AllIntersections<AGV>());
-    //    c.def("__iadd__", // function ptr signature required for the right return type
-    //          (type
-    //           & (type::*)(const LocalCouplingIntersectionBilinearFormInterface<I, r, 1, F, F, s, 1, F>&,
-    //                       const XT::Common::Parameter&,
-    //                       const XT::Grid::IntersectionFilter<AGV>&))
-    //              & type::append,
-    //          "local_coupling_intersection_bilinear_form"_a,
-    //          "param"_a = XT::Common::Parameter(),
-    //          "intersection_filter"_a = XT::Grid::ApplyOn::AllIntersections<AGV>(),
-    //          py::is_operator());
-    //    c.def("__iadd__", // function ptr signature required for the right return type
-    //          (type
-    //           & (type::*)(const std::tuple<const LocalCouplingIntersectionBilinearFormInterface<I, r, 1, F, F, s, 1,
-    //           F>&,
-    //                                        const XT::Common::Parameter&,
-    //                                        const XT::Grid::IntersectionFilter<AGV>&>&))
-    //              & type::operator+=,
-    //          "tuple_of_localcouplingintersectionbilinearform_param_elementfilter"_a,
-    //          py::is_operator());
-    //    c.def(
-    //        "assemble",
-    //        [](type& self, const bool use_tbb) { self.assemble(use_tbb); },
-    //        "parallel"_a = false,
-    //        py::call_guard<py::gil_scoped_release>());
+    // a lambda, since the type of contributions cannot be used in the signature of a bound member function pointer
+    c.def(
+        "__iadd__",
+        [](type& self, const BilinearFormType& bilinear_form) -> type& { return self.append(bilinear_form); },
+        "bilinear_form"_a,
+        py::is_operator());
     return c;
   } // ... bind_leaf_type(...)
 
@@ -588,107 +502,22 @@ public:
     // methods from operator base, to allow for overloads
     bindings::OperatorInterface<M, AGV, s, r, SGV, RGV>::addbind_methods(c);
 
-    // additional methods
-    //    c.def("clear", [](type& self) { self.clear(); });
-
+    // additional methods (see bind_leaf_type for the finalized two-level assembly idiom)
     c.def(
         "append",
         [](type& self,
            const BilinearFormType& bilinear_form,
            const XT::Common::Parameter& param,
-           std::array<bool, 6>& contributions) { self.append(bilinear_form, param, contributions); },
+           const std::array<bool, 6>& contributions) { self.append(bilinear_form, param, contributions); },
         "bilinear_form"_a,
         "param"_a = XT::Common::Parameter(),
         "contributions"_a = std::array<bool, 6>({true, true, true, true, true, true}));
-
-    //    c.def(
-    //        "append",
-    //        [](type& self, const BilinearFormType& bilinear_form, const XT::Common::Parameter& param, const
-    //        std::array<bool, 6>& contributions) {
-    //          self.append(bilinear_form, param, contributions);
-    //        },
-    //        "bilinear_form"_a,
-    //        "param"_a = XT::Common::Parameter(),
-    //        "contributions"_a = std::array<bool, 6>({true, true, true, true, true, true}));
-
-    // NOTE: THIS METHOD CAN NOT BE BOUND SINCE THIS RESULTS IN A REGISTRY ERROR !
-    //    c.def("__iadd__", // function ptr signature required for the right return type
-    //          (type & (type::*)(const BilinearFormType&, const XT::Common::Parameter&, const std::array<bool, 6>&)) &
-    //          type::append, "bilinear_form"_a, "param"_a = XT::Common::Parameter(), "contributions"_a =
-    //          std::array<bool, 6>({true, true, true, true, true, true}), py::is_operator());
-
-    //    c.def("__iadd__", // function ptr signature required for the right return type
-    //          (type
-    //           & (type::*)(const std::tuple<const BilinearFormType&,
-    //                                        const XT::Common::Parameter&,
-    //                                        const XT::Grid::ElementFilter<AGV>&>&))
-    //              & type::operator+=,
-    //          "tuple_of_bilinearform_param_elementfilter"_a,
-    //          py::is_operator());
-    //    c.def(
-    //        "append",
-    //        [](type& self,
-    //           const LocalIntersectionBilinearFormInterface<I, r, 1, F, F, s, 1, F>& local_intersection_bilinear_form,
-    //           const XT::Common::Parameter& param) {
-    //          self.append(local_intersection_bilinear_form, param);
-    //        },
-    //        "local_intersection_bilinear_form"_a,
-    //        "param"_a = XT::Common::Parameter(),
-    //        "intersection_filter"_a = XT::Grid::ApplyOn::AllIntersections<AGV>());
-    //    c.def("__iadd__", // function ptr signature required for the right return type
-    //          (type
-    //           & (type::*)(const LocalIntersectionBilinearFormInterface<I, r, 1, F, F, s, 1, F>&,
-    //                       const XT::Common::Parameter&,
-    //                       const XT::Grid::IntersectionFilter<AGV>&))
-    //              & type::append,
-    //          "local_intersection_bilinear_form"_a,
-    //          "param"_a = XT::Common::Parameter(),
-    //          "intersection_filter"_a = XT::Grid::ApplyOn::AllIntersections<AGV>(),
-    //          py::is_operator());
-    //    c.def("__iadd__", // function ptr signature required for the right return type
-    //          (type
-    //           & (type::*)(const std::tuple<const LocalIntersectionBilinearFormInterface<I, r, 1, F, F, s, 1, F>&,
-    //                                        const XT::Common::Parameter&,
-    //                                        const XT::Grid::IntersectionFilter<AGV>&>&))
-    //              & type::operator+=,
-    //          "tuple_of_localintersectionbilinearform_param_elementfilter"_a,
-    //          py::is_operator());
-    //    c.def(
-    //        "append",
-    //        [](type& self,
-    //           const LocalCouplingIntersectionBilinearFormInterface<I, r, 1, F, F, s, 1, F>&
-    //               local_coupling_intersection_bilinear_form,
-    //           const XT::Common::Parameter& param,
-    //           const XT::Grid::IntersectionFilter<AGV>& intersection_filter) {
-    //          self.append(local_coupling_intersection_bilinear_form, param, intersection_filter);
-    //        },
-    //        "local_coupling_intersection_bilinear_form"_a,
-    //        "param"_a = XT::Common::Parameter(),
-    //        "intersection_filter"_a = XT::Grid::ApplyOn::AllIntersections<AGV>());
-    //    c.def("__iadd__", // function ptr signature required for the right return type
-    //          (type
-    //           & (type::*)(const LocalCouplingIntersectionBilinearFormInterface<I, r, 1, F, F, s, 1, F>&,
-    //                       const XT::Common::Parameter&,
-    //                       const XT::Grid::IntersectionFilter<AGV>&))
-    //              & type::append,
-    //          "local_coupling_intersection_bilinear_form"_a,
-    //          "param"_a = XT::Common::Parameter(),
-    //          "intersection_filter"_a = XT::Grid::ApplyOn::AllIntersections<AGV>(),
-    //          py::is_operator());
-    //    c.def("__iadd__", // function ptr signature required for the right return type
-    //          (type
-    //           & (type::*)(const std::tuple<const LocalCouplingIntersectionBilinearFormInterface<I, r, 1, F, F, s, 1,
-    //           F>&,
-    //                                        const XT::Common::Parameter&,
-    //                                        const XT::Grid::IntersectionFilter<AGV>&>&))
-    //              & type::operator+=,
-    //          "tuple_of_localcouplingintersectionbilinearform_param_elementfilter"_a,
-    //          py::is_operator());
-    //    c.def(
-    //        "assemble",
-    //        [](type& self, const bool use_tbb) { self.assemble(use_tbb); },
-    //        "parallel"_a = false,
-    //        py::call_guard<py::gil_scoped_release>());
+    // a lambda, since the type of contributions cannot be used in the signature of a bound member function pointer
+    c.def(
+        "__iadd__",
+        [](type& self, const BilinearFormType& bilinear_form) -> type& { return self.append(bilinear_form); },
+        "bilinear_form"_a,
+        py::is_operator());
     return c;
   } // ... bind_coupling_type(...)
 

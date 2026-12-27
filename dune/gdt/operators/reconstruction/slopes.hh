@@ -8,6 +8,10 @@
 //   Rene Milk      (2018)
 //   Tobias Leibner (2017)
 
+/**
+ * \file  slopes.hh
+ * \brief Slope limiters used by the linear reconstruction operators for finite volume schemes.
+ **/
 #ifndef DUNE_GDT_OPERATORS_FV_SLOPES_HH
 #define DUNE_GDT_OPERATORS_FV_SLOPES_HH
 
@@ -22,6 +26,9 @@ namespace Dune {
 namespace GDT {
 
 
+/**
+ * \brief Interface for (limited) slopes used to reconstruct a piecewise linear function from cell averages.
+ */
 template <class E, class EigenVectorWrapperType, size_t stencil_size = 3>
 class SlopeBase
 {
@@ -60,6 +67,9 @@ public:
 };
 
 
+/**
+ * \brief Central slope (centered difference of the neighbouring cell averages) without any limiting.
+ */
 // Central slope without any limiting
 template <class E, class EigenVectorWrapperType, size_t stencil_size>
 class CentralSlope : public SlopeBase<E, EigenVectorWrapperType, stencil_size>
@@ -88,6 +98,9 @@ public:
 };
 
 
+/**
+ * \brief Left (backward difference) slope without any limiting.
+ */
 // Left slope without any limiting
 template <class E, class EigenVectorWrapperType, size_t stencil_size>
 class LeftSlope : public SlopeBase<E, EigenVectorWrapperType, stencil_size>
@@ -116,6 +129,9 @@ public:
 };
 
 
+/**
+ * \brief Right (forward difference) slope without any limiting.
+ */
 // Right slope without any limiting
 template <class E, class EigenVectorWrapperType, size_t stencil_size>
 class RightSlope : public SlopeBase<E, EigenVectorWrapperType, stencil_size>
@@ -144,6 +160,9 @@ public:
 };
 
 
+/**
+ * \brief Zero slope, yielding a piecewise constant (first-order) reconstruction.
+ */
 // Zero slope
 template <class E, class EigenVectorWrapperType, size_t stencil_size>
 class NoSlope : public SlopeBase<E, EigenVectorWrapperType, stencil_size>
@@ -170,6 +189,9 @@ public:
 };
 
 
+/**
+ * \brief Slope limited by the minmod limiter applied in characteristic coordinates.
+ */
 template <class E, class EigenVectorWrapperType>
 class MinmodSlope : public SlopeBase<E, EigenVectorWrapperType, 3>
 {
@@ -208,6 +230,9 @@ public:
 };
 
 
+/**
+ * \brief Slope limited by the monotonized central (MC) limiter applied in characteristic coordinates.
+ */
 template <class E, class EigenVectorWrapperType>
 class McSlope : public SlopeBase<E, EigenVectorWrapperType, 3>
 {
@@ -245,6 +270,9 @@ public:
 };
 
 
+/**
+ * \brief Slope limited by the superbee limiter applied in characteristic coordinates.
+ */
 template <class E, class EigenVectorWrapperType>
 class SuperbeeSlope : public SlopeBase<E, EigenVectorWrapperType, 3>
 {
@@ -278,8 +306,18 @@ public:
   {
     VectorType ret(0.);
     for (size_t ii = 0; ii < first_slope.size(); ++ii)
-      ret[ii] = superbee(first_slope[ii], second_slope[ii]);
+      ret[ii] = superbee_scalar(first_slope[ii], second_slope[ii]);
     return ret;
+  }
+
+  // superbee(a, b) = maxmod(minmod(2a, b), minmod(a, 2b)), see e.g. LeVeque, "Finite Volume Methods for Hyperbolic
+  // Problems", 2002, Section 6.10. This has to be a separate scalar function: the per-component call used to read
+  // superbee(first_slope[ii], second_slope[ii]) -- with no scalar overload the arguments converted back to VectorType
+  // and it recursed into itself until the stack overflowed (segfault).
+  template <class FieldType>
+  static FieldType superbee_scalar(const FieldType a, const FieldType b)
+  {
+    return XT::Common::maxmod(XT::Common::minmod(2. * a, b), XT::Common::minmod(a, 2. * b));
   }
 }; // class SuperbeeSlope
 

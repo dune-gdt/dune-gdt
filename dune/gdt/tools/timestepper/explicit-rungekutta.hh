@@ -9,9 +9,15 @@
 //   Rene Milk       (2016 - 2018)
 //   Tobias Leibner  (2016 - 2017)
 
+/**
+ * \file  explicit-rungekutta.hh
+ * \brief Explicit Runge-Kutta time stepping schemes.
+ **/
 #ifndef DUNE_GDT_TIMESTEPPER_EXPLICIT_RUNGEKUTTA_HH
 #define DUNE_GDT_TIMESTEPPER_EXPLICIT_RUNGEKUTTA_HH
 
+#include <algorithm>
+#include <cmath>
 #include <utility>
 
 #include "enums.hh"
@@ -140,6 +146,16 @@ struct ButcherArrayProvider<RangeFieldType, TimeStepperMethods::explicit_rungeku
 };
 
 
+template <class Vector, class RangeFieldType>
+bool any_entry_above_threshold(const Vector& vector, const RangeFieldType treshold)
+{
+  for (size_t kk = 0; kk < vector.size(); ++kk)
+    if (std::abs(vector[kk]) > treshold)
+      return true;
+  return false;
+}
+
+
 } // namespace internal
 
 
@@ -227,7 +243,7 @@ public:
    * \brief Constructor ignoring the tol argument for compatibility with AdaptiveRungeKuttaTimeStepper
    */
   ExplicitRungeKuttaTimeStepper(const OperatorType& op,
-                                const DiscreteFunctionType& initial_values,
+                                DiscreteFunctionType& initial_values,
                                 const RangeFieldType r,
                                 const double t_0,
                                 const RangeFieldType /*tol*/)
@@ -247,7 +263,7 @@ public:
     for (size_t ii = 0; ii < num_stages_; ++ii) {
       u_i_->dofs().vector() = u_n.dofs().vector();
       for (size_t jj = 0; jj < ii; ++jj)
-        u_i_->dofs().vector() += stages_k_[jj]->dofs().vector() * (actual_dt * r_ * (A_[ii][jj]));
+        u_i_->dofs().vector().axpy(actual_dt * r_ * A_[ii][jj], stages_k_[jj]->dofs().vector());
       // TODO: provide actual_dt to op_. This leads to spurious oscillations in the Lax-Friedrichs flux
       // because actual_dt/dx may become very small.
       op_.apply(u_i_->dofs().vector(),
@@ -260,7 +276,7 @@ public:
 
     // calculate value of u at next time step
     for (size_t ii = 0; ii < num_stages_; ++ii)
-      u_n.dofs().vector() += stages_k_[ii]->dofs().vector() * (r_ * actual_dt * b_[ii]);
+      u_n.dofs().vector().axpy(r_ * actual_dt * b_[ii], stages_k_[ii]->dofs().vector());
 
     // augment time
     t += actual_dt;
@@ -278,8 +294,13 @@ public:
     auto& t = current_time();
     auto& u_n = current_solution();
     assert(treshold > 0);
-    // save current state
-    DiscreteFunctionType initial_u_n = u_n;
+    // save current state (DiscreteFunction's copy constructor is deleted)
+    const auto initial_u_n = u_n.copy_as_discrete_function();
+    // only copy the entries, since u_n may wrap external memory
+    const auto restore_initial_u_n = [&]() {
+      const auto& initial_vector = std::as_const(*initial_u_n).dofs().vector();
+      std::copy(initial_vector.begin(), initial_vector.end(), u_n.dofs().vector().begin());
+    };
     RangeFieldType initial_t = t;
     // start with initial dt
     RangeFieldType current_dt = initial_dt;
@@ -290,26 +311,23 @@ public:
       size_t num_steps = 0;
       // do max_steps_per_dt time steps...
       while (!unlikely_value_occured) {
-        step(current_dt);
+        step(current_dt, current_dt);
         ++num_steps;
         // ... unless there is a value above threshold
-        for (size_t kk = 0; kk < u_n.dofs().vector().size(); ++kk) {
-          if (std::abs(u_n.dofs().vector()[kk]) > treshold) {
-            unlikely_value_occured = true;
-            std::cout << "failed" << std::endl;
-            break;
-          }
+        if (internal::any_entry_above_threshold(u_n.dofs().vector(), treshold)) {
+          unlikely_value_occured = true;
+          std::cout << "failed" << std::endl;
         }
         // if we are able to do max_steps_per_dt time steps with this dt, we accept this dt
         if (num_steps == max_steps_per_dt) {
           std::cout << "looks fine" << std::endl;
-          u_n.dofs().vector() = initial_u_n.dofs().vector();
+          restore_initial_u_n();
           t = initial_t;
           return std::make_pair(bool(true), current_dt);
         }
       }
       // if there was a value above threshold start over with smaller dt
-      u_n.dofs().vector() = initial_u_n.dofs().vector();
+      restore_initial_u_n();
       t = initial_t;
       current_dt /= dt_refinement_factor;
       ++num_refinements;

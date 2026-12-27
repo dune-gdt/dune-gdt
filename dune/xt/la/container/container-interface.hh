@@ -9,6 +9,9 @@
 //   René Fritze     (2014 - 2020)
 //   Tobias Leibner  (2014 - 2015, 2017 - 2020)
 
+/// \file
+/// \brief CRTP interfaces for linear algebra containers and their backend, container and data access capabilities.
+
 #ifndef DUNE_XT_LA_CONTAINER_CONTAINER_INTERFACE_HH
 #define DUNE_XT_LA_CONTAINER_CONTAINER_INTERFACE_HH
 
@@ -31,11 +34,19 @@ namespace internal {
 
 struct VectorLockGuard
 {
-  VectorLockGuard(std::vector<std::mutex>& mutexes)
+  explicit VectorLockGuard(std::vector<std::mutex>& mutexes)
     : mutexes_(mutexes)
   {
     boost::lock(mutexes_.begin(), mutexes_.end());
   }
+
+  // The guard does not own mutexes_, it only borrows the reference: a copy would unlock every
+  // mutex a second time in its destructor, which is undefined behaviour for a std::mutex that
+  // this thread no longer holds.
+  VectorLockGuard(const VectorLockGuard&) = delete;
+  VectorLockGuard(VectorLockGuard&&) = delete;
+  VectorLockGuard& operator=(const VectorLockGuard&) = delete;
+  VectorLockGuard& operator=(VectorLockGuard&&) = delete;
 
   ~VectorLockGuard()
   {
@@ -58,6 +69,12 @@ struct LockGuard
     }
   }
 
+  // See VectorLockGuard: copying the guard would unlock mutexes_[index_] twice.
+  LockGuard(const LockGuard&) = delete;
+  LockGuard(LockGuard&&) = delete;
+  LockGuard& operator=(const LockGuard&) = delete;
+  LockGuard& operator=(LockGuard&&) = delete;
+
   ~LockGuard()
   {
     if (!mutexes_.empty())
@@ -72,6 +89,7 @@ struct LockGuard
 } // namespace internal
 
 
+/// \brief Interface for containers that expose an underlying (third-party) backend object.
 template <class Traits>
 class ProvidesBackend : public Common::CRTPInterface<ProvidesBackend<Traits>, Traits>
 {
@@ -92,6 +110,7 @@ public:
   }
 }; // class ProvidesBackend
 
+/// \brief CRTP base interface for linear algebra containers, providing copy, scal, axpy and scalar arithmetic.
 template <class TraitsImp, class ScalarImp = typename TraitsImp::ScalarType>
 class ContainerInterface : public Common::CRTPInterface<ContainerInterface<TraitsImp, ScalarImp>, TraitsImp>
 {
@@ -116,7 +135,7 @@ public:
     return *this;
   }
 
-  ThisType& operator=(ThisType&& other)
+  ThisType& operator=(ThisType&& other) noexcept
   {
     this->as_imp() = std::move(other.as_imp());
     return *this;
@@ -124,7 +143,7 @@ public:
 
 protected:
   ContainerInterface(const ThisType& other) = default;
-  ContainerInterface(ThisType&& other) = default;
+  ContainerInterface(ThisType&& other) noexcept = default;
 
 public:
   /// \name Have to be implemented by a derived class!
@@ -214,6 +233,7 @@ public:
 }; // class ContainerInterface
 
 
+/// \brief Interface for containers that provide const shared-pointer access to their underlying container.
 template <class Traits>
 class ProvidesConstContainer : public Common::CRTPInterface<ProvidesConstContainer<Traits>, Traits>
 {
@@ -228,6 +248,7 @@ public:
 }; // class ProvidesConstContainer
 
 
+/// \brief Interface for containers that provide mutable shared-pointer access to their underlying container.
 template <class Traits>
 class ProvidesContainer : public ProvidesConstContainer<Traits>
 {
@@ -246,6 +267,7 @@ public:
 }; // class ProvidesContainer
 
 
+/// \brief Interface for containers that provide raw pointer access to their contiguous underlying data.
 template <class Traits>
 class ProvidesDataAccess : public Common::CRTPInterface<ProvidesDataAccess<Traits>, Traits>
 {

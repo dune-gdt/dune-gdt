@@ -9,6 +9,9 @@
 //   René Fritze     (2019 - 2020)
 //   Tobias Leibner  (2020)
 
+/// \file
+/// \brief Default generalized eigen-solver specializations for arbitrary matrix types.
+
 #ifndef DUNE_XT_LA_GENERALIZED_EIGEN_SOLVER_DEFAULT_HH
 #define DUNE_XT_LA_GENERALIZED_EIGEN_SOLVER_DEFAULT_HH
 
@@ -18,6 +21,7 @@
 #include <dune/xt/la/container/conversion.hh>
 #include <dune/xt/la/exceptions.hh>
 #include <dune/xt/la/generalized-eigen-solver.hh>
+#include <dune/xt/common/type_traits.hh>
 
 #include "internal/base.hh"
 #include "internal/lapacke.hh"
@@ -25,15 +29,17 @@
 namespace Dune::XT::LA {
 
 
+/// \brief Default generalized eigen-solver options for a generic matrix type.
 template <class MatrixType>
 class GeneralizedEigenSolverOptions<MatrixType, true>
 {
 public:
-  static std::vector<std::string> types()
+  /// \sa EigenSolverOptions<Dune::FieldMatrix<K, SIZE, SIZE>, true>::types() on why the list is cached. The throw
+  ///     stays outside the cached initializer, so an unavailable backend keeps throwing on every call.
+  static const std::vector<std::string>& types()
   {
-    std::vector<std::string> tps;
-    if (Common::Lapacke::available())
-      tps.emplace_back("lapack");
+    static const std::vector<std::string> tps =
+        internal::assemble_solver_types({{"lapack", Common::Lapacke::available()}});
     DUNE_THROW_IF(tps.empty(),
                   Exceptions::generalized_eigen_solver_failed,
                   "No backend available for generalized eigenvalue problems!");
@@ -42,15 +48,12 @@ public:
 
   static Common::Configuration options(const std::string& type = "")
   {
-    const std::string actual_type = type.empty() ? types()[0] : type;
-    internal::ensure_generalized_eigen_solver_type(actual_type, types());
-    Common::Configuration opts = internal::default_generalized_eigen_solver_options();
-    opts["type"] = actual_type;
-    return opts;
+    return internal::generalized_eigen_solver_options_for_type(types(), type);
   }
 }; // class GeneralizedEigenSolverOptions<>
 
 
+/// \brief Default generalized eigen-solver for a generic matrix type.
 template <class MatrixImp>
 class GeneralizedEigenSolver<MatrixImp, true>
   : public internal::GeneralizedEigenSolverBase<
@@ -81,7 +84,7 @@ public:
   using RealM = Common::MatrixAbstraction<RealMatrixType>;
   using ComplexM = Common::MatrixAbstraction<ComplexMatrixType>;
 
-  template <class... Args>
+  template <class... Args, typename = Common::require_not_self_t<GeneralizedEigenSolver, Args...>>
   explicit GeneralizedEigenSolver(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {

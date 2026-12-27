@@ -9,6 +9,9 @@
 //   René Fritze     (2020)
 //   Tobias Leibner  (2020)
 
+/// \file
+/// \brief Provides a helper to map the index of a sub-entity of given codimension of an element.
+
 #ifndef DUNE_XT_GRID_MAPPER_HH
 #define DUNE_XT_GRID_MAPPER_HH
 
@@ -20,13 +23,13 @@
 namespace Dune::XT::Grid {
 
 
+/// \brief Returns the mapper index of the i-th sub-entity of given codimension of an element.
 template <typename G,
           typename MapperImp,
           typename IndexType,
           int dim,
           class GridImp,
-          template <int, int, class>
-          class EntityImp,
+          template <int, int, class> class EntityImp,
           int cd = GridImp::dimension>
 size_t sub_entity_index(const Dune::Mapper<G, MapperImp, IndexType>& mapper,
                         const Dune::Entity<0, dim, GridImp, EntityImp> element,

@@ -9,6 +9,10 @@
 //   René Fritze     (2018)
 //   Tobias Leibner  (2018)
 
+/**
+ * \file  raviart-thomas.hh
+ * \brief Local Raviart-Thomas finite elements and the corresponding interpolation, factory and family.
+ **/
 #ifndef DUNE_GDT_LOCAL_FINITE_ELEMENTS_RAVIART_THOMAS_HH
 #define DUNE_GDT_LOCAL_FINITE_ELEMENTS_RAVIART_THOMAS_HH
 
@@ -115,9 +119,10 @@ public:
             local_keys_assosiated_with_intersection.size(), intersection_Pk_basis.size(), 0);
         XT::LA::CommonDenseVector<R> rhs(intersection_Pk_basis.size(), 0);
         // do a face quadrature
-        for (auto&& quadrature_point : QuadratureRules<D, d - 1>::rule(
-                 intersection_geometry_type,
-                 std::max(basis_->order() + intersection_Pk_basis.order(), order + intersection_Pk_basis.order()))) {
+        const auto quadrature_rule_face = QuadratureRules<D, d - 1>::rule(
+            intersection_geometry_type,
+            std::max(basis_->order() + intersection_Pk_basis.order(), order + intersection_Pk_basis.order()));
+        for (auto&& quadrature_point : quadrature_rule_face) {
           const auto point_on_reference_intersection = quadrature_point.position();
           const auto point_in_reference_element =
               reference_element.template geometry<1>(intersection_index).global(point_on_reference_intersection);
@@ -171,9 +176,10 @@ public:
       XT::LA::CommonDenseMatrix<R> lhs(local_keys_assosiated_with_element.size(), element_Pkminus1_basis.size(), 0);
       XT::LA::CommonDenseVector<R> rhs(element_Pkminus1_basis.size(), 0);
       // do a volume quadrature
-      for (auto&& quadrature_point : QuadratureRules<D, d>::rule(
-               this->geometry_type(),
-               std::max(basis_->order() + element_Pkminus1_basis.order(), order + element_Pkminus1_basis.order()))) {
+      const auto quadrature_rule_vol = QuadratureRules<D, d>::rule(
+          this->geometry_type(),
+          std::max(basis_->order() + element_Pkminus1_basis.order(), order + element_Pkminus1_basis.order()));
+      for (auto&& quadrature_point : quadrature_rule_vol) {
         const auto point_in_reference_element = quadrature_point.position();
         const auto quadrature_weight = quadrature_point.weight();
         const auto rt_basis_values = basis_->evaluate(point_in_reference_element);
@@ -346,6 +352,9 @@ public:
 }; // class LocalRaviartThomasFiniteElementFactory
 
 
+/**
+ * \brief Creates a local Raviart-Thomas finite element for the given geometry type and order.
+ */
 template <class D, size_t d, class R = double>
 std::unique_ptr<LocalFiniteElementInterface<D, d, R, d, 1>>
 make_local_raviart_thomas_finite_element(const GeometryType& geometry_type, const int order)
@@ -354,6 +363,9 @@ make_local_raviart_thomas_finite_element(const GeometryType& geometry_type, cons
 }
 
 
+/**
+ * \brief A family of local Raviart-Thomas finite elements, created on demand for varying geometry types and orders.
+ */
 template <class D, size_t d, class R>
 class LocalRaviartThomasFiniteElementFamily : public ThreadSafeDefaultLocalFiniteElementFamily<D, d, R, d, 1>
 {

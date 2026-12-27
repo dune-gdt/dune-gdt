@@ -10,6 +10,10 @@
 //   Tim Keil        (2018)
 //   Tobias Leibner  (2014, 2018 - 2020)
 
+/// \file
+/// \brief Static-size field matrices (dune-common 2.7 variant): an XT::Common::FieldMatrix wrapper, a blocked
+///        variant, matrix abstraction specializations and related free functions and operators.
+
 #ifndef DUNE_XT_COMMON_FMATRIX_27_HH
 #define DUNE_XT_COMMON_FMATRIX_27_HH
 
@@ -182,22 +186,27 @@ public:
     return result;
   }
 
-  /** \brief Matrix-matrix multiplication
+  /** \brief Matrix-matrix multiplication with a Dune::FieldMatrix on the right.
+   *
+   * Intentionally *not* provided (see https://github.com/dune-gdt/dune-gdt/issues/107).
+   *
+   * Since dune-common 2.9, Dune::FieldMatrix provides generic hidden-friend operator* overloads for any
+   * static-size, non-FieldMatrix matrix on either side:
+   *     friend auto operator*(const FieldMatrix&, const OtherMatrix&);
+   *     friend auto operator*(const OtherMatrix&, const FieldMatrix&);
+   * both constrained by (Impl::IsStaticSizeMatrix_v<OtherMatrix> && !Impl::IsFieldMatrix_v<OtherMatrix>).
+   * This XT::Common::FieldMatrix satisfies that constraint: it inherits the static rows/cols members from
+   * Dune::FieldMatrix (so IsStaticSizeMatrix is true), but it is a *derived* type, not Dune::FieldMatrix
+   * itself (and IsFieldMatrix matches the exact type only, so IsFieldMatrix is false).
+   *
+   * As a consequence dune-common already handles `XT::Common::FieldMatrix * Dune::FieldMatrix` (returning a
+   * Dune::FieldMatrix, which converts back to XT::Common::FieldMatrix where needed). Re-adding an own
+   *     friend auto operator*(const ThisType&, const Dune::FieldMatrix<OtherScalar, COLS, otherCols>&)
+   * here is an equally good match as dune-common's `operator*(const OtherMatrix&, const FieldMatrix&)` and
+   * makes that expression an ambiguous call. The `XT::Common::FieldMatrix * XT::Common::FieldMatrix` overload
+   * below is still required (and unambiguous) because there dune-common's two generic friends would otherwise
+   * tie.
    */
-  template <class OtherScalar, int otherCols>
-  friend auto operator*(const ThisType& matrixA, const Dune::FieldMatrix<OtherScalar, COLS, otherCols>& matrixB)
-  {
-    FieldMatrix<typename PromotionTraits<K, OtherScalar>::PromotedType, ROWS, otherCols> result;
-
-    for (size_type i = 0; i < matrixA.mat_rows(); ++i)
-      for (size_type j = 0; j < matrixB.mat_cols(); ++j) {
-        result[i][j] = 0;
-        for (size_type k = 0; k < matrixA.mat_cols(); ++k)
-          result[i][j] += matrixA[i][k] * matrixB[k][j];
-      }
-
-    return result;
-  }
 
   template <class OtherScalar, int otherRows>
   friend auto operator*(const Dune::FieldMatrix<OtherScalar, otherRows, ROWS>& matrixA, const ThisType& matrixB)
@@ -407,6 +416,7 @@ public:
 }; // class FieldMatrix
 
 
+/// \brief A block-diagonal matrix storing num_blocks dense FieldMatrix blocks, with off-block entries fixed to zero.
 template <class K, size_t num_blocks, size_t block_rows, size_t block_cols = block_rows>
 class BlockedFieldMatrix
 {
@@ -661,6 +671,7 @@ private:
 };
 
 
+/// \brief Specialization of MatrixAbstraction for Dune::XT::Common::FieldMatrix.
 template <class K, int N, int M>
 struct MatrixAbstraction<Dune::XT::Common::FieldMatrix<K, N, M>>
 {
@@ -739,6 +750,7 @@ struct MatrixAbstraction<Dune::XT::Common::FieldMatrix<K, N, M>>
   }
 };
 
+/// \brief Specialization of MatrixAbstraction for Dune::XT::Common::BlockedFieldMatrix.
 template <class K, size_t num_blocks, size_t block_rows, size_t block_cols>
 struct MatrixAbstraction<Dune::XT::Common::BlockedFieldMatrix<K, num_blocks, block_rows, block_cols>>
 {
@@ -820,6 +832,7 @@ struct MatrixAbstraction<Dune::XT::Common::BlockedFieldMatrix<K, num_blocks, blo
 };
 
 
+/// \brief Copies a static-size matrix into a newly allocated XT::Common::FieldMatrix and returns it as a unique_ptr.
 template <class M>
 typename std::enable_if<is_matrix<M>::value && MatrixAbstraction<M>::has_static_size,
                         std::unique_ptr<FieldMatrix<typename MatrixAbstraction<M>::S,
@@ -837,6 +850,7 @@ make_field_container_ptr(const M& mat)
 }
 
 
+/// \brief Copies a static-size matrix into an XT::Common::FieldMatrix and returns it by value.
 template <class M>
 typename std::enable_if<is_matrix<M>::value && MatrixAbstraction<M>::has_static_size,
                         FieldMatrix<typename MatrixAbstraction<M>::S,
@@ -854,6 +868,7 @@ make_field_container(const M& mat)
 }
 
 
+/// \brief Wraps an rvalue Dune::FieldMatrix into an XT::Common::FieldMatrix.
 template <class K, int ROWS, int COLS>
 FieldMatrix<K, ROWS, COLS> make_field_container(Dune::FieldMatrix<K, ROWS, COLS>&& vec)
 {
@@ -861,6 +876,7 @@ FieldMatrix<K, ROWS, COLS> make_field_container(Dune::FieldMatrix<K, ROWS, COLS>
 }
 
 
+/// \brief Passes an rvalue XT::Common::FieldMatrix through unchanged.
 template <class K, int ROWS, int COLS>
 FieldMatrix<K, ROWS, COLS> make_field_container(FieldMatrix<K, ROWS, COLS>&& vec)
 {
@@ -868,6 +884,7 @@ FieldMatrix<K, ROWS, COLS> make_field_container(FieldMatrix<K, ROWS, COLS>&& vec
 }
 
 
+/// \brief Returns the real part of a real-valued matrix, i.e. the matrix itself.
 template <class K, int ROWS, int COLS>
 typename std::enable_if<is_arithmetic<K>::value && !is_complex<K>::value, FieldMatrix<K, ROWS, COLS>>::type
 real(const Dune::FieldMatrix<K, ROWS, COLS>& real_mat)
@@ -875,6 +892,7 @@ real(const Dune::FieldMatrix<K, ROWS, COLS>& real_mat)
   return real_mat;
 }
 
+/// \brief Returns the real part of a real-valued matrix, i.e. the matrix itself.
 template <class K, int ROWS, int COLS>
 typename std::enable_if<is_arithmetic<K>::value && !is_complex<K>::value, FieldMatrix<K, ROWS, COLS>>::type
 real(const FieldMatrix<K, ROWS, COLS>& real_mat)
@@ -882,6 +900,7 @@ real(const FieldMatrix<K, ROWS, COLS>& real_mat)
   return real_mat;
 }
 
+/// \brief Returns the real part of a real-valued matrix, i.e. the matrix itself (rvalue overload).
 template <class K, int ROWS, int COLS>
 typename std::enable_if<is_arithmetic<K>::value && !is_complex<K>::value, FieldMatrix<K, ROWS, COLS>>::type
 real(Dune::FieldMatrix<K, ROWS, COLS>&& real_mat)
@@ -889,6 +908,7 @@ real(Dune::FieldMatrix<K, ROWS, COLS>&& real_mat)
   return std::move(real_mat);
 }
 
+/// \brief Returns the real part of a real-valued matrix, i.e. the matrix itself (rvalue overload).
 template <class K, int ROWS, int COLS>
 typename std::enable_if<is_arithmetic<K>::value && !is_complex<K>::value, FieldMatrix<K, ROWS, COLS>>::type
 real(FieldMatrix<K, ROWS, COLS>&& real_mat)
@@ -896,6 +916,7 @@ real(FieldMatrix<K, ROWS, COLS>&& real_mat)
   return std::move(real_mat);
 }
 
+/// \brief Returns the entrywise real part of a complex-valued matrix.
 template <class K, int ROWS, int COLS>
 typename std::enable_if<is_complex<K>::value, FieldMatrix<real_t<K>, ROWS, COLS>>::type
 real(const Dune::FieldMatrix<K, ROWS, COLS>& complex_mat)
@@ -907,6 +928,7 @@ real(const Dune::FieldMatrix<K, ROWS, COLS>& complex_mat)
   return real_mat;
 }
 
+/// \brief Returns the entrywise real part of a complex-valued matrix.
 template <class K, int ROWS, int COLS>
 typename std::enable_if<is_complex<K>::value, FieldMatrix<real_t<K>, ROWS, COLS>>::type
 real(const FieldMatrix<K, ROWS, COLS>& complex_mat)
@@ -919,6 +941,7 @@ real(const FieldMatrix<K, ROWS, COLS>& complex_mat)
 }
 
 
+/// \brief Returns the imaginary part of a real-valued matrix, i.e. an all-zero matrix.
 template <class K, int ROWS, int COLS>
 typename std::enable_if<is_arithmetic<K>::value && !is_complex<K>::value, FieldMatrix<K, ROWS, COLS>>::type
 imag(const Dune::FieldMatrix<K, ROWS, COLS>& /*real_mat*/)
@@ -926,6 +949,7 @@ imag(const Dune::FieldMatrix<K, ROWS, COLS>& /*real_mat*/)
   return FieldMatrix<K, ROWS, COLS>(0);
 }
 
+/// \brief Returns the imaginary part of a real-valued matrix, i.e. an all-zero matrix.
 template <class K, int ROWS, int COLS>
 typename std::enable_if<is_arithmetic<K>::value && !is_complex<K>::value, FieldMatrix<K, ROWS, COLS>>::type
 imag(const FieldMatrix<K, ROWS, COLS>& /*real_mat*/)
@@ -933,6 +957,7 @@ imag(const FieldMatrix<K, ROWS, COLS>& /*real_mat*/)
   return FieldMatrix<K, ROWS, COLS>(0);
 }
 
+/// \brief Returns the entrywise imaginary part of a complex-valued matrix.
 template <class K, int ROWS, int COLS>
 typename std::enable_if<is_complex<K>::value, FieldMatrix<real_t<K>, ROWS, COLS>>::type
 imag(const Dune::FieldMatrix<K, ROWS, COLS>& complex_mat)
@@ -944,6 +969,7 @@ imag(const Dune::FieldMatrix<K, ROWS, COLS>& complex_mat)
   return real_mat;
 }
 
+/// \brief Returns the entrywise imaginary part of a complex-valued matrix.
 template <class K, int ROWS, int COLS>
 typename std::enable_if<is_complex<K>::value, FieldMatrix<real_t<K>, ROWS, COLS>>::type
 imag(const FieldMatrix<K, ROWS, COLS>& complex_mat)
@@ -958,6 +984,7 @@ imag(const FieldMatrix<K, ROWS, COLS>& complex_mat)
 
 } // namespace XT::Common
 
+/// \brief Computes the matrix-matrix product left * right and stores it in ret (no temporaries allocated).
 template <class K, int L_ROWS, int L_COLS, int R_COLS>
 void rightmultiply(Dune::FieldMatrix<K, L_ROWS, R_COLS>& ret,
                    const Dune::FieldMatrix<K, L_ROWS, L_COLS>& left,
@@ -972,17 +999,25 @@ void rightmultiply(Dune::FieldMatrix<K, L_ROWS, R_COLS>& ret,
   }
 }
 
+// Intentionally *not* provided (see https://github.com/dune-gdt/dune-gdt/issues/107).
+//
+// This free operator*(Dune::FieldMatrix, Dune::FieldVector) duplicates the matrix-vector product already
+// offered as a member of XT::Common::FieldMatrix (Dune::XT::Common::FieldVector operator*(const
+// Dune::FieldVector&) const, see above), so for an XT::Common::FieldMatrix both are viable and enabling it
+// leads to ambiguous calls. The member already covers the XT::Common::FieldMatrix case; use mat.mv(vec, ret)
+// for a plain Dune::FieldMatrix.
+//
+// template <class K, int rows, int cols>
+// XT::Common::FieldVector<K, rows> operator*(const Dune::FieldMatrix<K, rows, cols>& mat,
+//                                            const Dune::FieldVector<K, cols>& vec)
+// {
+//   XT::Common::FieldVector<K, rows> ret;
+//   mat.mv(vec, ret);
+//   return ret;
+// }
 
-template <class K, int rows, int cols>
-XT::Common::FieldVector<K, rows> operator*(const Dune::FieldMatrix<K, rows, cols>& mat,
-                                           const Dune::FieldVector<K, cols>& vec)
-{
-  XT::Common::FieldVector<K, rows> ret;
-  mat.mv(vec, ret);
-  return ret;
-}
 
-
+/// \brief Matrix-matrix product where the left factor is held by unique_ptr, returning the result by unique_ptr.
 // versions that do not allocate matrices on the stack (for large matrices)
 template <class K, int L_ROWS, int L_COLS, int R_COLS>
 std::unique_ptr<Dune::XT::Common::FieldMatrix<K, L_ROWS, R_COLS>>
@@ -994,6 +1029,7 @@ operator*(const std::unique_ptr<Dune::FieldMatrix<K, L_ROWS, L_COLS>>& left,
   return ret;
 }
 
+/// \brief Matrix-matrix product where the right factor is held by unique_ptr, returning the result by unique_ptr.
 template <class K, int L_ROWS, int L_COLS, int R_COLS>
 std::unique_ptr<Dune::XT::Common::FieldMatrix<K, L_ROWS, R_COLS>>
 operator*(const Dune::FieldMatrix<K, L_ROWS, L_COLS>& left,
@@ -1004,6 +1040,7 @@ operator*(const Dune::FieldMatrix<K, L_ROWS, L_COLS>& left,
   return ret;
 }
 
+/// \brief Matrix-matrix product where both factors are held by unique_ptr, returning the result by unique_ptr.
 template <class K, int L_ROWS, int L_COLS, int R_COLS>
 std::unique_ptr<Dune::XT::Common::FieldMatrix<K, L_ROWS, R_COLS>>
 operator*(const std::unique_ptr<Dune::FieldMatrix<K, L_ROWS, L_COLS>>& left,

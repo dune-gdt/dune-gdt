@@ -10,6 +10,9 @@
 //   Sven Kaulmann   (2011)
 //   Tobias Leibner  (2020)
 
+/// \file
+/// \brief Filesystem helpers for path manipulation, directory creation and creating in-/output file streams.
+
 #ifndef DUNE_XT_COMMON_FILESYSTEM_HH
 #define DUNE_XT_COMMON_FILESYSTEM_HH
 
@@ -19,6 +22,7 @@
 #include <string>
 
 #include <boost/filesystem.hpp>
+#include <boost/filesystem/fstream.hpp>
 
 #include <dune/xt/common/logstreams.hh>
 
@@ -31,15 +35,20 @@ std::string directory_only(std::string _path);
 //! return everything after the last slash
 std::string filename_only(const std::string& _path);
 
-//! may include filename, will be stripped
-void test_create_directory(const std::string& _path);
+//! creates \a dir_path itself (must not include a filename component)
+void create_directory(const std::string& dir_path);
+
+//! creates the directory containing \a file_path (which may include a filename, will be stripped)
+void create_directory_of(const std::string& file_path);
 
 //! pure c++ emulation of system's touch binary
 bool touch(const std::string& _path);
 
+//! creates the directories leading up to path (if needed) and returns an ofstream opened on it
 std::unique_ptr<boost::filesystem::ofstream> make_ofstream(const boost::filesystem::path& path,
                                                            const std::ios_base::openmode mode = std::ios_base::out);
 
+//! returns an ifstream opened on path
 std::unique_ptr<boost::filesystem::ifstream> make_ifstream(const boost::filesystem::path& path,
                                                            const std::ios_base::openmode mode = std::ios_base::in);
 

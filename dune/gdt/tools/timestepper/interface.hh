@@ -9,10 +9,15 @@
 //   Rene Milk       (2016 - 2018)
 //   Tobias Leibner  (2016 - 2017)
 
+/**
+ * \file  interface.hh
+ * \brief Interface for time stepping schemes evolving a discrete function in time.
+ **/
 #ifndef DUNE_GDT_TIMESTEPPER_INTERFACE_HH
 #define DUNE_GDT_TIMESTEPPER_INTERFACE_HH
 
 #include <cstdio>
+#include <iterator>
 #include <utility>
 
 #include <dune/xt/common/memory.hh>
@@ -49,6 +54,10 @@ struct FloatCmpLt
 } // namespace internal
 
 
+/**
+ * \brief Interface for time stepping schemes that evolve a discrete function from an initial time to a final time,
+ *        storing, visualizing and writing the solution at requested time points.
+ */
 template <class DiscreteFunctionImp>
 class TimeStepperInterface
   : Dune::XT::Common::StorageProvider<DiscreteFunctionImp>
@@ -162,8 +171,9 @@ public:
    * \param t_end Final time.
    * \param initial_dt Initial time step length. Non-adaptive schemes will use this dt for all time steps. Adaptive
    * schemes will use initial_dt as a first guess for the time step length.
-   * \param num_save_steps Number of time points that will be stored/visualized/written Default is size_t(-1), which
-   * will store all time steps.
+   * \param num_save_steps Number of time points that will be stored/visualized/written. Default is 100; pass
+   * size_t(-1) to store all time steps (which deep-copies the solution every step, so memory grows with the number
+   * of steps).
    * \param num_output_steps Number of time points where current time and current time step length will be written to
    * std::cout. Default is size_t(-1), which will output all time steps. Set to 0 to suppress output.
    * \param save_solution If true, the discrete solution at num_save_steps equidistant time points will be stored in
@@ -181,7 +191,8 @@ public:
    * \return estimated optimal time step length for next step
    * \note If num_save_steps is specified (i.e. if it is not size_t(-1), the solution will be stored/visualized at
    * exactly num_save_steps + 1 equidistant time points (including the initial time and t_end), even if the time step
-   * length has to be reduced to hit these time points.
+   * length has to be reduced to hit these time points. If nothing is stored, visualized or written, num_save_steps has
+   * no influence on the time steps.
    */
   virtual RangeFieldType solve(const RangeFieldType t_end,
                                const RangeFieldType initial_dt,
@@ -205,6 +216,9 @@ public:
     assert(Dune::XT::Common::FloatCmp::ge(t_end, t));
     size_t time_step_counter = 0;
 
+    // only match the saving times if there is something to save
+    const bool save_all_steps = num_save_steps == size_t(-1);
+    const bool match_save_times = !save_all_steps && (save_solution || visualize || write_discrete || write_exact);
     const RangeFieldType save_interval = (t_end - t) / num_save_steps;
     const RangeFieldType output_interval =
         (num_output_steps == 0 ? std::numeric_limits<RangeFieldType>::max() : (t_end - t) / num_output_steps);
@@ -229,12 +243,8 @@ public:
     // store initial time
     timepoints_.push_back(t);
     while (Dune::XT::Common::FloatCmp::lt(t, t_end)) {
-      RangeFieldType max_dt = dt;
       // match saving times and t_end exactly
-      if (Dune::XT::Common::FloatCmp::gt(t + dt, t_end))
-        max_dt = t_end - t;
-      if (Dune::XT::Common::FloatCmp::gt(t + dt, next_save_time) && num_save_steps != size_t(-1))
-        max_dt = std::min(next_save_time - t, max_dt);
+      const RangeFieldType max_dt = max_time_step(t, dt, t_end, match_save_times ? next_save_time : t_end);
 
       // do a timestep
       const auto walltime_before_step = std::chrono::steady_clock::now();
@@ -249,7 +259,7 @@ public:
       ++time_step_counter;
 
       // check if data should be written in this timestep (and write)
-      if (Dune::XT::Common::FloatCmp::ge(t, next_save_time) || num_save_steps == size_t(-1)) {
+      if (Dune::XT::Common::FloatCmp::ge(t, next_save_time) || save_all_steps) {
         if (save_solution)
           sol.emplace_hint(sol.end(), t, current_solution().copy_as_discrete_function());
         write_files(visualize,
@@ -283,7 +293,7 @@ public:
   // default solve, use internal solution
   virtual RangeFieldType solve(const RangeFieldType t_end,
                                const RangeFieldType initial_dt,
-                               const size_t num_save_steps = size_t(-1),
+                               const size_t num_save_steps = 100,
                                const size_t num_output_steps = size_t(-1),
                                const bool save_solution = false,
                                const bool visualize = false,
@@ -346,10 +356,16 @@ public:
    */
   virtual const typename DiscreteSolutionType::value_type& solution_closest_to_time(const RangeFieldType t) const
   {
-    if (solution().empty())
+    const auto& sol = solution();
+    if (sol.empty())
       DUNE_THROW(Dune::InvalidStateException, "Solution is empty!");
-    return solution().upper_bound(t)->first - t > t - solution().lower_bound(t)->first ? *solution().lower_bound(t)
-                                                                                       : *solution().upper_bound(t);
+    const auto upper = sol.lower_bound(t); // first stored time point >= t
+    if (upper == sol.end()) // t is larger than all stored time points
+      return *std::prev(upper);
+    if (upper == sol.begin()) // t is smaller than (or equal to) the first stored time point
+      return *upper;
+    const auto lower = std::prev(upper); // last stored time point < t
+    return (upper->first - t < t - lower->first) ? *upper : *lower;
   }
 
   virtual const DiscreteFunctionType& solution_at_time(const RangeFieldType t) const
@@ -454,6 +470,20 @@ public:
       merged_file.close();
     } // if (rank == 0)
   } // void write_to_textfile()
+
+  /// Returns the largest time step not longer than dt which exceeds neither t_end nor next_save_time.
+  static RangeFieldType max_time_step(const RangeFieldType t,
+                                      const RangeFieldType dt,
+                                      const RangeFieldType t_end,
+                                      const RangeFieldType next_save_time)
+  {
+    RangeFieldType max_dt = dt;
+    if (Dune::XT::Common::FloatCmp::gt(t + dt, t_end))
+      max_dt = t_end - t;
+    if (Dune::XT::Common::FloatCmp::gt(t + dt, next_save_time))
+      max_dt = std::min(next_save_time - t, max_dt);
+    return max_dt;
+  }
 
   static void write_files(const bool visualize,
                           const bool write_discrete,

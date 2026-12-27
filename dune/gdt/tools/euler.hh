@@ -9,6 +9,10 @@
 //   René Fritze     (2018)
 //   Tobias Leibner  (2018)
 
+/**
+ * \file  euler.hh
+ * \brief Tools related to the Euler equations of gas dynamics.
+ **/
 #ifndef DUNE_GDT_TOOLS_EULER_HH
 #define DUNE_GDT_TOOLS_EULER_HH
 
@@ -67,7 +71,7 @@ class EulerTools
 public:
   static constexpr size_t m = d + 2;
 
-  EulerTools(const double& gmma) // air or water at roughly 20 deg Cels.: gmma = 1.4
+  explicit EulerTools(const double& gmma) // air or water at roughly 20 deg Cels.: gmma = 1.4
     : gamma_(gmma)
   {
   }

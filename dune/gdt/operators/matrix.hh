@@ -10,10 +10,17 @@
 //   René Milk       (2017)
 //   Tobias Leibner  (2016 - 2018)
 
+/**
+ * \file  matrix.hh
+ * \brief Operators backed by an assembled matrix (ConstMatrixOperator and MatrixOperator).
+ **/
 #ifndef DUNE_GDT_OPERATORS_MATRIX_HH
 #define DUNE_GDT_OPERATORS_MATRIX_HH
 
+#include <algorithm>
+
 #include <dune/xt/common/memory.hh>
+#include <dune/xt/common/parallel/threadmanager.hh>
 #include <dune/xt/common/type_traits.hh>
 #include <dune/xt/la/container.hh>
 #include <dune/xt/la/container/matrix-interface.hh>
@@ -106,7 +113,7 @@ public:
   {
   }
 
-  ConstMatrixOperator(ThisType&& source)
+  ConstMatrixOperator(ThisType&& source) noexcept
     : BaseType(source)
     , assembly_grid_view_(source.assembly_grid_view_)
     , source_space_(source.source_space_)
@@ -416,7 +423,7 @@ public:
     copy_local_data(other.intersection_fd_operator_data_, intersection_fd_operator_data_);
   } // ... MatrixOperator(...)
 
-  MatrixOperator(ThisType&& source) = default;
+  MatrixOperator(ThisType&& source) noexcept = default;
 
   // pull in methods from various base classes
   using BaseOperatorType::matrix;
@@ -462,7 +469,17 @@ public:
 
   void finalize() override final
   {
-    // clear everything after assembling into the matrix
+    // let the local assemblers merge their pending (scatter buffered) contributions into the matrix ...
+    const auto finalize_local_assemblers = [](auto& data_list) {
+      for (auto& data : data_list)
+        std::get<0>(data)->finalize();
+    };
+    finalize_local_assemblers(element_bilinear_form_data_);
+    finalize_local_assemblers(coupling_intersection_bilinear_form_data_);
+    finalize_local_assemblers(intersection_bilinear_form_data_);
+    finalize_local_assemblers(element_fd_operator_data_);
+    finalize_local_assemblers(intersection_fd_operator_data_);
+    // ... and clear everything after assembling into the matrix
     element_bilinear_form_data_.clear();
     coupling_intersection_bilinear_form_data_.clear();
     intersection_bilinear_form_data_.clear();
@@ -635,6 +652,21 @@ auto make_matrix_operator(const SpaceInterface<GV, r, rC, F>& space,
 }
 
 
+namespace internal {
+
+
+//! Stripe the entry-wise locks of an assembled matrix over the available threads (\sa XT::LA::internal::LockGuard),
+//! instead of serializing all threads' writes through the single default mutex. At least one, since a matrix without
+//! any mutexes is not protected at all.
+inline size_t assembly_num_mutexes()
+{
+  return std::max(XT::Common::threadManager().max_threads(), size_t(1));
+}
+
+
+} // namespace internal
+
+
 /// \}
 /// \name Variants of make_matrix_operator, where an appropriate matrix is created from a given pattern
 /// \{
@@ -652,7 +684,7 @@ auto make_matrix_operator(const AssemblyGridViewType& assembly_grid_view,
       assembly_grid_view,
       source_space,
       range_space,
-      new M(range_space.mapper().size(), source_space.mapper().size(), pattern),
+      new M(range_space.mapper().size(), source_space.mapper().size(), pattern, internal::assembly_num_mutexes()),
       logging_prefix);
 } // ... make_matrix_operator(...)
 
@@ -683,7 +715,8 @@ auto make_matrix_operator(const AssemblyGridViewType& assembly_grid_view,
       assembly_grid_view,
       source_space,
       range_space,
-      new MatrixType(range_space.mapper().size(), source_space.mapper().size(), pattern),
+      new MatrixType(
+          range_space.mapper().size(), source_space.mapper().size(), pattern, internal::assembly_num_mutexes()),
       logging_prefix);
 } // ... make_matrix_operator(...)
 
@@ -695,7 +728,11 @@ auto make_matrix_operator(const SpaceInterface<GV, r, rC, F>& space,
 {
   using M = XT::LA::IstlRowMajorSparseMatrix<F>;
   return MatrixOperator<GV, r, rC, r, rC, F, M, GV, GV>(
-      space.grid_view(), space, space, new M(space.mapper().size(), space.mapper().size(), pattern), logging_prefix);
+      space.grid_view(),
+      space,
+      space,
+      new M(space.mapper().size(), space.mapper().size(), pattern, internal::assembly_num_mutexes()),
+      logging_prefix);
 }
 
 
@@ -715,7 +752,7 @@ auto make_matrix_operator(const SpaceInterface<GV, r, rC, F>& space,
       space.grid_view(),
       space,
       space,
-      new MatrixType(space.mapper().size(), space.mapper().size(), pattern),
+      new MatrixType(space.mapper().size(), space.mapper().size(), pattern, internal::assembly_num_mutexes()),
       logging_prefix);
 } // ... make_matrix_operator(...)
 
@@ -739,7 +776,8 @@ auto make_matrix_operator(const AssemblyGridViewType& assembly_grid_view,
       range_space,
       new M(range_space.mapper().size(),
             source_space.mapper().size(),
-            make_sparsity_pattern(range_space, source_space, assembly_grid_view, stencil)),
+            make_sparsity_pattern(range_space, source_space, assembly_grid_view, stencil),
+            internal::assembly_num_mutexes()),
       logging_prefix);
 } // ... make_matrix_operator(...)
 
@@ -772,7 +810,8 @@ auto make_matrix_operator(const AssemblyGridViewType& assembly_grid_view,
       range_space,
       new MatrixType(range_space.mapper().size(),
                      source_space.mapper().size(),
-                     make_sparsity_pattern(range_space, source_space, assembly_grid_view, stencil)),
+                     make_sparsity_pattern(range_space, source_space, assembly_grid_view, stencil),
+                     internal::assembly_num_mutexes()),
       logging_prefix);
 } // ... make_matrix_operator(...)
 
@@ -783,12 +822,14 @@ auto make_matrix_operator(const SpaceInterface<GV, r, rC, F>& space,
                           const std::string& logging_prefix = "")
 {
   using M = XT::LA::IstlRowMajorSparseMatrix<F>;
-  return MatrixOperator<GV, r, rC, r, rC, F, M, GV, GV>(
-      space.grid_view(),
-      space,
-      space,
-      new M(space.mapper().size(), space.mapper().size(), make_sparsity_pattern(space, stencil)),
-      logging_prefix);
+  return MatrixOperator<GV, r, rC, r, rC, F, M, GV, GV>(space.grid_view(),
+                                                        space,
+                                                        space,
+                                                        new M(space.mapper().size(),
+                                                              space.mapper().size(),
+                                                              make_sparsity_pattern(space, stencil),
+                                                              internal::assembly_num_mutexes()),
+                                                        logging_prefix);
 } // ... make_matrix_operator(...)
 
 
@@ -804,12 +845,14 @@ auto make_matrix_operator(const SpaceInterface<GV, r, rC, F>& space,
                           const std::string& logging_prefix = "")
 {
   static_assert(XT::LA::is_matrix<MatrixType>::value, "");
-  return MatrixOperator<GV, r, rC, r, rC, F, MatrixType, GV, GV>(
-      space.grid_view(),
-      space,
-      space,
-      new MatrixType(space.mapper().size(), space.mapper().size(), make_sparsity_pattern(space, stencil)),
-      logging_prefix);
+  return MatrixOperator<GV, r, rC, r, rC, F, MatrixType, GV, GV>(space.grid_view(),
+                                                                 space,
+                                                                 space,
+                                                                 new MatrixType(space.mapper().size(),
+                                                                                space.mapper().size(),
+                                                                                make_sparsity_pattern(space, stencil),
+                                                                                internal::assembly_num_mutexes()),
+                                                                 logging_prefix);
 } // ... make_matrix_operator(...)
 
 

@@ -11,8 +11,15 @@
 //   René Milk       (2017)
 //   Tobias Leibner  (2014, 2016 - 2017)
 
+/**
+ * \file  default.hh
+ * \brief Default (const and mutable) discrete function as a grid function backed by a space and DoF vector.
+ **/
 #ifndef DUNE_GDT_DISCRETEFUNCTION_DEFAULT_HH
 #define DUNE_GDT_DISCRETEFUNCTION_DEFAULT_HH
+
+#include <memory>
+#include <utility>
 
 #include <dune/xt/common/memory.hh>
 
@@ -44,6 +51,12 @@ struct AssertArgumentsOfConstDiscreteFunction
 } // namespace internal
 
 
+/**
+ * \brief Read-only discrete function, a grid function defined by a space and an immutable DoF vector.
+ *
+ * \note Copies reference the same DoF vector (and space). A DoF vector owned by a DiscreteFunction is kept alive by its
+ *       copies, any other one (and the space) has to outlive them.
+ */
 template <class Vector, class GridView, size_t range_dim = 1, size_t range_dim_cols = 1, class RangeField = double>
 class ConstDiscreteFunction
   : public XT::Functions::GridFunctionInterface<
@@ -78,9 +91,20 @@ public:
   {
   }
 
+protected:
+  /// Shares ownership of the vector with all copies, \sa DiscreteFunction.
+  ConstDiscreteFunction(const SpaceType& spc, std::shared_ptr<const VectorType> vector, const std::string& nm)
+    : space_(spc)
+    , shared_vector_(std::move(vector))
+    , dofs_(space_.mapper(), *shared_vector_)
+    , name_(nm)
+  {
+  }
+
+public:
   ConstDiscreteFunction(const ThisType&) = default;
 
-  ConstDiscreteFunction(ThisType&&) = default;
+  ConstDiscreteFunction(ThisType&&) noexcept = default;
 
   const SpaceType& space() const
   {
@@ -111,7 +135,7 @@ public:
 
   std::unique_ptr<ThisType> copy_as_grid_function() const
   {
-    return std::unique_ptr<ThisType>(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   /**
@@ -176,11 +200,15 @@ protected:
   const SpaceType& space_;
 
 private:
+  const std::shared_ptr<const VectorType> shared_vector_; // empty if the vector is only referenced
   const ConstDofVectorType dofs_;
   const std::string name_;
 }; // class ConstDiscreteFunction
 
 
+/**
+ * \brief Creates a ConstDiscreteFunction from a space and an immutable DoF vector.
+ */
 template <class V, class GV, size_t r, size_t rC, class R>
 ConstDiscreteFunction<typename XT::LA::VectorInterface<V>::derived_type, GV, r, rC, R>
 make_discrete_function(const SpaceInterface<GV, r, rC, R>& space,
@@ -192,6 +220,9 @@ make_discrete_function(const SpaceInterface<GV, r, rC, R>& space,
 }
 
 
+/**
+ * \brief Mutable discrete function, a grid function defined by a space and a (owned or referenced) DoF vector.
+ */
 template <class Vector, class GridView, size_t range_dim = 1, size_t range_dim_cols = 1, class RangeField = double>
 class DiscreteFunction
   : XT::Common::StorageProvider<Vector>
@@ -217,16 +248,12 @@ public:
   }
 
   DiscreteFunction(const SpaceType& spc, VectorType&& vector, const std::string nm = "DiscreteFunction")
-    : VectorStorage(new VectorType(std::move(vector)))
-    , BaseType(spc, VectorStorage::access(), nm)
-    , dofs_(space_.mapper(), VectorStorage::access())
+    : DiscreteFunction(spc, std::make_shared<VectorType>(std::move(vector)), nm)
   {
   }
 
-  DiscreteFunction(const SpaceType& spc, const std::string nm = "DiscreteFunction")
-    : VectorStorage(new VectorType(spc.mapper().size(), 0.))
-    , BaseType(spc, VectorStorage::access(), nm)
-    , dofs_(space_.mapper(), VectorStorage::access())
+  explicit DiscreteFunction(const SpaceType& spc, const std::string nm = "DiscreteFunction")
+    : DiscreteFunction(spc, std::make_shared<VectorType>(spc.mapper().size(), 0.), nm)
   {
   }
 
@@ -234,7 +261,7 @@ public:
 
   DiscreteFunction(ThisType& other) = delete;
 
-  DiscreteFunction(ThisType&&) = default;
+  DiscreteFunction(ThisType&&) noexcept = default;
 
   using BaseType::dofs;
 
@@ -264,10 +291,6 @@ public:
     return std::make_unique<ThisType>(space_, dofs_.vector().copy());
   }
 
-  /**
-   * \}
-   */
-
   ThisType& operator+=(const BaseType& other)
   {
     dofs().vector() += other.dofs().vector();
@@ -281,11 +304,21 @@ public:
   }
 
 private:
+  DiscreteFunction(const SpaceType& spc, std::shared_ptr<VectorType> vector, const std::string& nm)
+    : VectorStorage(vector)
+    , BaseType(spc, vector, nm)
+    , dofs_(space_.mapper(), VectorStorage::access())
+  {
+  }
+
   using BaseType::space_;
   DofVectorType dofs_;
 }; // class DiscreteFunction
 
 
+/**
+ * \brief Creates a DiscreteFunction referencing an existing mutable DoF vector.
+ */
 template <class V, class GV, size_t r, size_t rC, class R>
 DiscreteFunction<typename XT::LA::VectorInterface<V>::derived_type, GV, r, rC, R>
 make_discrete_function(const SpaceInterface<GV, r, rC, R>& space,
@@ -296,6 +329,9 @@ make_discrete_function(const SpaceInterface<GV, r, rC, R>& space,
 }
 
 
+/**
+ * \brief Creates a DiscreteFunction taking ownership of a moved-in DoF vector.
+ */
 template <class V, class GV, size_t r, size_t rC, class R>
 DiscreteFunction<typename XT::LA::VectorInterface<V>::derived_type, GV, r, rC, R>
 make_discrete_function(const SpaceInterface<GV, r, rC, R>& space,
@@ -307,6 +343,9 @@ make_discrete_function(const SpaceInterface<GV, r, rC, R>& space,
 }
 
 
+/**
+ * \brief Creates a DiscreteFunction with a freshly allocated DoF vector of the explicitly given vector type.
+ */
 template <class VectorType, class GV, size_t r, size_t rC, class R>
 DiscreteFunction<VectorType, GV, r, rC, R> make_discrete_function(const SpaceInterface<GV, r, rC, R>& space,
                                                                   const std::string nm = "dune.gdt.discretefunction")
@@ -315,6 +354,9 @@ DiscreteFunction<VectorType, GV, r, rC, R> make_discrete_function(const SpaceInt
 }
 
 
+/**
+ * \brief Creates a DiscreteFunction with a freshly allocated default DoF vector for the range field.
+ */
 template <class GV, size_t r, size_t rC, class R>
 DiscreteFunction<typename XT::LA::Container<R>::VectorType, GV, r, rC, R>
 make_discrete_function(const SpaceInterface<GV, r, rC, R>& space, const std::string nm = "dune.gdt.discretefunction")

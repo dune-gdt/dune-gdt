@@ -9,6 +9,9 @@
 //   René Fritze     (2018 - 2020)
 //   Tobias Leibner  (2018 - 2020)
 
+/// \file
+/// \brief Grid capability traits, such as whether a grid supports boundary ids.
+
 #ifndef DUNE_XT_GRID_CAPABILITIES_HH
 #define DUNE_XT_GRID_CAPABILITIES_HH
 
@@ -19,6 +22,7 @@
 namespace Dune::XT::Grid {
 
 
+/// \brief Trait indicating whether a grid type supports boundary ids.
 template <class G>
 struct has_boundary_id
 {
@@ -34,7 +38,7 @@ struct has_boundary_id
 };
 
 
-#if HAVE_DUNE_UGGRID || HAVE_UG
+#if HAVE_DUNE_UGGRID
 
 template <int dim>
 struct has_boundary_id<UGGrid<dim>>
@@ -42,7 +46,7 @@ struct has_boundary_id<UGGrid<dim>>
   static constexpr bool value = false;
 };
 
-#endif // HAVE_DUNE_UGGRID || HAVE_UG
+#endif // HAVE_DUNE_UGGRID
 
 
 } // namespace Dune::XT::Grid

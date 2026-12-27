@@ -8,6 +8,10 @@
 //   Felix Schindler (2018)
 //   René Fritze     (2018)
 
+/**
+ * \file  adaptation-helper.hh
+ * \brief Helper for adapting discrete functions and their spaces during grid refinement and coarsening.
+ **/
 #ifndef DUNE_GDT_DISCRETEFUNCTION_ADAPTATION_HH
 #define DUNE_GDT_DISCRETEFUNCTION_ADAPTATION_HH
 
@@ -29,7 +33,28 @@ namespace Dune {
 namespace GDT {
 
 
+namespace internal {
+
+
+template <class DataContainer, class RestrictionContainer, class Element>
+void restrict_data_to_element(DataContainer& data_, RestrictionContainer& restriction_required, const Element& element)
+{
+  for (auto& data : *data_) {
+    const auto& space = std::get<0>(data).access();
+    auto& persistent_data = std::get<2>(data);
+    if (restriction_required[element])
+      space.restrict_to(element, persistent_data);
+  }
+}
+
+
+} // namespace internal
+
+
 /**
+ * \brief Manages the persistence and prolongation/restriction of discrete functions and their spaces across grid
+ *        adaptation (pre_adapt, adapt, post_adapt).
+ *
  * \todo Only depend on the grid type, use type erasure to allow to add arbitrary discrete functions, possibly implement
  *       this by element functors which are used in a grid walker.
  */
@@ -45,9 +70,9 @@ public:
   using G = typename GV::Grid;
   static_assert(!XT::Grid::is_yaspgrid<G>::value, "The PersistentContainer is known to segfault for YaspGrid!");
 
-  AdaptationHelper(G& grd,
-                   const std::string& logging_prefix = "",
-                   const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
+  explicit AdaptationHelper(G& grd,
+                            const std::string& logging_prefix = "",
+                            const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
     : Logger(logging_prefix.empty() ? "AdaptationHelper" : logging_prefix, logging_state)
     , grid_(grd)
     , data_(new std::remove_reference_t<decltype(*data_)>)
@@ -109,24 +134,19 @@ public:
     }
     LOG_(info) << "    computing restrictions ..." << std::endl;
     // * now walk the grid up all coarser levels ...
-    if (elements_may_be_coarsened) {
-      for (int level = grid_.maxLevel() - 1; level >= 0; --level) {
-        auto level_view = grid_.levelGridView(level);
-        for (auto&& element : elements(level_view)) {
-          // ... to compute restrictions ...
-          for (auto& data : *data_) {
-            const auto& space = std::get<0>(data).access();
-            auto& persistent_data = std::get<2>(data);
-            if (restriction_required[element])
-              space.restrict_to(element, persistent_data);
-          }
-          // ... and to mark father elements
-          if (element.mightVanish()) {
-            DUNE_THROW_IF(
-                level == 0, Exceptions::space_error, "It does not make sense that a level 0 element might vanish!!");
-            restriction_required[element.father()] = true;
-          }
-        }
+    if (!elements_may_be_coarsened)
+      return;
+    for (int level = grid_.maxLevel() - 1; level >= 0; --level) {
+      auto level_view = grid_.levelGridView(level);
+      for (auto&& element : elements(level_view)) {
+        // ... to compute restrictions ...
+        internal::restrict_data_to_element(data_, restriction_required, element);
+        // ... and to mark father elements
+        if (!element.mightVanish())
+          continue;
+        DUNE_THROW_IF(
+            level == 0, Exceptions::space_error, "It does not make sense that a level 0 element might vanish!!");
+        restriction_required[element.father()] = true;
       }
     }
   } // ... pre_adapt(...)
@@ -202,6 +222,9 @@ protected:
 }; // class AdaptationHelper
 
 
+/**
+ * \brief Creates an AdaptationHelper for the given grid and appends the given space and discrete function to it.
+ */
 template <class V, class GV, size_t r, size_t rC, class RF>
 AdaptationHelper<V, GV, r, rC, RF> make_adaptation_helper(typename GV::Grid& grid,
                                                           SpaceInterface<GV, r, rC, RF>& space,

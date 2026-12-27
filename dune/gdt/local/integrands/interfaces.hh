@@ -10,6 +10,10 @@
 //   René Milk       (2017)
 //   Tobias Leibner  (2014)
 
+/**
+ * \file  interfaces.hh
+ * \brief Interfaces for local integrands over grid elements and intersections.
+ **/
 #ifndef DUNE_GDT_LOCAL_INTEGRANDS_INTERFACES_HH
 #define DUNE_GDT_LOCAL_INTEGRANDS_INTERFACES_HH
 
@@ -95,9 +99,10 @@ public:
   using DomainType = FieldVector<D, d>;
   using LocalTestBasisType = XT::Functions::ElementFunctionSetInterface<E, r, rC, R>;
 
-  LocalUnaryElementIntegrandInterface(const XT::Common::ParameterType& param_type = {},
-                                      const std::string& logging_prefix = "",
-                                      const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
+  explicit LocalUnaryElementIntegrandInterface(
+      const XT::Common::ParameterType& param_type = {},
+      const std::string& logging_prefix = "",
+      const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
     : XT::Common::ParametricInterface(param_type)
     , Logger(logging_prefix.empty() ? "LocalUnaryElementIntegrand" : logging_prefix, logging_state)
   {
@@ -204,9 +209,10 @@ public:
   using LocalTestBasisType = XT::Functions::ElementFunctionSetInterface<E, t_r, t_rC, TR>;
   using LocalAnsatzBasisType = XT::Functions::ElementFunctionSetInterface<E, a_r, a_rC, AR>;
 
-  LocalBinaryElementIntegrandInterface(const XT::Common::ParameterType& param_type = {},
-                                       const std::string& logging_prefix = "",
-                                       const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
+  explicit LocalBinaryElementIntegrandInterface(
+      const XT::Common::ParameterType& param_type = {},
+      const std::string& logging_prefix = "",
+      const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
     : XT::Common::ParametricInterface(param_type)
     , XT::Grid::ElementBoundObject<Element>()
     , Logger(logging_prefix.empty() ? "LocalBinaryElementIntegrand" : logging_prefix, logging_state)
@@ -220,7 +226,7 @@ public:
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wextra"
   LocalBinaryElementIntegrandInterface(const LocalBinaryElementIntegrandInterface& other) = default;
-  LocalBinaryElementIntegrandInterface(LocalBinaryElementIntegrandInterface&& other) = default;
+  LocalBinaryElementIntegrandInterface(LocalBinaryElementIntegrandInterface&& other) noexcept = default;
 #pragma GCC diagnostic pop
 
   template <class... Args>
@@ -329,7 +335,7 @@ public:
   using DomainType = FieldVector<D, d - 1>;
   using LocalTestBasisType = XT::Functions::ElementFunctionSetInterface<E, r, rC, RF>;
 
-  LocalUnaryIntersectionIntegrandInterface(
+  explicit LocalUnaryIntersectionIntegrandInterface(
       const XT::Common::ParameterType& param_type = {},
       const std::string& logging_prefix = "",
       const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
@@ -459,7 +465,7 @@ public:
   using LocalTestBasisType = XT::Functions::ElementFunctionSetInterface<E, t_r, t_rC, TR>;
   using LocalAnsatzBasisType = XT::Functions::ElementFunctionSetInterface<E, a_r, a_rC, AR>;
 
-  LocalBinaryIntersectionIntegrandInterface(
+  explicit LocalBinaryIntersectionIntegrandInterface(
       const XT::Common::ParameterType& param_type = {},
       const std::string& logging_prefix = "",
       const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
@@ -545,6 +551,14 @@ protected:
 }; // class LocalBinaryIntersectionIntegrandInterface
 
 
+/**
+ * Interface for integrands in integrals over grid intersections, which depend on four arguments (the test and ansatz
+ * bases on both the inside and the outside of the intersection, as used in coupling/DG operators).
+ *
+ * \note Regarding SMP: the integrand is copied for each thread, so
+ *       - no shared mutable state between copies to be thread safe, but
+ *       - local mutable state is ok.
+ */
 template <class Intersection,
           size_t test_range_dim = 1,
           size_t test_range_dim_cols = 1,
@@ -599,7 +613,7 @@ public:
   using LocalTestBasisType = XT::Functions::ElementFunctionSetInterface<E, t_r, t_rC, TR>;
   using LocalAnsatzBasisType = XT::Functions::ElementFunctionSetInterface<E, a_r, a_rC, AR>;
 
-  LocalQuaternaryIntersectionIntegrandInterface(
+  explicit LocalQuaternaryIntersectionIntegrandInterface(
       const XT::Common::ParameterType& param_type = {},
       const std::string& logging_prefix = "",
       const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())

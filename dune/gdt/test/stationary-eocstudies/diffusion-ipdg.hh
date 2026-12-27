@@ -189,7 +189,8 @@ protected:
               // approximate minimum eigenvalue of the diffusion over the element ...
               double min_EV = std::numeric_limits<double>::max();
               // ... which we do by evaluating at some quadrature points
-              for (auto&& quadrature_point : QuadratureRules<double, d>::rule(element.type(), local_df->order() + 3)) {
+              const auto quadrature_rule_df = QuadratureRules<double, d>::rule(element.type(), local_df->order() + 3);
+              for (auto&& quadrature_point : quadrature_rule_df) {
                 auto diff = local_df->evaluate(quadrature_point.position());
                 auto eigen_solver =
                     XT::LA::make_eigen_solver(diff,
@@ -323,9 +324,10 @@ protected:
     // build residual operator (need pointers for residual_op to manage the memory)
     auto residual_op = std::make_unique<typename O::LincombOperatorType>(make_lincomb_operator<M>(space));
     residual_op->add(lhs_op.release(), 1.);
-    residual_op->add(new ConstantOperator<GV, 1, 1, 1, 1, R, M>(
-                         space.grid_view(), space, space, new V(std::move(rhs_func.vector()))),
-                     -1);
+    auto rhs_vector = std::make_unique<V>(std::move(rhs_func.vector()));
+    auto constant_op =
+        std::make_unique<ConstantOperator<GV, 1, 1, 1, 1, R, M>>(space.grid_view(), space, space, rhs_vector.release());
+    residual_op->add(constant_op.release(), -1);
     return residual_op;
   } // ... make_residual_operator(...)
 

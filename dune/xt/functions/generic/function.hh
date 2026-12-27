@@ -11,6 +11,9 @@
 //   Tim Keil        (2018)
 //   Tobias Leibner  (2014, 2017, 2019 - 2020)
 
+/// \file
+/// \brief Provides GenericFunction, a smooth function defined by lambda expressions or std::functions.
+
 #ifndef DUNE_XT_FUNCTIONS_GENERIC_FUNCTION_HH
 #define DUNE_XT_FUNCTIONS_GENERIC_FUNCTION_HH
 
@@ -51,12 +54,12 @@ public:
   using GenericDerivativeFunctionType = std::function<DerivativeRangeReturnType(
       const std::array<size_t, d>&, const DomainType&, const Common::Parameter&)>;
 
-  GenericFunction(GenericOrderFunctionType order_func,
-                  GenericEvaluateFunctionType evaluate_func = default_evaluate_function(),
-                  std::string nm = "smooth_lambda_function",
-                  const Common::ParameterType& param_type = {},
-                  GenericJacobianFunctionType jacobian_func = default_jacobian_function(),
-                  GenericDerivativeFunctionType derivative_func = default_derivative_function())
+  explicit GenericFunction(GenericOrderFunctionType order_func,
+                           GenericEvaluateFunctionType evaluate_func = default_evaluate_function(),
+                           std::string nm = "smooth_lambda_function",
+                           const Common::ParameterType& param_type = {},
+                           GenericJacobianFunctionType jacobian_func = default_jacobian_function(),
+                           GenericDerivativeFunctionType derivative_func = default_derivative_function())
     : BaseType(param_type)
     , order_(std::move(order_func))
     , evaluate_(evaluate_func)
@@ -67,12 +70,12 @@ public:
   {
   }
 
-  GenericFunction(int ord,
-                  GenericEvaluateFunctionType evaluate_func = default_evaluate_function(),
-                  std::string nm = "smooth_lambda_function",
-                  const Common::ParameterType& param_type = {},
-                  GenericJacobianFunctionType jacobian_func = default_jacobian_function(),
-                  GenericDerivativeFunctionType derivative_func = default_derivative_function())
+  explicit GenericFunction(int ord,
+                           GenericEvaluateFunctionType evaluate_func = default_evaluate_function(),
+                           std::string nm = "smooth_lambda_function",
+                           const Common::ParameterType& param_type = {},
+                           GenericJacobianFunctionType jacobian_func = default_jacobian_function(),
+                           GenericDerivativeFunctionType derivative_func = default_derivative_function())
     : BaseType(param_type)
     , order_([=](const auto& /*param*/) { return ord; })
     , evaluate_(std::move(evaluate_func))
@@ -117,7 +120,7 @@ public:
 
   GenericFunction(const ThisType&) = default;
 
-  GenericFunction(ThisType&&) = default;
+  GenericFunction(ThisType&&) noexcept = default;
 
 private:
   ThisType* copy_as_function_impl() const override

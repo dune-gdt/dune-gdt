@@ -10,6 +10,9 @@
 //   René Fritze     (2012 - 2013, 2015 - 2016, 2018 - 2020)
 //   Tobias Leibner  (2014, 2016, 2018, 2020)
 
+/// \file
+/// \brief Provides functors to output a TeX (TikZ/PGF) representation of a grid.
+
 #ifndef DUNE_XT_GRID_OUTPUT_PGF_HH
 #define DUNE_XT_GRID_OUTPUT_PGF_HH
 
@@ -49,7 +52,7 @@ struct PgfCoordWrapper : Dune::FieldVector<double, 2>
 class PgfEntityFunctor
 {
 public:
-  PgfEntityFunctor(std::ostream& output)
+  explicit PgfEntityFunctor(std::ostream& output)
     : file_(output)
   {
   }
@@ -224,7 +227,7 @@ template <class GridType>
 class PgfOutput
 {
 public:
-  PgfOutput(GridType& grid)
+  explicit PgfOutput(GridType& grid)
     : grid_(grid)
   {
   }

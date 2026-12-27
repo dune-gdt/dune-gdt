@@ -7,6 +7,10 @@
 // Authors:
 //   Felix Schindler (2019)
 
+/**
+ * \file  jump.hh
+ * \brief Local intersection integrands penalizing the jump of the bases across intersections.
+ **/
 #ifndef DUNE_GDT_LOCAL_INTEGRANDS_JUMP_HH
 #define DUNE_GDT_LOCAL_INTEGRANDS_JUMP_HH
 
@@ -24,6 +28,9 @@ namespace GDT {
 namespace LocalJumpIntegrands {
 
 
+/**
+ * \brief Local quaternary intersection integrand penalizing the jump of the bases across an inner intersection.
+ */
 template <class I, size_t r = 1>
 class Inner : public LocalQuaternaryIntersectionIntegrandInterface<I, r, 1, double, double, r, 1>
 {
@@ -39,10 +46,10 @@ public:
   using typename BaseType::LocalAnsatzBasisType;
   using typename BaseType::LocalTestBasisType;
 
-  Inner(const std::function<double(const I&)>& intersection_diameter =
-            LocalIPDGIntegrands::internal::default_intersection_diameter<I>(),
-        const std::string& logging_prefix = "",
-        const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
+  explicit Inner(const std::function<double(const I&)>& intersection_diameter =
+                     LocalIPDGIntegrands::internal::default_intersection_diameter<I>(),
+                 const std::string& logging_prefix = "",
+                 const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
     : BaseType({}, logging_prefix.empty() ? "LocalJumpIntegrands::Inner" : logging_prefix, logging_state)
     , intersection_diameter_(intersection_diameter)
   {
@@ -54,7 +61,7 @@ public:
   {
   }
 
-  Inner(ThisType&& source) = default;
+  Inner(ThisType&& source) noexcept = default;
 
   std::unique_ptr<BaseType> copy_as_quaternary_intersection_integrand() const override final
   {
@@ -160,6 +167,9 @@ private:
 }; // Inner
 
 
+/**
+ * \brief Local binary intersection integrand penalizing the test and ansatz bases on a boundary intersection.
+ */
 template <class I, size_t r = 1>
 class Boundary : public LocalBinaryIntersectionIntegrandInterface<I, r, 1, double, double, r, 1>
 {
@@ -175,10 +185,10 @@ public:
   using typename BaseType::LocalAnsatzBasisType;
   using typename BaseType::LocalTestBasisType;
 
-  Boundary(const std::function<double(const I&)>& intersection_diameter =
-               LocalIPDGIntegrands::internal::default_intersection_diameter<I>(),
-           const std::string& logging_prefix = "",
-           const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
+  explicit Boundary(const std::function<double(const I&)>& intersection_diameter =
+                        LocalIPDGIntegrands::internal::default_intersection_diameter<I>(),
+                    const std::string& logging_prefix = "",
+                    const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
     : BaseType({}, logging_prefix.empty() ? "LocalJumpIntegrands::Boundary" : logging_prefix, logging_state)
     , intersection_diameter_(intersection_diameter)
   {
@@ -193,7 +203,7 @@ public:
   }
 #pragma GCC diagnostic pop
 
-  Boundary(ThisType&& source) = default;
+  Boundary(ThisType&& source) noexcept = default;
 
   std::unique_ptr<BaseType> copy_as_binary_intersection_integrand() const override final
   {

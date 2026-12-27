@@ -23,22 +23,22 @@ if config.HAVE_K3D:
     from ipywidgets import IntSlider, Play, interact, widgets
     from k3d.helpers import minmax
     from k3d.plot import Plot as k3dPlot
-    from matplotlib.cm import get_cmap
+    from matplotlib import colormaps
     from matplotlib.colors import Colormap
     from vtk.util import numpy_support
 
     from .reader import read_vtkfile
 
-    DEFAULT_COLOR_MAP = get_cmap('viridis')
+    DEFAULT_COLOR_MAP = colormaps["viridis"]
 
     def _transform_to_k3d(timestep, poly_data, color_attribute_name):
-        '''
+        """
         this function mirrors the prepartion in k3d.vtk_poly_data
         :param timestep: attribute from vtk collection file
         :param poly_data: vtk reader Output for one single vtk file
         :param color_attribute_name: Determines mesh colorization, 3-Tuple of Vtk Dataset name, min value, max value
         :return: 5-Tuple to match necessary updates to mesh when advancing the timestep
-        '''
+        """
         if poly_data.GetPolys().GetMaxCellSize() > 3:
             cut_triangles = vtk.vtkTriangleFilter()
             cut_triangles.SetInputData(poly_data)
@@ -46,41 +46,66 @@ if config.HAVE_K3D:
             poly_data = cut_triangles.GetOutput()
 
         if color_attribute_name is not None:
-            attribute = numpy_support.vtk_to_numpy(poly_data.GetPointData().GetArray(color_attribute_name))
+            attribute = numpy_support.vtk_to_numpy(
+                poly_data.GetPointData().GetArray(color_attribute_name)
+            )
             color_range = minmax(attribute)
         else:
             attribute = []
             color_range = [
                 0,
                 -1,
-            ]  #[-np.inf, np.inf]
+            ]  # [-np.inf, np.inf]
         vertices = numpy_support.vtk_to_numpy(poly_data.GetPoints().GetData())
-        indices = numpy_support.vtk_to_numpy(poly_data.GetPolys().GetData()).reshape(-1, 4)[:, 1:4]
+        indices = numpy_support.vtk_to_numpy(poly_data.GetPolys().GetData()).reshape(
+            -1, 4
+        )[:, 1:4]
 
-        return timestep, np.array(attribute, np.float32), color_range[0], color_range[1], \
-            np.array(vertices, np.float32), np.array(indices, np.uint32)
+        return (
+            timestep,
+            np.array(attribute, np.float32),
+            color_range[0],
+            color_range[1],
+            np.array(vertices, np.float32),
+            np.array(indices, np.uint32),
+        )
 
     class VTKPlot(k3dPlot):
-
-        def __init__(self,
-                     vtk_data,
-                     color_attribute_name='Data',
-                     color_map=k3d.basic_color_maps.CoolWarm,
-                     interactive=False,
-                     *args,
-                     **kwargs):
+        def __init__(
+            self,
+            vtk_data,
+            color_attribute_name="Data",
+            color_map=k3d.basic_color_maps.CoolWarm,
+            interactive=False,
+            *args,
+            **kwargs,
+        ):
             super().__init__(*args, **kwargs)
 
             self.idx = 0
 
-            if 'transform' in kwargs.keys() and len(vtk_data) > 1:
-                raise RuntimeError('supplying transforms is currently not supported for time series VTK Data')
+            if "transform" in kwargs.keys() and len(vtk_data) > 1:
+                raise RuntimeError(
+                    "supplying transforms is currently not supported for time series VTK Data"
+                )
 
-            self.vtk_data = np.stack([_transform_to_k3d(v[0], v[1], color_attribute_name) for v in vtk_data])
-            self.value_minmax = (np.nanmin(self.vtk_data[:, 2]), np.nanmax(self.vtk_data[:, 3]))
-            self.mesh = k3d.vtk_poly_data(vtk_data[0][1],
-                                          color_attribute=(color_attribute_name, *self.value_minmax),
-                                          color_map=color_map)
+            # NumPy >= 2 refuses to build an array from a ragged sequence (the
+            # per-timestep tuples mix scalars and arrays of differing shapes) and
+            # raises "inhomogeneous shape", whereas np.stack used to yield an
+            # object array. Build the object array explicitly to stay compatible.
+            self.vtk_data = np.array(
+                [_transform_to_k3d(v[0], v[1], color_attribute_name) for v in vtk_data],
+                dtype=object,
+            )
+            self.value_minmax = (
+                np.nanmin(self.vtk_data[:, 2]),
+                np.nanmax(self.vtk_data[:, 3]),
+            )
+            self.mesh = k3d.vtk_poly_data(
+                vtk_data[0][1],
+                color_attribute=(color_attribute_name, *self.value_minmax),
+                color_map=color_map,
+            )
             self.timestep = vtk_data[0][0]
             self += self.mesh
             if interactive:
@@ -93,12 +118,20 @@ if config.HAVE_K3D:
                 self.camera_no_zoom = True
 
         def _goto_idx(self, idx):
-            if idx > len(self.vtk_data) or idx < 0:
-                warnings.warn(f'Index {idx} outside data range for VTKPlot', RuntimeWarning)
+            if idx >= len(self.vtk_data) or idx < 0:
+                warnings.warn(
+                    f"Index {idx} outside data range for VTKPlot", RuntimeWarning
+                )
                 return
             self.idx = idx
-            self.timestep, self.mesh.attribute, _, _, \
-                self.mesh.vertices, self.mesh.indices = self.vtk_data[self.idx]
+            (
+                self.timestep,
+                self.mesh.attribute,
+                _,
+                _,
+                self.mesh.vertices,
+                self.mesh.indices,
+            ) = self.vtk_data[self.idx]
 
         def dec(self):
             self._goto_idx(self.idx - 1)
@@ -106,14 +139,19 @@ if config.HAVE_K3D:
         def inc(self):
             self._goto_idx(self.idx + 1)
 
-    def plot(vtkfile_path, color_attribute_name, interactive=False, color_map=DEFAULT_COLOR_MAP):
-        ''' Generate a k3d Plot and associated controls for VTK data from file
+    def plot(
+        vtkfile_path,
+        color_attribute_name,
+        interactive=False,
+        color_map=DEFAULT_COLOR_MAP,
+    ):
+        """Generate a k3d Plot and associated controls for VTK data from file
 
         :param vtkfile_path: the path to load vtk data from. Can be a single .vtu or a collection
         :param color_attribute_name: which data array from vtk to use for plot coloring
         :param color_map: a Matplotlib Colormap object or a K3D array((step, r, g, b))
         :return: the generated Plot object
-        '''
+        """
         if isinstance(color_map, Colormap):
             color_map = [(x, *color_map(x)[:3]) for x in np.linspace(0, 1, 256)]
 
@@ -122,22 +160,26 @@ if config.HAVE_K3D:
 
         # getbounds: (xmin, xmax, ymin, ymax, zmin, zmax)
         all_bounds = np.stack([p[1].GetBounds() for p in data])
-        combined_bounds = np.array([
-            np.min(all_bounds[:, 0]),
-            np.min(all_bounds[:, 2]),
-            np.min(all_bounds[:, 4]),
-            np.max(all_bounds[:, 1]),
-            np.max(all_bounds[:, 3]),
-            np.max(all_bounds[:, 5])
-        ])
+        combined_bounds = np.array(
+            [
+                np.min(all_bounds[:, 0]),
+                np.min(all_bounds[:, 2]),
+                np.min(all_bounds[:, 4]),
+                np.max(all_bounds[:, 1]),
+                np.max(all_bounds[:, 3]),
+                np.max(all_bounds[:, 5]),
+            ]
+        )
 
-        vtkplot = VTKPlot(data,
-                          color_attribute_name=color_attribute_name,
-                          grid_auto_fit=False,
-                          camera_auto_fit=False,
-                          color_map=color_map,
-                          grid=combined_bounds,
-                          interactive=interactive)
+        vtkplot = VTKPlot(
+            data,
+            color_attribute_name=color_attribute_name,
+            grid_auto_fit=False,
+            camera_auto_fit=False,
+            color_map=color_map,
+            grid=combined_bounds,
+            interactive=interactive,
+        )
         # display needs to have been called before changing camera/grid_visible
         vtkplot.display()
         # could be replaced with testing if the widget is'ready'
@@ -151,44 +193,61 @@ if config.HAVE_K3D:
             # guesstimate
             fov_angle = 30
             absx = np.abs(combined_bounds[0] - combined_bounds[3])
-            c_dist = np.sin((90-fov_angle) * np.pi / 180) * absx / (2 * np.sin(fov_angle * np.pi / 180))
+            c_dist = (
+                np.sin((90 - fov_angle) * np.pi / 180)
+                * absx
+                / (2 * np.sin(fov_angle * np.pi / 180))
+            )
             xhalf = (combined_bounds[0] + combined_bounds[3]) / 2
             yhalf = (combined_bounds[1] + combined_bounds[4]) / 2
             zhalf = (combined_bounds[2] + combined_bounds[5]) / 2
             # camera[posx, posy, posz, targetx, targety, targetz, upx, upy, upz]
-            vtkplot.camera = (xhalf, yhalf, zhalf + c_dist, xhalf, yhalf, zhalf, 0, 1, 0)
+            vtkplot.camera = (
+                xhalf,
+                yhalf,
+                zhalf + c_dist,
+                xhalf,
+                yhalf,
+                zhalf,
+                0,
+                1,
+                0,
+            )
 
         if size > 1:
-            play = Play(min=0, max=size - 1, step=1, value=0, description='Timestep:')
+            play = Play(min=0, max=size - 1, step=1, value=0, description="Timestep:")
             interact(idx=play).widget(vtkplot._goto_idx)
-            slider = IntSlider(min=0, max=size - 1, step=1, value=0, description='Timestep:')
+            slider = IntSlider(
+                min=0, max=size - 1, step=1, value=0, description="Timestep:"
+            )
             interact(idx=slider).widget(vtkplot._goto_idx)
-            widgets.jslink((play, 'value'), (slider, 'value'))
+            widgets.jslink((play, "value"), (slider, "value"))
             hbox = widgets.HBox([play, slider])
             IPython.display.display(hbox)
 
         return vtkplot
 
-    def plot_all_subdomains(vtkfile_path, subdomains, color_attribute_name, color_map=None):
-        ''' Generate a k3d Plot and associated controls for VTK data from file
+    def plot_all_subdomains(
+        vtkfile_path, subdomains, color_attribute_name=None, color_map=None
+    ):
+        """Show the VTK data of several subdomains in a single pyvista plot
 
-        :param vtkfile_path: the path to load vtk data from. Can be a single .vtu or a collection
-        :param color_attribute_name: which data array from vtk to use for plot coloring
-        :param color_map: a Matplotlib Colormap object or a K3D array((step, r, g, b))
-        :return: the generated Plot object
-        '''
+        :param vtkfile_path: common prefix of the files to load, the one of subdomain ss is {vtkfile_path}_{ss}.vtu
+        :param subdomains: the subdomains to plot
+        :param color_attribute_name: which data array from vtk to use for plot coloring, defaults to the active one
+        :param color_map: a Matplotlib Colormap object
+        :return: whatever pyvista returns from showing the plot
+        """
         import pyvista as pv
-
-        color_map = color_map or get_cmap('viridis')
-        # if isinstance(color_map, Colormap):
-        #     color_map = [(x, *color_map(x)[:3]) for x in np.linspace(0, 1, 256)]
-        # TODO: add color_map
 
         plotter = pv.Plotter(window_size=(1500, 1100))
         for ss in subdomains:
-            # data.append(read_vtkfile(vtkfile_path + f'_{ss}.vtu'))
-            grid = pv.read(vtkfile_path + f'_{ss}.vtu')
-            plotter.add_mesh(grid, scalar_bar_args={'color': "black"})
-        plotter.set_background('white')
-        plotter.camera_position = 'xy'
-        plotter.show()
+            plotter.add_mesh(
+                pv.read(f"{vtkfile_path}_{ss}.vtu"),
+                scalars=color_attribute_name,
+                cmap=color_map or DEFAULT_COLOR_MAP,
+                scalar_bar_args={"color": "black"},
+            )
+        plotter.set_background("white")
+        plotter.camera_position = "xy"
+        return plotter.show()

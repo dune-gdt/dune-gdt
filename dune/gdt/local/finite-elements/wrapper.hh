@@ -9,6 +9,10 @@
 //   René Fritze     (2018)
 //   Tobias Leibner  (2018)
 
+/**
+ * \file  wrapper.hh
+ * \brief Wrappers adapting local finite elements from dune-localfunctions to the dune-gdt interfaces.
+ **/
 #ifndef DUNE_GDT_LOCAL_FINITE_ELEMENTS_WRAPPER_HH
 #define DUNE_GDT_LOCAL_FINITE_ELEMENTS_WRAPPER_HH
 
@@ -89,13 +93,13 @@ public:
   using typename BaseType::DomainType;
   using typename BaseType::RangeType;
 
-  LocalFiniteElementBasisWrapper(std::shared_ptr<const Implementation> imp)
+  explicit LocalFiniteElementBasisWrapper(std::shared_ptr<const Implementation> imp)
     : imp_(imp)
     , geometry_type_(imp_->type())
   {
   }
 
-  LocalFiniteElementBasisWrapper(Implementation*&& imp_ptr)
+  explicit LocalFiniteElementBasisWrapper(Implementation*&& imp_ptr)
     : LocalFiniteElementBasisWrapper(std::shared_ptr<Implementation>(std::move(imp_ptr)))
   {
   }
@@ -103,12 +107,12 @@ public:
   template <class ImpType,
             typename = typename std::enable_if<std::is_same<ImpType, Implementation>::value
                                                && std::is_copy_constructible<ImpType>::value>::type>
-  LocalFiniteElementBasisWrapper(const ImpType& imp)
+  explicit LocalFiniteElementBasisWrapper(const ImpType& imp)
     : LocalFiniteElementBasisWrapper(new ImpType(imp))
   {
   }
 
-  template <class... Args>
+  template <class... Args, typename = XT::Common::require_not_self_t<LocalFiniteElementBasisWrapper, Args...>>
   explicit LocalFiniteElementBasisWrapper(Args&&... args)
     : LocalFiniteElementBasisWrapper(new Implementation(std::forward<Args>(args)...))
   {
@@ -183,44 +187,19 @@ class LocalFiniteElementInterpolationWrapper : public LocalFiniteElementInterpol
     using type = FieldVector<R_, r_>;
   };
 
-  // This is what dune-localfunctions expects for interpolation.
-  struct FunctionWrapper
-  {
-    // really?
-    struct Traits
-    {
-      using DomainType = typename BaseType::DomainType;
-      using RangeType = typename RangeTypeSelector<>::type;
-    };
-    // really!
-    using DomainType = typename Traits::DomainType;
-    using RangeType = typename RangeTypeSelector<>::type;
-
-    FunctionWrapper(const std::function<RangeType(DomainType)>& im)
-      : imp(im)
-    {
-    }
-
-    void evaluate(const DomainType& point_in_reference_element, RangeType& ret) const
-    {
-      ret = imp(point_in_reference_element);
-    }
-
-    const std::function<RangeType(DomainType)>& imp;
-  };
 
 public:
   using typename BaseType::DomainType;
   using typename BaseType::RangeType;
 
-  LocalFiniteElementInterpolationWrapper(std::shared_ptr<const Implementation> imp)
+  explicit LocalFiniteElementInterpolationWrapper(std::shared_ptr<const Implementation> imp)
     : imp_(imp)
     , geometry_type_(imp_->type())
     , dofs_(imp_->size())
   {
   }
 
-  LocalFiniteElementInterpolationWrapper(Implementation*&& imp_ptr)
+  explicit LocalFiniteElementInterpolationWrapper(Implementation*&& imp_ptr)
     : LocalFiniteElementInterpolationWrapper(std::shared_ptr<Implementation>(std::move(imp_ptr)))
   {
   }
@@ -228,12 +207,12 @@ public:
   template <class ImpType,
             typename = typename std::enable_if<std::is_same<ImpType, Implementation>::value
                                                && std::is_copy_constructible<ImpType>::value>::type>
-  LocalFiniteElementInterpolationWrapper(const ImpType& imp)
+  explicit LocalFiniteElementInterpolationWrapper(const ImpType& imp)
     : LocalFiniteElementInterpolationWrapper(new ImpType(imp))
   {
   }
 
-  template <class... Args>
+  template <class... Args, typename = XT::Common::require_not_self_t<LocalFiniteElementInterpolationWrapper, Args...>>
   explicit LocalFiniteElementInterpolationWrapper(Args&&... args)
     : LocalFiniteElementInterpolationWrapper(new Implementation(std::forward<Args>(args)...))
   {
@@ -262,7 +241,8 @@ public:
                    const int /*order*/,
                    DynamicVector<R>& dofs) const override final
   {
-    imp_->localInterpolation().interpolate(FunctionWrapper(local_function), dofs_);
+    //! TODO this manually instantied a FunctionWrapper, which is not (no longer?) necessary
+    imp_->localInterpolation().interpolate(local_function, dofs_);
     const size_t sz = this->size();
     if (dofs.size() != sz)
       dofs.resize(sz);
@@ -292,13 +272,13 @@ class LocalFiniteElementCoefficientsWrapper : public LocalFiniteElementCoefficie
   using BaseType = LocalFiniteElementCoefficientsInterface<D, d>;
 
 public:
-  LocalFiniteElementCoefficientsWrapper(std::shared_ptr<const Implementation> imp)
+  explicit LocalFiniteElementCoefficientsWrapper(std::shared_ptr<const Implementation> imp)
     : imp_(imp)
     , geometry_type_(imp_->type())
   {
   }
 
-  LocalFiniteElementCoefficientsWrapper(Implementation*&& imp_ptr)
+  explicit LocalFiniteElementCoefficientsWrapper(Implementation*&& imp_ptr)
     : LocalFiniteElementCoefficientsWrapper(std::shared_ptr<Implementation>(std::move(imp_ptr)))
   {
   }
@@ -306,12 +286,12 @@ public:
   template <class ImpType,
             typename = typename std::enable_if<std::is_same<ImpType, Implementation>::value
                                                && std::is_copy_constructible<ImpType>::value>::type>
-  LocalFiniteElementCoefficientsWrapper(const ImpType& imp)
+  explicit LocalFiniteElementCoefficientsWrapper(const ImpType& imp)
     : LocalFiniteElementCoefficientsWrapper(new ImpType(imp))
   {
   }
 
-  template <class... Args>
+  template <class... Args, typename = XT::Common::require_not_self_t<LocalFiniteElementCoefficientsWrapper, Args...>>
   explicit LocalFiniteElementCoefficientsWrapper(Args&&... args)
     : LocalFiniteElementCoefficientsWrapper(new Implementation(std::forward<Args>(args)...))
   {
@@ -383,12 +363,14 @@ private:
 public:
   LocalFiniteElementWrapper(const int ord, Implementation*&& imp_ptr)
     : ImplementationProvider(std::move(imp_ptr))
-    , BaseType(
-          ord,
-          new LocalFiniteElementBasisWrapper<Implementation, D, d, R, r, rC>(ImplementationProvider::access()),
-          new LocalFiniteElementCoefficientsWrapper<Implementation, D, d>(ImplementationProvider::access()),
-          new LocalFiniteElementInterpolationWrapper<Implementation, D, d, R, r, rC>(ImplementationProvider::access()),
-          LpAccessor::get(ImplementationProvider::access()->localInterpolation()))
+    , BaseType(ord,
+               std::make_unique<LocalFiniteElementBasisWrapper<Implementation, D, d, R, r, rC>>(
+                   ImplementationProvider::access()),
+               std::make_unique<LocalFiniteElementCoefficientsWrapper<Implementation, D, d>>(
+                   ImplementationProvider::access()),
+               std::make_unique<LocalFiniteElementInterpolationWrapper<Implementation, D, d, R, r, rC>>(
+                   ImplementationProvider::access()),
+               LpAccessor::get(ImplementationProvider::access()->localInterpolation()))
   {
   }
 

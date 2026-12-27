@@ -9,6 +9,9 @@
 //   René Fritze     (2019)
 //   Tobias Leibner  (2019 - 2020)
 
+/// \file
+/// \brief A linear operator modelling the Schur complement of a saddle point matrix.
+
 #ifndef DUNE_XT_LA_SOLVER_ISTL_SCHURCOMPLEMENT_HH
 #define DUNE_XT_LA_SOLVER_ISTL_SCHURCOMPLEMENT_HH
 
@@ -26,6 +29,7 @@ namespace Dune::XT::LA {
 
 
 // For a saddle point matrix (A B1; B2^T C) this models the Schur complement (B2^T A^{-1} B1 - C)
+/// \brief Linear operator representing the Schur complement (B2^T A^{-1} B1 - C) of a saddle point matrix.
 template <class VectorType = IstlDenseVector<double>,
           class MatrixType = IstlRowMajorSparseMatrix<double>,
           class CommunicatorType = SequentialCommunication>
@@ -91,7 +95,7 @@ public:
       y *= 0.;
     } else {
       auto& AinvB1x = m_vec_2_;
-      A_inv_.apply(B1x, AinvB1x, solver_opts_);
+      apply_A_inv(B1x, AinvB1x);
       // apply B2^T
       B2_.mtv(AinvB1x, y);
     }
@@ -113,6 +117,12 @@ public:
   SolverCategory::Category category() const final
   {
     return SolverCategory::Category::sequential;
+  }
+
+  /// Computes y = A^{-1} x with the solver options given on construction.
+  void apply_A_inv(const Vector& x, Vector& y) const
+  {
+    A_inv_.apply(x, y, solver_opts_);
   }
 
   const SolverType& A_inv() const

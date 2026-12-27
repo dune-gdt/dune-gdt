@@ -9,6 +9,10 @@
 //   René Fritze     (2018)
 //   Tobias Leibner  (2018)
 
+/**
+ * \file  advection-dg.hh
+ * \brief Discontinuous Galerkin operator for the discretization of advection (hyperbolic) problems.
+ **/
 #ifndef DUNE_GDT_OPERATORS_ADVECTION_DG_HH
 #define DUNE_GDT_OPERATORS_ADVECTION_DG_HH
 
@@ -38,16 +42,25 @@ namespace Dune {
 namespace GDT {
 
 
+/**
+ * \brief Default value for the nu_1 parameter of the artificial viscosity shock capturing.
+ */
 static inline double advection_dg_artificial_viscosity_default_nu_1()
 {
   return 0.2;
 }
 
+/**
+ * \brief Default value for the alpha_1 parameter of the artificial viscosity shock capturing.
+ */
 static inline double advection_dg_artificial_viscosity_default_alpha_1()
 {
   return 1.0;
 }
 
+/**
+ * \brief Default value for the solution component used by the artificial viscosity shock capturing.
+ */
 static inline size_t advection_dg_artificial_viscosity_default_component()
 {
   return 0;
@@ -135,7 +148,7 @@ public:
         artificial_viscosity_component_)};
   } // AdvectionDgOperator(...)
 
-  AdvectionDgOperator(ThisType&& source) = default;
+  AdvectionDgOperator(ThisType&& source) noexcept = default;
 
   /// \name Required by BilinearFormInterface
   /// \{
@@ -161,11 +174,14 @@ public:
       const XT::Common::ParameterType& boundary_treatment_parameter_type = {},
       const XT::Grid::IntersectionFilter<AGV>& filter = XT::Grid::ApplyOn::BoundaryIntersections<AGV>())
   {
+    // NOTE: the pair-based operator+= expects the filter by reference (and copies it internally),
+    // like in AdvectionFvOperator::boundary_treatment; the local operator is constructed without a
+    // source (set by a call to with_source before each apply, see the local operator's constructor).
     *this += {BoundaryTreatmentByCustomNumericalFluxOperatorType(local_mass_matrix_provider_,
                                                                  numerical_boundary_treatment_flux,
                                                                  numerical_boundary_treatment_flux_order,
                                                                  boundary_treatment_parameter_type),
-              filter.copy()};
+              filter};
     return *this;
   } // ... append(...)
 
@@ -174,9 +190,10 @@ public:
                      const XT::Common::ParameterType& extrapolation_parameter_type = {},
                      const XT::Grid::IntersectionFilter<AGV>& filter = XT::Grid::ApplyOn::BoundaryIntersections<AGV>())
   {
+    // NOTE: see the comment in the boundary_treatment overload above.
     *this += {BoundaryTreatmentByCustomExtrapolationOperatorType(
                   local_mass_matrix_provider_, *numerical_flux_, extrapolation, extrapolation_parameter_type),
-              filter.copy()};
+              filter};
     return *this;
   }
 
@@ -192,6 +209,9 @@ protected:
 }; // class AdvectionDgOperator
 
 
+/**
+ * \brief Creates an AdvectionDgOperator with the matrix type specified manually as first template argument.
+ */
 template <class MatrixType, // <- has to be specified manually
           class AGV,
           size_t m,
@@ -222,6 +242,9 @@ auto make_advection_dg_operator(
                                                               logging_state);
 }
 
+/**
+ * \brief Creates an AdvectionDgOperator using the default ISTL sparse matrix type.
+ */
 template <class AGV, size_t m, class F, class RGV, class SGV>
 auto make_advection_dg_operator(
     const AGV& assembly_grid_view,

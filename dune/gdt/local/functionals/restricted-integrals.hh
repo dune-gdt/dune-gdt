@@ -9,6 +9,10 @@
 //   René Fritze     (2016, 2018)
 //   René Milk       (2017)
 
+/**
+ * \file  restricted-integrals.hh
+ * \brief Local intersection functional integrating an integrand only over a filtered part of an intersection.
+ **/
 #ifndef DUNE_GDT_LOCAL_FUNCTIONALS_RESTRICTED_INTEGRALS_HH
 #define DUNE_GDT_LOCAL_FUNCTIONALS_RESTRICTED_INTEGRALS_HH
 
@@ -22,6 +26,10 @@ namespace Dune {
 namespace GDT {
 
 
+/**
+ * \brief Local intersection functional given by the quadrature of a local unary intersection integrand, restricted to
+ *        the quadrature points accepted by a user-provided filter.
+ */
 template <class I, size_t r = 1, size_t rC = 1, class R = double, class F = R>
 class LocalIntersectionRestrictedIntegralFunctional : public LocalIntersectionFunctionalInterface<I, r, rC, R, F>
 {
@@ -56,7 +64,7 @@ public:
   {
   }
 
-  LocalIntersectionRestrictedIntegralFunctional(ThisType&& source) = default;
+  LocalIntersectionRestrictedIntegralFunctional(ThisType&& source) noexcept = default;
 
   std::unique_ptr<BaseType> copy() const override final
   {
@@ -84,7 +92,8 @@ public:
     result *= 0;
     // loop over all quadrature points
     const auto integrand_order = integrand_->order(test_basis, param) + over_integrate_;
-    for (const auto& quadrature_point : QuadratureRules<D, d - 1>::rule(intersection.type(), integrand_order)) {
+    const auto quadrature_rule = QuadratureRules<D, d - 1>::rule(intersection.type(), integrand_order);
+    for (const auto& quadrature_point : quadrature_rule) {
       const auto point_in_reference_intersection = quadrature_point.position();
       if (filter_(intersection, point_in_reference_intersection)) {
         // integration factors

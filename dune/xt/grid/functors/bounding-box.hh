@@ -9,6 +9,9 @@
 //   René Fritze     (2018 - 2020)
 //   Tobias Leibner  (2020)
 
+/// \file
+/// \brief Provides the MinMaxCoordinateFunctor that computes the bounding box (coordinate minima and maxima) of a grid.
+
 #ifndef DUNE_XT_GRID_FUNCTORS_BOUNDING_BOX_HH
 #define DUNE_XT_GRID_FUNCTORS_BOUNDING_BOX_HH
 
@@ -67,7 +70,7 @@ public:
   MinMaxCoordinateFunctor()
     : Propagator(this)
     , bounding_box_(
-          std::make_pair(VectorType(std::numeric_limits<D>::max()), VectorType(std::numeric_limits<D>::min())))
+          std::make_pair(VectorType(std::numeric_limits<D>::max()), VectorType(std::numeric_limits<D>::lowest())))
   {
   }
 
@@ -76,7 +79,7 @@ public:
   void prepare() final
   {
     bounding_box_ =
-        std::make_pair(VectorType(std::numeric_limits<D>::max()), VectorType(std::numeric_limits<D>::min()));
+        std::make_pair(VectorType(std::numeric_limits<D>::max()), VectorType(std::numeric_limits<D>::lowest()));
   }
 
   void apply_local(const typename BaseType::ElementType& element) final

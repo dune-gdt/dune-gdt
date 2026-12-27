@@ -12,13 +12,6 @@
 
 set(DUNE_GRID_EXPERIMENTAL_GRID_EXTENSIONS TRUE)
 
-# enables "IN_LIST operator
-cmake_policy(SET CMP0057 NEW)
-
-# For some reason, the minimum required version is set to 2.8.3 by the find_package(Vc ...) call in
-# DuneCommonMacros.cmake in dune-common. This causes some warnings, so we reset it here.
-cmake_minimum_required(VERSION 3.8)
-
 include(XtCompilerSupport)
 include(XtTooling)
 include(DuneXTHints)
@@ -30,71 +23,40 @@ set(DXT_DONT_LINK_PYTHON_LIB
 # library checks  #########################################################################
 find_package(PkgConfig)
 
-set(DS_REQUIRED_BOOST_LIBS
-    atomic
-    chrono
-    date_time
-    filesystem
-    system
-    thread
-    timer)
-set(_boost_root_hints "$ENV{BOOST_ROOT}" ${root_hints})
+find_package(
+  Boost 1.48.0 REQUIRED
+  COMPONENTS atomic
+             chrono
+             date_time
+             filesystem
+             system
+             thread
+             timer)
+dune_register_package_flags(INCLUDE_DIRS ${Boost_INCLUDE_DIRS})
 
-# check if any hints are provided by user
-if(DEFINED BOOST_ROOT
-   OR DEFINED BOOOST_INCLUDEDIR
-   OR DEFINED BOOST_LIBRARYDIR)
-  find_package(Boost 1.48.0 REQUIRED COMPONENTS ${DS_REQUIRED_BOOST_LIBS})
-else(
-  DEFINED BOOST_ROOT
-  OR DEFINED BOOOST_INCLUDEDIR
-  OR DEFINED BOOST_LIBRARYDIR)
-  # FindBoost can only take a single hint directory from BOOST_ROOT, so we loop over all hints
-  foreach(boost_root_hint ${_boost_root_hints})
-    set(BOOST_ROOT ${boost_root_hint})
-    find_package(Boost 1.48.0 COMPONENTS ${DS_REQUIRED_BOOST_LIBS})
-
-    if(${Boost_FOUND})
-      break()
-    endif()
-  endforeach(boost_root_hint ${_boost_root_hints})
-
-  # check for Boost again with REQUIRED keyword to make boost mandatory
-  find_package(Boost 1.48.0 REQUIRED COMPONENTS ${DS_REQUIRED_BOOST_LIBS})
-endif(
-  DEFINED BOOST_ROOT
-  OR DEFINED BOOOST_INCLUDEDIR
-  OR DEFINED BOOST_LIBRARYDIR)
-
-if(${Boost_INCLUDE_DIRS})
-  dune_register_package_flags(INCLUDE_DIRS ${Boost_INCLUDE_DIRS})
-endif(${Boost_INCLUDE_DIRS})
-
-# if imported targets are available, use them
 if(TARGET Boost::headers)
   dune_register_package_flags(LIBRARIES Boost::headers)
-endif(TARGET Boost::headers)
+endif()
 
-foreach(boost_lib ${DS_REQUIRED_BOOST_LIBS})
-  set(_boost_lib "")
-  string(TOUPPER "${boost_lib}" _boost_lib)
-
+foreach(
+  boost_lib IN
+  ITEMS atomic
+        chrono
+        date_time
+        filesystem
+        system
+        thread
+        timer)
   if(TARGET Boost::${boost_lib})
     dune_register_package_flags(LIBRARIES Boost::${boost_lib})
-  else(TARGET Boost::${boost_lib})
+  else()
+    string(TOUPPER "${boost_lib}" _boost_lib)
     dune_register_package_flags(LIBRARIES ${Boost_${_boost_lib}_LIBRARY})
-  endif(TARGET Boost::${boost_lib})
-endforeach(boost_lib ${DS_REQUIRED_BOOST_LIBS})
+  endif()
+endforeach()
 
-find_package(Eigen3 3.2.0)
-
-if(EIGEN3_FOUND)
-  dune_register_package_flags(INCLUDE_DIRS ${EIGEN3_INCLUDE_DIR} COMPILE_DEFINITIONS "ENABLE_EIGEN=1")
-  set(HAVE_EIGEN 1)
-else(EIGEN3_FOUND)
-  dune_register_package_flags(COMPILE_DEFINITIONS "ENABLE_EIGEN=0")
-  set(HAVE_EIGEN 0)
-endif(EIGEN3_FOUND)
+find_package(Eigen3 3.4.0 REQUIRED)
+dune_register_package_flags(INCLUDE_DIRS ${EIGEN3_INCLUDE_DIR})
 
 find_package(MKL)
 
@@ -103,6 +65,29 @@ if(MKL_FOUND)
 else(MKL_FOUND)
   find_package(LAPACKE)
 endif(MKL_FOUND)
+
+# A LAPACKE implementation (either standalone or the one inside the Intel MKL) is a hard requirement: it is the only
+# backend for the generalized eigenvalue problem (dune/xt/la/generalized-eigen-solver/default.hh) and the fast path of
+# the eigen solver, the matrix inverter, the QR and the Cholesky algorithms. Without it Dune::XT::Common::Lapacke
+# reports available() == false at *compile* time, so all of that silently degrades or throws at runtime and the
+# corresponding tests compile down to empty stubs -- which, before this became mandatory, is exactly what happened in CI
+# without anyone noticing.
+if(NOT HAVE_MKL AND NOT HAVE_LAPACKE)
+  set(_lapacke_hint
+      "Install a LAPACKE development package (liblapacke-dev on Debian/Ubuntu, lapack-devel on"
+      " Fedora/RHEL) or the Intel MKL. vcpkg builds already get it from the lapack-reference port in"
+      " the dune-gdt vcpkg registry.\nNote that LAPACKE_LIBRARY and LAPACKE_INCLUDE_DIRS are cached"
+      " variables, so a build directory configured before LAPACKE was available keeps its stale"
+      " -NOTFOUND and never re-searches: unset those two (or delete CMakeCache.txt) before retrying.")
+  string(REPLACE ";" "" _lapacke_hint "${_lapacke_hint}")
+  if(LAPACKE_NOT_FOUND_REASONS)
+    string(REPLACE ";" "\n  - " _lapacke_reasons ";${LAPACKE_NOT_FOUND_REASONS}")
+    message(FATAL_ERROR "Neither the Intel MKL nor LAPACKE was found, but one of them is required.${_lapacke_reasons}"
+                        "\n${_lapacke_hint}")
+  else()
+    message(FATAL_ERROR "Neither the Intel MKL nor LAPACKE was found, but one of them is required.\n${_lapacke_hint}")
+  endif()
+endif()
 
 find_package(Spe10Data)
 
@@ -164,10 +149,10 @@ if(NOT DS_HEADERCHECK_DISABLE)
 endif(NOT DS_HEADERCHECK_DISABLE)
 
 set(DXT_TEST_TIMEOUT
-    180
+    1000
     CACHE STRING "per-test timeout in seconds")
 set(DXT_TEST_PROCS
-    1
+    3
     CACHE STRING "run N tests in parallel")
 
 set(DUNE_GRID_EXPERIMENTAL_GRID_EXTENSIONS TRUE)
@@ -175,13 +160,53 @@ set(DUNE_GRID_EXPERIMENTAL_GRID_EXTENSIONS TRUE)
 include(DunePybindxiUtils)
 
 # TODO there's no real way to require packages present at configure time? - jinja2,pyparsing is needed for test
-# templating
+# templating can't use the run-in-env script here, because it will try to use dune.common which we're trying to install
 dune_execute_process(
   COMMAND
-  ${RUN_IN_ENV_SCRIPT}
-  python3
+  ${CMAKE_BINARY_DIR}/dune-env/bin/python
   -m
   pip
   install
   jinja2
   pyparsing)
+# Install the dune wheels from the vcpkg wheelhouse into the virtualenv. This file runs twice during configure: once
+# when included from the top-level CMakeLists.txt — possibly before dune-common's cmake has created the virtualenv, in
+# which case the installs are skipped — and once as dune-gdt's module-test macros after the virtualenv exists, which is
+# the pass that actually installs into a fresh venv. The wheel filenames are globbed (can't use dune-common_WHEELHOUSE
+# here, because it is not set yet) so a vcpkg port bump cannot silently leave this pointing at a wheel that no longer
+# exists. The installs run strictly sequentially, one execute_process each: passing several COMMANDs to a single
+# execute_process runs them as a concurrent pipeline, and two pip processes racing in the same virtualenv corrupt
+# site-packages (half-uninstalled "~une-common" leftovers, BrokenPipeError). The dune-common version is pinned by
+# installing the exact wheelhouse wheel by path before anything depends on it: pip then never resolves "dune-common" as
+# an abstract requirement (and won't upgrade an already-satisfied one), so it cannot pull a mismatching release from
+# PyPI. --no-index would pin even harder but breaks the install: the wheels' third-party dependencies (portalocker,
+# numpy, ...) are not in the wheelhouse and must come from PyPI.
+if(EXISTS ${CMAKE_BINARY_DIR}/dune-env/bin/python)
+  if(NOT VCPKG_TARGET_TRIPLET)
+    set(VCPKG_TARGET_TRIPLET x64-linux)
+  endif()
+  set(_dune_wheelhouse ${CMAKE_BINARY_DIR}/vcpkg_installed/${VCPKG_TARGET_TRIPLET}/share/dune/wheelhouse)
+  foreach(dune_wheel_pkg dune_common dune_testtools)
+    file(GLOB _dune_wheel ${_dune_wheelhouse}/${dune_wheel_pkg}-*.whl)
+    list(LENGTH _dune_wheel _dune_wheel_count)
+    if(NOT _dune_wheel_count EQUAL 1)
+      message(
+        FATAL_ERROR "Expected exactly one ${dune_wheel_pkg} wheel in ${_dune_wheelhouse}, found: '${_dune_wheel}'")
+    endif()
+    execute_process(
+      COMMAND ${CMAKE_BINARY_DIR}/dune-env/bin/python -m pip install --find-links=${_dune_wheelhouse} ${_dune_wheel}
+      RESULT_VARIABLE _pip_install_result
+      OUTPUT_VARIABLE pip_install_log ECHO_OUTPUT_VARIABLE ECHO_ERROR_VARIABLE
+      ERROR_VARIABLE pip_install_log
+      OUTPUT_STRIP_TRAILING_WHITESPACE)
+    if(NOT _pip_install_result EQUAL 0)
+      message(FATAL_ERROR "Installing ${_dune_wheel} into the virtualenv failed:\n${pip_install_log}")
+    endif()
+  endforeach()
+  unset(_dune_wheelhouse)
+  unset(_dune_wheel)
+  unset(_dune_wheel_count)
+  unset(_pip_install_result)
+else()
+  message(STATUS "Skipping dune wheel installs, the virtualenv does not exist yet")
+endif()

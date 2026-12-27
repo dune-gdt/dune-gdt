@@ -8,6 +8,10 @@
 //   Felix Schindler (2018)
 //   René Fritze     (2018)
 
+/**
+ * \file  advection-fv.hh
+ * \brief Local finite volume operators for advection problems.
+ **/
 #ifndef DUNE_GDT_LOCAL_OPERATORS_ADVECTION_FV_HH
 #define DUNE_GDT_LOCAL_OPERATORS_ADVECTION_FV_HH
 
@@ -66,8 +70,8 @@ public:
   static const typename LocalSourceType::DomainType static_x;
 
   // When using this constructor, source has to be set by a call to with_source before calling apply
-  LocalAdvectionFvCouplingOperator(const NumericalFluxType& numerical_flux,
-                                   const bool source_is_elementwise_constant = false)
+  explicit LocalAdvectionFvCouplingOperator(const NumericalFluxType& numerical_flux,
+                                            const bool source_is_elementwise_constant = false)
     : BaseType(2, numerical_flux.parameter_type())
     , numerical_flux_(numerical_flux.copy())
     , source_is_elementwise_constant_(source_is_elementwise_constant)
@@ -189,6 +193,10 @@ const typename LocalAdvectionFvCouplingOperator<I, SV, SGV, m, SR, RR, IRGV, IRV
     DomainType LocalAdvectionFvCouplingOperator<I, SV, SGV, m, SR, RR, IRGV, IRV, ORR, ORGV, ORV>::static_x;
 
 
+/**
+ * \brief Local finite volume intersection operator treating a boundary intersection via a custom numerical boundary
+ *        flux lambda.
+ */
 template <class I, class SV, class SGV, size_t m = 1, class SF = double, class RF = SF, class RGV = SGV, class RV = SV>
 class LocalAdvectionFvBoundaryTreatmentByCustomNumericalFluxOperator
   : public LocalIntersectionOperatorInterface<I, SV, SGV, m, 1, SF, m, 1, RF, RGV, RV>
@@ -216,7 +224,7 @@ public:
                                         const XT::Common::Parameter& /*param*/)>;
 
   // When using this constructor, source has to be set by a call to with_source before calling apply
-  LocalAdvectionFvBoundaryTreatmentByCustomNumericalFluxOperator(
+  explicit LocalAdvectionFvBoundaryTreatmentByCustomNumericalFluxOperator(
       LambdaType numerical_boundary_flux_lambda,
       const XT::Common::ParameterType& boundary_treatment_param_type = {},
       const bool source_is_elementwise_constant = false)
@@ -315,6 +323,10 @@ private:
 }; // class LocalAdvectionFvBoundaryTreatmentByCustomNumericalFluxOperator
 
 
+/**
+ * \brief Local finite volume intersection operator treating a boundary intersection by extrapolating the outside state
+ *        via a custom lambda and applying a numerical flux.
+ */
 template <class I, class SV, class SGV, size_t m = 1, class SF = double, class RF = SF, class RGV = SGV, class RV = SV>
 class LocalAdvectionFvBoundaryTreatmentByCustomExtrapolationOperator
   : public LocalIntersectionOperatorInterface<I, SV, SGV, m, 1, SF, m, 1, RF, RGV, RV>

@@ -14,17 +14,13 @@
 #include "oswald-interpolation.hh"
 
 
-using Simplicial3dGrids = ::testing::Types<
-#if HAVE_DUNE_ALUGRID
-    ALU_3D_SIMPLEX_CONFORMING,
-    ALU_3D_SIMPLEX_NONCONFORMING
+using Simplicial3dGrids = ::testing::Types<ALU_3D_SIMPLEX_CONFORMING,
+                                           ALU_3D_SIMPLEX_NONCONFORMING
+#if HAVE_DUNE_UGGRID
+                                           ,
+                                           UG_3D
 #endif
-#if HAVE_DUNE_UGGRID || HAVE_UG
-    ,
-    UG_3D
-#endif
-    >;
-
+                                           >;
 
 template <class G>
 using OswaldInterpolationOperator = Dune::GDT::Test::OswaldInterpolationOperatorOnLeafViewTest<G>;

@@ -13,6 +13,8 @@
 
 #include <array>
 #include <thread>
+#include <memory>
+#include <mutex>
 #include <type_traits>
 #include <vector>
 
@@ -112,4 +114,48 @@ GTEST_TEST(ThreadManager, All)
   auto& tm = Dune::XT::Common::threadManager();
   EXPECT_LE(tm.current_threads(), tm.max_threads());
   EXPECT_LT(tm.thread(), tm.current_threads());
+}
+
+
+/// Has a member which hides the mutex of ThreadResultPropagator.
+struct PropagatorWithOwnMutex : public ThreadResultPropagator<PropagatorWithOwnMutex, int>
+{
+  using Propagator = ThreadResultPropagator<PropagatorWithOwnMutex, int>;
+
+  explicit PropagatorWithOwnMutex(const int value)
+    : Propagator(this)
+    , result_(value)
+  {
+  }
+
+  PropagatorWithOwnMutex(const PropagatorWithOwnMutex& other)
+    : Propagator(other)
+    , result_(0)
+  {
+  }
+
+  int result() const
+  {
+    const std::scoped_lock guard(mutex_);
+    return result_;
+  }
+
+  void set_result(const int value)
+  {
+    const std::scoped_lock guard(mutex_);
+    result_ = value;
+  }
+
+private:
+  mutable std::mutex mutex_;
+  int result_;
+}; // struct PropagatorWithOwnMutex
+
+GTEST_TEST(ThreadResultPropagator, works_if_implementation_has_its_own_mutex)
+{
+  PropagatorWithOwnMutex base(1);
+  std::unique_ptr<PropagatorWithOwnMutex> copy(base.copy_imp());
+  copy->set_result(2);
+  copy->finalize_imp();
+  EXPECT_EQ(3, base.result());
 }
