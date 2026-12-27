@@ -66,7 +66,7 @@ public:
   {
     // to detect assembly
     this->append(
-        XT::Common::do_nothing, [](const auto&) { /*apply nothing*/ }, [&](/*finalize*/) { assembled_ = true; });
+        XT::Common::do_nothing, [](const auto&) { /*apply nothing*/ }, [this](/*finalize*/) { assembled_ = true; });
   }
 
   const SourceType& source() const

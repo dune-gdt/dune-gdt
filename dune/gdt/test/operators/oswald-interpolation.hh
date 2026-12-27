@@ -10,6 +10,8 @@
 #ifndef DUNE_GDT_TEST_OPERATORS_OSWALD_INTERPOLATION_HH
 #define DUNE_GDT_TEST_OPERATORS_OSWALD_INTERPOLATION_HH
 
+#include <string>
+
 #include <dune/xt/common/functional.hh>
 #include <dune/xt/common/fvector.hh>
 #include <dune/xt/common/string.hh>
@@ -102,7 +104,15 @@ struct OswaldInterpolationOperatorOnLeafViewTest : public ::testing::Test
                                        new XT::Grid::DirichletBoundary());
   } // ... SetUp(...)
 
-  void fulfills_l2_interpolation_estimate()
+  /**
+   * \brief Compares the norm of the interpolation error on each element (given by the integrand) with the jumps of the
+   *        error, where weighted_jump(intersection_diameter, l2_jump_norm2) defines the contribution of an
+   * intersection.
+   */
+  template <class Integrand, class WeightedJump>
+  void check_interpolation_estimate(const Integrand& integrand,
+                                    const WeightedJump& weighted_jump,
+                                    const std::string& expected_constant_key)
   {
     auto& self = *this;
     OswaldInterpolationOperator<GV> oswald_interpolation{
@@ -112,17 +122,17 @@ struct OswaldInterpolationOperatorOnLeafViewTest : public ::testing::Test
     oswald_interpolation.apply(*self.source, range);
     const auto difference = *self.source - range;
     auto fv_space = make_finite_volume_space(self.space->grid_view());
-    // assemble elementwise L2 norms
-    auto l2_element_indicators = make_discrete_function(fv_space);
+    // assemble elementwise norms
+    auto element_indicators = make_discrete_function(fv_space);
     auto walker = XT::Grid::make_walker(self.space->grid_view());
     walker.append(
         XT::Common::do_nothing,
         [&](const auto& element) {
           auto local_difference = difference.local_function();
           local_difference->bind(element);
-          auto local_indicator = l2_element_indicators.local_discrete_function(element);
-          local_indicator->dofs()[0] += LocalElementIntegralBilinearForm<E>(LocalProductIntegrand<E>())
-                                            .apply2(*local_difference, *local_difference)[0][0];
+          auto local_indicator = element_indicators.local_discrete_function(element);
+          local_indicator->dofs()[0] +=
+              LocalElementIntegralBilinearForm<E>(integrand).apply2(*local_difference, *local_difference)[0][0];
         },
         XT::Common::do_nothing);
     // assemble intersection L2 jump norms, attach to vertices
@@ -161,7 +171,8 @@ struct OswaldInterpolationOperatorOnLeafViewTest : public ::testing::Test
           const auto& inside_reference_element = ReferenceElements<D, d>::general(inside_element.type());
           for (auto&& ii : XT::Common::value_range(inside_reference_element.size(intersection.indexInInside(), 1, d))) {
             const auto vertex_index_inside = inside_reference_element.subEntity(intersection.indexInInside(), 1, ii, d);
-            local_vertex_indicators_inside->dofs()[vertex_index_inside] += intersection_diameter * l2_jump_norm2;
+            local_vertex_indicators_inside->dofs()[vertex_index_inside] +=
+                weighted_jump(intersection_diameter, l2_jump_norm2);
           }
           auto local_vertex_indicators_outside = vertex_indicators.local_discrete_function(outside_element);
           const auto& outside_reference_element = ReferenceElements<D, d>::general(outside_element.type());
@@ -169,7 +180,8 @@ struct OswaldInterpolationOperatorOnLeafViewTest : public ::testing::Test
                XT::Common::value_range(outside_reference_element.size(intersection.indexInOutside(), 1, d))) {
             const auto vertex_index_outside =
                 outside_reference_element.subEntity(intersection.indexInOutside(), 1, ii, d);
-            local_vertex_indicators_outside->dofs()[vertex_index_outside] += intersection_diameter * l2_jump_norm2;
+            local_vertex_indicators_outside->dofs()[vertex_index_outside] +=
+                weighted_jump(intersection_diameter, l2_jump_norm2);
           }
         },
         XT::Common::do_nothing,
@@ -200,7 +212,8 @@ struct OswaldInterpolationOperatorOnLeafViewTest : public ::testing::Test
           const auto& inside_reference_element = ReferenceElements<D, d>::general(inside_element.type());
           for (auto&& ii : XT::Common::value_range(inside_reference_element.size(intersection.indexInInside(), 1, d))) {
             const auto vertex_index_inside = inside_reference_element.subEntity(intersection.indexInInside(), 1, ii, d);
-            local_vertex_indicators_inside->dofs()[vertex_index_inside] += intersection_diameter * l2_jump_norm2;
+            local_vertex_indicators_inside->dofs()[vertex_index_inside] +=
+                weighted_jump(intersection_diameter, l2_jump_norm2);
           }
         },
         XT::Common::do_nothing,
@@ -217,139 +230,30 @@ struct OswaldInterpolationOperatorOnLeafViewTest : public ::testing::Test
         },
         XT::Common::do_nothing);
     walker.walk();
-    // now that we have both, we can compute the first constant from ESV2007, Lemma 3.5
+    // now that we have both, we can compute the constant from ESV2007, Lemma 3.5
     double C = std::numeric_limits<double>::min();
-    for (size_t ii = 0; ii < l2_element_indicators.dofs().vector().size(); ++ii)
-      C = std::max(C, l2_element_indicators.dofs().vector()[ii] / l2_jump_indicators.dofs().vector()[ii]);
-    const auto expected_C = DXTC_TEST_CONFIG_GET("results.constant_from_L2_interpolation_estimate", -1.);
+    for (size_t ii = 0; ii < element_indicators.dofs().vector().size(); ++ii)
+      C = std::max(C, element_indicators.dofs().vector()[ii] / l2_jump_indicators.dofs().vector()[ii]);
+    const auto expected_C = DXTC_TEST_CONFIG_GET(expected_constant_key, -1.);
     EXPECT_DOUBLE_EQ(expected_C, C) << "XT::Common::Test::get_unique_test_name() = '"
                                     << XT::Common::Test::get_unique_test_name() << "'";
-  } // ... fulfills_l2_interpolation_estimate(...)
+  } // ... check_interpolation_estimate(...)
+
+  void fulfills_l2_interpolation_estimate()
+  {
+    check_interpolation_estimate(
+        LocalProductIntegrand<E>(),
+        [](const auto& diameter, const auto& jump_norm2) { return diameter * jump_norm2; },
+        "results.constant_from_L2_interpolation_estimate");
+  }
 
   void fulfills_h1_interpolation_estimate()
   {
-    auto& self = *this;
-    OswaldInterpolationOperator<GV> oswald_interpolation{
-        self.grid_provider->leaf_view(), *self.space, *self.boundary_info};
-    oswald_interpolation.assemble();
-    auto range = make_discrete_function<V>(*self.space);
-    oswald_interpolation.apply(*self.source, range);
-    const auto difference = *self.source - range;
-    auto fv_space = make_finite_volume_space(self.space->grid_view());
-    // assemble elementwise H1 semi norms
-    auto h1_element_indicators = make_discrete_function(fv_space);
-    auto walker = XT::Grid::make_walker(self.space->grid_view());
-    walker.append(
-        XT::Common::do_nothing,
-        [&](const auto& element) {
-          auto local_difference = difference.local_function();
-          local_difference->bind(element);
-          auto local_indicator = h1_element_indicators.local_discrete_function(element);
-          local_indicator->dofs()[0] += LocalElementIntegralBilinearForm<E>(LocalLaplaceIntegrand<E>(1.))
-                                            .apply2(*local_difference, *local_difference)[0][0];
-        },
-        XT::Common::do_nothing);
-    // assemble intersection L2 jump norms, attach to vertices (code is nearly identycal to
-    // fulfills_l2_interpolation_estimate(), except for the power of the intersection_diameter)
-    auto cg_space = make_continuous_lagrange_space(self.space->grid_view(), 1);
-    auto vertex_indicators = make_discrete_function(cg_space);
-    walker.append(
-        XT::Common::do_nothing,
-        [&](const auto& intersection, const auto& inside_element, const auto& outside_element) {
-          // localize data functions
-          DUNE_THROW_IF(!intersection.conforming(), Exceptions::operator_error, "Not implemented yet!");
-          auto difference_inside = difference.local_function();
-          difference_inside->bind(inside_element);
-          auto difference_outside = difference.local_function();
-          difference_outside->bind(outside_element);
-          const auto intersection_diameter =
-              (d > 1) ? XT::Grid::diameter(intersection)
-                      : (std::min(XT::Grid::diameter(inside_element), XT::Grid::diameter(outside_element)));
-          // compute L2 jump norm
-          const auto l2_jump_norm2 = XT::Grid::intersection_integral<I>(
-              intersection,
-              /*function=*/
-              [&](const auto& point_in_reference_intersection) {
-                const auto point_in_inside_reference_element =
-                    intersection.geometryInInside().global(point_in_reference_intersection);
-                const auto point_in_outside_reference_element =
-                    intersection.geometryInOutside().global(point_in_reference_intersection);
-                const auto inside_values = difference_inside->evaluate_set(point_in_inside_reference_element);
-                const auto outside_values = difference_outside->evaluate_set(point_in_outside_reference_element);
-                assert(inside_values.size() == 1);
-                assert(outside_values.size() == 1);
-                return std::pow(inside_values[0] - outside_values[0], 2);
-              },
-              /*order=*/2 * std::max(difference_inside->order(), difference_outside->order()));
-          // associate intersection corners with global vertex IDs
-          auto local_vertex_indicators_inside = vertex_indicators.local_discrete_function(inside_element);
-          const auto& inside_reference_element = ReferenceElements<D, d>::general(inside_element.type());
-          for (auto&& ii : XT::Common::value_range(inside_reference_element.size(intersection.indexInInside(), 1, d))) {
-            const auto vertex_index_inside = inside_reference_element.subEntity(intersection.indexInInside(), 1, ii, d);
-            local_vertex_indicators_inside->dofs()[vertex_index_inside] += l2_jump_norm2 / intersection_diameter;
-          }
-          auto local_vertex_indicators_outside = vertex_indicators.local_discrete_function(outside_element);
-          const auto& outside_reference_element = ReferenceElements<D, d>::general(outside_element.type());
-          for (auto&& ii :
-               XT::Common::value_range(outside_reference_element.size(intersection.indexInOutside(), 1, d))) {
-            const auto vertex_index_outside =
-                outside_reference_element.subEntity(intersection.indexInOutside(), 1, ii, d);
-            local_vertex_indicators_outside->dofs()[vertex_index_outside] += l2_jump_norm2 / intersection_diameter;
-          }
-        },
-        XT::Common::do_nothing,
-        XT::Grid::ApplyOn::InnerIntersectionsOnce<GV>());
-    walker.append(
-        XT::Common::do_nothing,
-        [&](const auto& intersection, const auto& inside_element, const auto& /*outside_element*/) {
-          // localize data functions
-          DUNE_THROW_IF(!intersection.conforming(), Exceptions::operator_error, "Not implemented yet!");
-          auto difference_inside = difference.local_function();
-          difference_inside->bind(inside_element);
-          const auto intersection_diameter =
-              (d > 1) ? XT::Grid::diameter(intersection) : XT::Grid::diameter(inside_element);
-          // compute L2 jump norm
-          const auto l2_jump_norm2 = XT::Grid::intersection_integral<I>(
-              intersection,
-              /*function=*/
-              [&](const auto& point_in_reference_intersection) {
-                const auto point_in_inside_reference_element =
-                    intersection.geometryInInside().global(point_in_reference_intersection);
-                const auto inside_values = difference_inside->evaluate_set(point_in_inside_reference_element);
-                assert(inside_values.size() == 1);
-                return std::pow(inside_values[0], 2);
-              },
-              /*order=*/2 * difference_inside->order());
-          // associate intersection corners with global vertex IDs
-          auto local_vertex_indicators_inside = vertex_indicators.local_discrete_function(inside_element);
-          const auto& inside_reference_element = ReferenceElements<D, d>::general(inside_element.type());
-          for (auto&& ii : XT::Common::value_range(inside_reference_element.size(intersection.indexInInside(), 1, d))) {
-            const auto vertex_index_inside = inside_reference_element.subEntity(intersection.indexInInside(), 1, ii, d);
-            local_vertex_indicators_inside->dofs()[vertex_index_inside] += l2_jump_norm2 / intersection_diameter;
-          }
-        },
-        XT::Common::do_nothing,
-        XT::Grid::ApplyOn::CustomBoundaryIntersections<GV>(*self.boundary_info, new XT::Grid::DirichletBoundary()));
-    walker.walk();
-    // collect jump norms to an element indicator
-    auto l2_jump_indicators = make_discrete_function(fv_space);
-    walker.append(
-        XT::Common::do_nothing,
-        [&](const auto& element) {
-          auto local_indicator = l2_jump_indicators.local_discrete_function(element);
-          for (auto&& global_index : cg_space.mapper().global_indices(element))
-            local_indicator->dofs()[0] += vertex_indicators.dofs().vector()[global_index];
-        },
-        XT::Common::do_nothing);
-    walker.walk();
-    // now that we have both, we can compute the second constant from ESV2007, Lemma 3.5
-    double C = std::numeric_limits<double>::min();
-    for (size_t ii = 0; ii < h1_element_indicators.dofs().vector().size(); ++ii)
-      C = std::max(C, h1_element_indicators.dofs().vector()[ii] / l2_jump_indicators.dofs().vector()[ii]);
-    const auto expected_C = DXTC_TEST_CONFIG_GET("results.constant_from_H1_interpolation_estimate", -1.);
-    EXPECT_DOUBLE_EQ(expected_C, C) << "XT::Common::Test::get_unique_test_name() = '"
-                                    << XT::Common::Test::get_unique_test_name() << "'";
-  } // ... fulfills_h1_interpolation_estimate(...)
+    check_interpolation_estimate(
+        LocalLaplaceIntegrand<E>(1.),
+        [](const auto& diameter, const auto& jump_norm2) { return jump_norm2 / diameter; },
+        "results.constant_from_H1_interpolation_estimate");
+  }
 }; // struct OswaldInterpolationOperatorOnLeafViewTest
 
 

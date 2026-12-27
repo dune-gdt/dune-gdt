@@ -209,7 +209,7 @@ private:
       sign_ *= -1;
     }
 
-    void operator()(const field_type&, int, int)
+    void operator()(const field_type&, int, int) const
     {
       // elimination steps do not change the sign
     }
