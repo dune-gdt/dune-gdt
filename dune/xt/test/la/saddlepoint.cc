@@ -200,6 +200,16 @@ TEST_P(SaddlePointSolverPostCheckTest, own_option_checks_the_whole_system)
   EXPECT_THROW(solver.apply(data_.f_, data_.g_, u_, p_, opts), CheckFailed);
 }
 
+TEST_P(SaddlePointSolverPostCheckTest, check_uses_the_original_right_hand_side)
+{
+  const Solver solver(data_.A_, data_.B_, data_.B_, data_.C_);
+  auto opts = Solver::options(GetParam());
+  opts["post_check_solves_system"] = "1e-8";
+  // the solution overwrites the right hand side
+  auto f_and_u = data_.f_;
+  EXPECT_NO_THROW(solver.apply(f_and_u, data_.g_, f_and_u, p_, opts));
+}
+
 TEST_P(SaddlePointSolverPostCheckTest, inner_solver_options_are_used_for_all_solves)
 {
   // B = 0 and C = -I, so the Schur complement is the identity and does not contain any solve with A
