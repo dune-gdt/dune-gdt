@@ -53,7 +53,10 @@ struct GridProviderBase : public testing::Test
   template <class G>
   struct Helper<G, false>
   {
-    static void check_visualize(const G& /*grid_provider*/) {}
+    static void check_visualize(const G& /*grid_provider*/)
+    {
+      // only grids of dimension less than 4 can be visualized
+    }
   };
 
   static void check_visualize(const GridProviderType& grid_provider)

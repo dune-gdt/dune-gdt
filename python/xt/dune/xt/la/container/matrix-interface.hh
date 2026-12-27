@@ -56,6 +56,7 @@ struct addbind_Matrix<T, true>
   template <class S, class C>
   static void ctor(C& /*c*/)
   {
+    // sparse matrices are not constructible from a size and a value alone, they require a pattern
   }
 };
 

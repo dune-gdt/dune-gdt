@@ -21,6 +21,7 @@
 #include <dune/grid/common/rangegenerators.hh>
 
 #include <dune/xt/common/float_cmp.hh>
+#include <dune/xt/common/functional.hh>
 #include <dune/xt/common/string.hh>
 #include <dune/xt/common/timedlogging.hh>
 #include <dune/xt/la/container/common/vector/dense.hh>
@@ -57,7 +58,8 @@ V compute_local_l2_norms(const XT::Functions::GridFunctionInterface<E>& func, co
   auto df = GDT::make_discrete_function<V>(fv_space);
   // compute local L^2 products
   auto walker = XT::Grid::make_walker(grid_view);
-  walker.append(/*prepare nothing*/ []() {},
+  walker.append(/*prepare nothing*/
+                XT::Common::do_nothing,
                 /*apply local*/
                 [&](const auto& element) {
                   auto local_func = func.local_function();
@@ -69,7 +71,7 @@ V compute_local_l2_norms(const XT::Functions::GridFunctionInterface<E>& func, co
                   // store in entry for this element (we keep them unsquared, makes for easier computation of total)
                   df.local_discrete_function(element)->dofs()[0] = std::sqrt(element_l2_error2);
                 },
-                /*finalize*/ []() {});
+                /*finalize*/ XT::Common::do_nothing);
   walker.walk(/*thread_parallel=*/true);
   return df.dofs().vector();
 } // ... compute_local_l2_norms(...)

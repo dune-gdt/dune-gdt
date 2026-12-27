@@ -108,7 +108,10 @@ struct LocalIntersectionFunctionalInterface_for_all_grids
 template <>
 struct LocalIntersectionFunctionalInterface_for_all_grids<Dune::XT::Common::tuple_null_type>
 {
-  static void bind(pybind11::module& /*m*/) {}
+  static void bind(pybind11::module& /*m*/)
+  {
+    // recursion base case: nothing left to bind
+  }
 };
 
 

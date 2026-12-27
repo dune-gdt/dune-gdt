@@ -194,6 +194,7 @@ public:
                             const VectorType& /*u*/,
                             const XT::Common::Parameter& /*param*/) override final
   {
+    // nothing to compute, the reconstruction is done in ordinary coordinates
   }
 
   void compute_eigenvectors_impl(const E& /*entity*/,
@@ -201,6 +202,7 @@ public:
                                  const VectorType& /*u*/,
                                  const XT::Common::Parameter& /*param*/) override final
   {
+    // nothing to compute, the reconstruction is done in ordinary coordinates
   }
 
   const MatrixType& eigenvectors(const size_t /*dd*/) const override final

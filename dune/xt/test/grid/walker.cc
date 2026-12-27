@@ -11,6 +11,7 @@
 
 #include <dune/xt/test/main.hxx>
 
+#include <dune/xt/common/functional.hh>
 #include <dune/xt/common/logstreams.hh>
 
 #include <dune/xt/grid/gridprovider/cube.hh>
@@ -52,9 +53,12 @@ struct GridWalkerTest : public ::testing::Test
     const auto num_elements = gv.size(0);
     atomic<size_t> count(0);
     atomic<size_t> intersection_count(0);
-    auto counter = GenericElementFunctor<GridLayerType>([] {}, [&count](const EntityType&) { count++; }, [] {});
+    auto counter =
+        GenericElementFunctor<GridLayerType>(do_nothing, [&count](const EntityType&) { count++; }, do_nothing);
     auto intersection_counter = GenericIntersectionFunctor<GridLayerType>(
-        [] {}, [&](const IntersectionType&, const EntityType&, const EntityType&) { intersection_count++; }, [] {});
+        do_nothing,
+        [&](const IntersectionType&, const EntityType&, const EntityType&) { intersection_count++; },
+        do_nothing);
     auto test1 = [&] {
       walker.append(counter);
       walker.walk(false);
@@ -91,9 +95,9 @@ struct GridWalkerTest : public ::testing::Test
     size_t filter_count = 0, all_count = 0;
     auto boundaries = [=](const GridLayerType&, const IntersectionType& inter) { return inter.boundary(); };
     auto filter_counter = GenericIntersectionFunctor<GridLayerType>(
-        [] {}, [&](const IntersectionType&, const EntityType&, const EntityType&) { filter_count++; }, [] {});
+        do_nothing, [&](const IntersectionType&, const EntityType&, const EntityType&) { filter_count++; }, do_nothing);
     auto all_counter = GenericIntersectionFunctor<GridLayerType>(
-        [] {}, [&](const IntersectionType&, const EntityType&, const EntityType&) { all_count++; }, [] {});
+        do_nothing, [&](const IntersectionType&, const EntityType&, const EntityType&) { all_count++; }, do_nothing);
 
     ApplyOn::GenericFilteredIntersections<GridLayerType> on_filter_boundaries{boundaries};
     ApplyOn::BoundaryIntersections<GridLayerType> on_all_boundaries{};
@@ -109,12 +113,15 @@ struct GridWalkerTest : public ::testing::Test
     Walker<GridLayerType> walker(gv);
 
     size_t filter_count = 0, all_count = 0, inner_count = 0, inner_set_count = 0;
-    auto filter_counter = GenericElementFunctor<GridLayerType>([] {}, [&](const auto&) { filter_count++; }, [] {});
+    auto filter_counter =
+        GenericElementFunctor<GridLayerType>(do_nothing, [&](const auto&) { filter_count++; }, do_nothing);
     auto inner_filter_counter =
-        GenericElementFunctor<GridLayerType>([] {}, [&](const auto&) { inner_set_count++; }, [] {});
-    auto all_counter = GenericElementFunctor<GridLayerType>([] {}, [&](const auto&) { all_count++; }, [] {});
+        GenericElementFunctor<GridLayerType>(do_nothing, [&](const auto&) { inner_set_count++; }, do_nothing);
+    auto all_counter = GenericElementFunctor<GridLayerType>(do_nothing, [&](const auto&) { all_count++; }, do_nothing);
     auto inner_counter = GenericElementFunctor<GridLayerType>(
-        [] {}, [&](const auto& e) { inner_count += e.partitionType() == Dune::PartitionType::InteriorEntity; }, [] {});
+        do_nothing,
+        [&](const auto& e) { inner_count += e.partitionType() == Dune::PartitionType::InteriorEntity; },
+        do_nothing);
 
     ApplyOn::PartitionSetElements<GridLayerType, Dune::Partitions::Interior> on_interior_partitionset{};
     ApplyOn::PartitionSetElements<GridLayerType, Dune::Partitions::All> on_all_partitionset{};
@@ -134,8 +141,10 @@ struct GridWalkerTest : public ::testing::Test
     Walker<GridLayerType> walker(gv);
 
     size_t all_count = 0, inner_count = 0;
-    auto all_set_counter = GenericElementFunctor<GridLayerType>([] {}, [&](const auto&) { all_count++; }, [] {});
-    auto inner_set_counter = GenericElementFunctor<GridLayerType>([] {}, [&](const auto&) { inner_count++; }, [] {});
+    auto all_set_counter =
+        GenericElementFunctor<GridLayerType>(do_nothing, [&](const auto&) { all_count++; }, do_nothing);
+    auto inner_set_counter =
+        GenericElementFunctor<GridLayerType>(do_nothing, [&](const auto&) { inner_count++; }, do_nothing);
     ApplyOn::PartitionSetElements<GridLayerType, Dune::Partitions::Interior> on_interior_partitionset{};
     ApplyOn::PartitionSetElements<GridLayerType, Dune::Partitions::All> on_all_partitionset{};
     walker.append(inner_set_counter, on_interior_partitionset);
@@ -171,7 +180,7 @@ struct GridWalkerTest : public ::testing::Test
 
     std::atomic<size_t> filter_count{0};
     auto filter_counter = GenericIntersectionFunctor<GridLayerType>(
-        [] {}, [&](const IntersectionType&, const EntityType&, const EntityType&) { filter_count++; }, [] {});
+        do_nothing, [&](const IntersectionType&, const EntityType&, const EntityType&) { filter_count++; }, do_nothing);
     const auto info = make_alldirichlet_boundaryinfo(gv);
     BoundaryDetectorFunctor<GridLayerType> detector(*info, new DirichletBoundary());
 
@@ -194,8 +203,8 @@ struct GridWalkerTest : public ::testing::Test
     Walker<GridLayerType> inner_walker(gv);
     // This functor is restricted to some elements of the grid view.
     size_t num_elements_applied = 0;
-    auto functor =
-        GenericElementFunctor<GridLayerType>([] {}, [&](const auto& /*element*/) { ++num_elements_applied; }, [] {});
+    auto functor = GenericElementFunctor<GridLayerType>(
+        do_nothing, [&](const auto& /*element*/) { ++num_elements_applied; }, do_nothing);
     inner_walker.append(functor,
                         ApplyOn::GenericFilteredElements<GridLayerType>([](const auto& grid_view, const auto& element) {
                           return grid_view.indexSet().index(element) < grid_view.indexSet().size(0) / 2;

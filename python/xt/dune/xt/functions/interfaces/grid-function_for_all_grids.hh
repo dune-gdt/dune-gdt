@@ -104,7 +104,10 @@ struct GridFunctionInterface_for_all_grids
     template <bool a>
     struct fraction_helper<false, a>
     {
-      static void addbind(pybind11::module& /*m*/) {}
+      static void addbind(pybind11::module& /*m*/)
+      {
+        // only scalar functions can be a denominator
+      }
     };
 
     static void bind_interface(pybind11::module& m)
@@ -136,9 +139,15 @@ struct GridFunctionInterface_for_all_grids
   template <size_t r>
   struct for_all_rC<r, Dune::XT::Common::tuple_null_type>
   {
-    static void bind_interface(pybind11::module& /*m*/) {}
+    static void bind_interface(pybind11::module& /*m*/)
+    {
+      // recursion base case: nothing left to bind
+    }
 
-    static void bind_combined(pybind11::module& /*m*/) {}
+    static void bind_combined(pybind11::module& /*m*/)
+    {
+      // recursion base case: nothing left to bind
+    }
   };
 
 
@@ -165,9 +174,15 @@ struct GridFunctionInterface_for_all_grids
   template <bool a>
   struct for_all_r_and_rC<Dune::XT::Common::tuple_null_type, a>
   {
-    static void bind_interface(pybind11::module& /*m*/) {}
+    static void bind_interface(pybind11::module& /*m*/)
+    {
+      // recursion base case: nothing left to bind
+    }
 
-    static void bind_combined(pybind11::module& /*m*/) {}
+    static void bind_combined(pybind11::module& /*m*/)
+    {
+      // recursion base case: nothing left to bind
+    }
   };
 
   static void bind_interface(pybind11::module& m)
@@ -188,9 +203,15 @@ struct GridFunctionInterface_for_all_grids
 template <>
 struct GridFunctionInterface_for_all_grids<Dune::XT::Common::tuple_null_type>
 {
-  static void bind_interface(pybind11::module& /*m*/) {}
+  static void bind_interface(pybind11::module& /*m*/)
+  {
+    // recursion base case: nothing left to bind
+  }
 
-  static void bind_combined(pybind11::module& /*m*/) {}
+  static void bind_combined(pybind11::module& /*m*/)
+  {
+    // recursion base case: nothing left to bind
+  }
 };
 
 

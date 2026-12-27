@@ -10,6 +10,7 @@
 #ifndef DUNE_GDT_TEST_OPERATORS_OSWALD_INTERPOLATION_HH
 #define DUNE_GDT_TEST_OPERATORS_OSWALD_INTERPOLATION_HH
 
+#include <dune/xt/common/functional.hh>
 #include <dune/xt/common/fvector.hh>
 #include <dune/xt/common/string.hh>
 #include <gtest/gtest.h>
@@ -114,20 +115,21 @@ struct OswaldInterpolationOperatorOnLeafViewTest : public ::testing::Test
     // assemble elementwise L2 norms
     auto l2_element_indicators = make_discrete_function(fv_space);
     auto walker = XT::Grid::make_walker(self.space->grid_view());
-    walker.append([]() {},
-                  [&](const auto& element) {
-                    auto local_difference = difference.local_function();
-                    local_difference->bind(element);
-                    auto local_indicator = l2_element_indicators.local_discrete_function(element);
-                    local_indicator->dofs()[0] += LocalElementIntegralBilinearForm<E>(LocalProductIntegrand<E>())
-                                                      .apply2(*local_difference, *local_difference)[0][0];
-                  },
-                  []() {});
+    walker.append(
+        XT::Common::do_nothing,
+        [&](const auto& element) {
+          auto local_difference = difference.local_function();
+          local_difference->bind(element);
+          auto local_indicator = l2_element_indicators.local_discrete_function(element);
+          local_indicator->dofs()[0] += LocalElementIntegralBilinearForm<E>(LocalProductIntegrand<E>())
+                                            .apply2(*local_difference, *local_difference)[0][0];
+        },
+        XT::Common::do_nothing);
     // assemble intersection L2 jump norms, attach to vertices
     auto cg_space = make_continuous_lagrange_space(self.space->grid_view(), 1);
     auto vertex_indicators = make_discrete_function(cg_space);
     walker.append(
-        [](/*prepare nothing*/) {},
+        XT::Common::do_nothing,
         [&](const auto& intersection, const auto& inside_element, const auto& outside_element) {
           // localize data functions
           DUNE_THROW_IF(!intersection.conforming(), Exceptions::operator_error, "Not implemented yet!");
@@ -170,10 +172,10 @@ struct OswaldInterpolationOperatorOnLeafViewTest : public ::testing::Test
             local_vertex_indicators_outside->dofs()[vertex_index_outside] += intersection_diameter * l2_jump_norm2;
           }
         },
-        [](/*finalize nothing*/) {},
+        XT::Common::do_nothing,
         XT::Grid::ApplyOn::InnerIntersectionsOnce<GV>());
     walker.append(
-        [](/*prepare nothing*/) {},
+        XT::Common::do_nothing,
         [&](const auto& intersection, const auto& inside_element, const auto& /*outside_element*/) {
           // localize data functions
           DUNE_THROW_IF(!intersection.conforming(), Exceptions::operator_error, "Not implemented yet!");
@@ -201,18 +203,19 @@ struct OswaldInterpolationOperatorOnLeafViewTest : public ::testing::Test
             local_vertex_indicators_inside->dofs()[vertex_index_inside] += intersection_diameter * l2_jump_norm2;
           }
         },
-        [](/*finalize nothing*/) {},
+        XT::Common::do_nothing,
         XT::Grid::ApplyOn::CustomBoundaryIntersections<GV>(*self.boundary_info, new XT::Grid::DirichletBoundary()));
     walker.walk();
     // collect jump norms to an element indicator
     auto l2_jump_indicators = make_discrete_function(fv_space);
-    walker.append([](/*prepare nothing*/) {},
-                  [&](const auto& element) {
-                    auto local_indicator = l2_jump_indicators.local_discrete_function(element);
-                    for (auto&& global_index : cg_space.mapper().global_indices(element))
-                      local_indicator->dofs()[0] += vertex_indicators.dofs().vector()[global_index];
-                  },
-                  [](/*finalize nothing*/) {});
+    walker.append(
+        XT::Common::do_nothing,
+        [&](const auto& element) {
+          auto local_indicator = l2_jump_indicators.local_discrete_function(element);
+          for (auto&& global_index : cg_space.mapper().global_indices(element))
+            local_indicator->dofs()[0] += vertex_indicators.dofs().vector()[global_index];
+        },
+        XT::Common::do_nothing);
     walker.walk();
     // now that we have both, we can compute the first constant from ESV2007, Lemma 3.5
     double C = std::numeric_limits<double>::min();
@@ -236,21 +239,22 @@ struct OswaldInterpolationOperatorOnLeafViewTest : public ::testing::Test
     // assemble elementwise H1 semi norms
     auto h1_element_indicators = make_discrete_function(fv_space);
     auto walker = XT::Grid::make_walker(self.space->grid_view());
-    walker.append([]() {},
-                  [&](const auto& element) {
-                    auto local_difference = difference.local_function();
-                    local_difference->bind(element);
-                    auto local_indicator = h1_element_indicators.local_discrete_function(element);
-                    local_indicator->dofs()[0] += LocalElementIntegralBilinearForm<E>(LocalLaplaceIntegrand<E>(1.))
-                                                      .apply2(*local_difference, *local_difference)[0][0];
-                  },
-                  []() {});
+    walker.append(
+        XT::Common::do_nothing,
+        [&](const auto& element) {
+          auto local_difference = difference.local_function();
+          local_difference->bind(element);
+          auto local_indicator = h1_element_indicators.local_discrete_function(element);
+          local_indicator->dofs()[0] += LocalElementIntegralBilinearForm<E>(LocalLaplaceIntegrand<E>(1.))
+                                            .apply2(*local_difference, *local_difference)[0][0];
+        },
+        XT::Common::do_nothing);
     // assemble intersection L2 jump norms, attach to vertices (code is nearly identycal to
     // fulfills_l2_interpolation_estimate(), except for the power of the intersection_diameter)
     auto cg_space = make_continuous_lagrange_space(self.space->grid_view(), 1);
     auto vertex_indicators = make_discrete_function(cg_space);
     walker.append(
-        [](/*prepare nothing*/) {},
+        XT::Common::do_nothing,
         [&](const auto& intersection, const auto& inside_element, const auto& outside_element) {
           // localize data functions
           DUNE_THROW_IF(!intersection.conforming(), Exceptions::operator_error, "Not implemented yet!");
@@ -293,10 +297,10 @@ struct OswaldInterpolationOperatorOnLeafViewTest : public ::testing::Test
             local_vertex_indicators_outside->dofs()[vertex_index_outside] += l2_jump_norm2 / intersection_diameter;
           }
         },
-        [](/*finalize nothing*/) {},
+        XT::Common::do_nothing,
         XT::Grid::ApplyOn::InnerIntersectionsOnce<GV>());
     walker.append(
-        [](/*prepare nothing*/) {},
+        XT::Common::do_nothing,
         [&](const auto& intersection, const auto& inside_element, const auto& /*outside_element*/) {
           // localize data functions
           DUNE_THROW_IF(!intersection.conforming(), Exceptions::operator_error, "Not implemented yet!");
@@ -324,18 +328,19 @@ struct OswaldInterpolationOperatorOnLeafViewTest : public ::testing::Test
             local_vertex_indicators_inside->dofs()[vertex_index_inside] += l2_jump_norm2 / intersection_diameter;
           }
         },
-        [](/*finalize nothing*/) {},
+        XT::Common::do_nothing,
         XT::Grid::ApplyOn::CustomBoundaryIntersections<GV>(*self.boundary_info, new XT::Grid::DirichletBoundary()));
     walker.walk();
     // collect jump norms to an element indicator
     auto l2_jump_indicators = make_discrete_function(fv_space);
-    walker.append([](/*prepare nothing*/) {},
-                  [&](const auto& element) {
-                    auto local_indicator = l2_jump_indicators.local_discrete_function(element);
-                    for (auto&& global_index : cg_space.mapper().global_indices(element))
-                      local_indicator->dofs()[0] += vertex_indicators.dofs().vector()[global_index];
-                  },
-                  [](/*finalize nothing*/) {});
+    walker.append(
+        XT::Common::do_nothing,
+        [&](const auto& element) {
+          auto local_indicator = l2_jump_indicators.local_discrete_function(element);
+          for (auto&& global_index : cg_space.mapper().global_indices(element))
+            local_indicator->dofs()[0] += vertex_indicators.dofs().vector()[global_index];
+        },
+        XT::Common::do_nothing);
     walker.walk();
     // now that we have both, we can compute the second constant from ESV2007, Lemma 3.5
     double C = std::numeric_limits<double>::min();

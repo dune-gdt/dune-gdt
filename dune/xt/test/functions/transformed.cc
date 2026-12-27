@@ -15,6 +15,7 @@
 
 #include <dune/geometry/quadraturerules.hh>
 
+#include <dune/xt/common/functional.hh>
 #include <dune/xt/grid/grids.hh>
 #include <dune/xt/grid/gridprovider/cube.hh>
 
@@ -54,7 +55,7 @@ struct TransformedGridFunctionTest : public ::testing::Test
     : grid_(XT::Grid::make_cube_grid<GridType>(0., 1., 4))
     , source_(/*order=*/
               1,
-              /*post_bind=*/[](const ElementType&) {},
+              /*post_bind=*/XT::Common::do_nothing,
               // scalar source function u(x) = x[0] + x[1] (in local coordinates of each element)
               /*evaluate=*/
               [](const auto& xx, const auto& /*param*/) {

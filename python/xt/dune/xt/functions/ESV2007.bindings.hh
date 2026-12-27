@@ -108,7 +108,10 @@ class CutoffFunction
   template <bool anything>
   struct helper<false, anything>
   {
-    static void bind(pybind11::module& /*m*/) {}
+    static void bind(pybind11::module& /*m*/)
+    {
+      // recursion base case: nothing left to bind
+    }
   };
 
 public:

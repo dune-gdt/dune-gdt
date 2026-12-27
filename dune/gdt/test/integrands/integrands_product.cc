@@ -9,6 +9,8 @@
 
 #include <dune/xt/test/main.hxx> // <- this one has to come first (includes the config.h)!
 
+#include <dune/xt/common/functional.hh>
+
 #include <dune/gdt/local/integrands/product.hh>
 
 #include <dune/gdt/test/integrands/integrands.hh>
@@ -37,7 +39,7 @@ struct ProductIntegrandTest : public IntegrandTest<G>
     [[maybe_unused]] ScalarIntegrandType scalar_integrand1;
     [[maybe_unused]] ScalarIntegrandType scalar_integrand2(1.);
     const XT::Functions::GenericGridFunction<E, 1> scalar_grid_function(
-        2, [](const E&) {}, [](const DomainType& x, const XT::Common::Parameter&) { return x[0] * x[1]; });
+        2, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) { return x[0] * x[1]; });
     [[maybe_unused]] ScalarIntegrandType scalar_integrand3(scalar_grid_function);
     const XT::Functions::GenericFunction<d, 1> scalar_function(
         2, [](const DomainType& x, const XT::Common::Parameter&) { return x[0] * x[1]; });
@@ -47,16 +49,16 @@ struct ProductIntegrandTest : public IntegrandTest<G>
     [[maybe_unused]] VectorIntegrandType vector_integrand3(scalar_grid_function);
     [[maybe_unused]] VectorIntegrandType vector_integrand4(scalar_function);
     const XT::Functions::GenericGridFunction<E, 2, 2> matrix_grid_function(
-        1,
-        [](const E&) {},
-        [](const DomainType& x, const XT::Common::Parameter&) { return VectorJacobianType{{x[0], x[1]}, {1., 2.}}; });
+        1, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) {
+          return VectorJacobianType{{x[0], x[1]}, {1., 2.}};
+        });
     [[maybe_unused]] VectorIntegrandType vector_integrand5(matrix_grid_function);
   }
 
   void evaluates_correctly_for_scalar_bases()
   {
     const XT::Functions::GenericGridFunction<E, 1> scalar_inducing_function(
-        2, [](const E&) {}, [](const DomainType& x, const XT::Common::Parameter&) { return x[0] * x[1]; });
+        2, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) { return x[0] * x[1]; });
     ScalarIntegrandType scalar_integrand(scalar_inducing_function);
     const auto element = *(grid_provider_->leaf_view().template begin<0>());
     scalar_integrand.bind(element);
@@ -76,9 +78,9 @@ struct ProductIntegrandTest : public IntegrandTest<G>
   void evaluates_correctly_for_vector_bases()
   {
     const XT::Functions::GenericGridFunction<E, 2, 2> inducing_function(
-        1,
-        [](const E&) {},
-        [](const DomainType& x, const XT::Common::Parameter&) { return VectorJacobianType{{x[0], x[1]}, {1., 2.}}; });
+        1, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) {
+          return VectorJacobianType{{x[0], x[1]}, {1., 2.}};
+        });
     VectorIntegrandType integrand(inducing_function);
     const auto element = *(grid_provider_->leaf_view().template begin<0>());
     integrand.bind(element);

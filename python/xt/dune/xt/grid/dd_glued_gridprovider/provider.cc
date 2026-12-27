@@ -298,7 +298,10 @@ struct GluedGridProvider_for_all_available_grids
 template <>
 struct GluedGridProvider_for_all_available_grids<Dune::XT::Common::tuple_null_type>
 {
-  static void bind(pybind11::module& /*m*/) {}
+  static void bind(pybind11::module& /*m*/)
+  {
+    // recursion base case: nothing left to bind
+  }
 };
 
 
@@ -317,7 +320,10 @@ struct CouplingGridProvider_for_all_available_grids
 template <>
 struct CouplingGridProvider_for_all_available_grids<Dune::XT::Common::tuple_null_type>
 {
-  static void bind(pybind11::module& /*m*/) {}
+  static void bind(pybind11::module& /*m*/)
+  {
+    // recursion base case: nothing left to bind
+  }
 };
 
 
@@ -336,7 +342,10 @@ struct MacroGridBasedBoundaryInfo_for_all_grids
 template <>
 struct MacroGridBasedBoundaryInfo_for_all_grids<Dune::XT::Common::tuple_null_type>
 {
-  static void bind(pybind11::module& /*m*/) {}
+  static void bind(pybind11::module& /*m*/)
+  {
+    // recursion base case: nothing left to bind
+  }
 };
 
 

@@ -47,14 +47,20 @@ public:
     return category_;
   }
 
-  void pre(domain_type&, range_type&) final {}
+  void pre(domain_type&, range_type&) final
+  {
+    // the identity needs no preparation
+  }
 
   void apply(domain_type& v, const range_type& d) final
   {
     v = d;
   }
 
-  void post(domain_type&) final {}
+  void post(domain_type&) final
+  {
+    // the identity needs no clean up
+  }
 
 private:
   SolverCategory::Category category_;

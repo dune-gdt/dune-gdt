@@ -11,6 +11,7 @@
 
 #include <dune/xt/test/main.hxx>
 
+#include <dune/xt/common/functional.hh>
 #include <dune/xt/grid/grids.hh>
 #include <dune/geometry/quadraturerules.hh>
 #include <dune/xt/grid/gridprovider/cube.hh>
@@ -203,7 +204,7 @@ TEST_F(GenericFunction_from_{{GRIDNAME}}_to_{{r}}_times_{{rC}}, local_jacobian)
 
   GenericType  function(
       /*order=*/2,
-      [](const auto&) {},
+      Common::do_nothing,
       [](const auto& xx, const auto& /*param*/) { return RangeReturnType(xx[0] * xx[0]); },
       /*parameter=*/{},
       "x^2",

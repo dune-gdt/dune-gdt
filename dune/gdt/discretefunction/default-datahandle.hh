@@ -80,6 +80,7 @@ public:
   template <class MessageBuffer, class EntityType>
   std::enable_if_t<EntityType::codimension != 0> gather(MessageBuffer& /*buff*/, const EntityType& /*entity*/) const
   {
+    // only elements carry data, see contains()
   }
 
   template <class MessageBuffer, class EntityType>
@@ -97,6 +98,7 @@ public:
   std::enable_if_t<EntityType::codimension != 0>
   scatter(MessageBuffer& /*buff*/, const EntityType& /*entity*/, size_t /*n*/)
   {
+    // only elements carry data, see contains()
   }
 
   template <class MessageBuffer, class EntityType>

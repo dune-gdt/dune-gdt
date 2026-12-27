@@ -9,6 +9,8 @@
 
 #include <dune/xt/test/main.hxx> // <- this one has to come first (includes the config.h)!
 
+#include <dune/xt/common/functional.hh>
+
 #include <dune/gdt/local/integrands/conversion.hh>
 #include <dune/gdt/local/integrands/product.hh>
 
@@ -37,7 +39,7 @@ struct ConversionIntegrandTest : public IntegrandTest<G>
   {
     // Construct via with_ansatz (the idiomatic API that produces LocalBinaryToUnaryElementIntegrand)
     const XT::Functions::GenericGridFunction<E, 1> inducing_fn(
-        1, [](const E&) {}, [](const DomainType& x, const XT::Common::Parameter&) { return x[0]; });
+        1, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) { return x[0]; });
 
     ScalarProductIntegrand product;
     // with_ansatz returns LocalBinaryToUnaryElementIntegrand by value
@@ -56,7 +58,7 @@ struct ConversionIntegrandTest : public IntegrandTest<G>
     // So result[0] = x[0]*x[0] = x[0]^2
     //    result[1] = x[0]^2*x[1]*x[0] = x[0]^3*x[1]
     const XT::Functions::GenericGridFunction<E, 1> inducing_fn(
-        1, [](const E&) {}, [](const DomainType& x, const XT::Common::Parameter&) { return x[0]; });
+        1, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) { return x[0]; });
 
     ScalarProductIntegrand product(1.);
     auto unary = product.with_ansatz(inducing_fn);
@@ -88,7 +90,7 @@ struct ConversionIntegrandTest : public IntegrandTest<G>
     // product order = weight_order + test_order + ansatz_order
     // inducing_fn order = 2 => conversion order = 0 + test_order + 2
     const XT::Functions::GenericGridFunction<E, 1> inducing_fn(
-        2, [](const E&) {}, [](const DomainType& x, const XT::Common::Parameter&) { return x[0] * x[1]; });
+        2, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) { return x[0] * x[1]; });
 
     ScalarProductIntegrand product(1.); // weight order = 0
     auto unary = product.with_ansatz(inducing_fn);
@@ -105,7 +107,7 @@ struct ConversionIntegrandTest : public IntegrandTest<G>
   void copy_gives_same_results()
   {
     const XT::Functions::GenericGridFunction<E, 1> inducing_fn(
-        1, [](const E&) {}, [](const DomainType& x, const XT::Common::Parameter&) { return x[0] + x[1]; });
+        1, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) { return x[0] + x[1]; });
 
     ScalarProductIntegrand product(1.);
     auto unary = product.with_ansatz(inducing_fn);
@@ -116,7 +118,7 @@ struct ConversionIntegrandTest : public IntegrandTest<G>
   void zero_inducing_function_gives_zero_result()
   {
     const XT::Functions::GenericGridFunction<E, 1> zero_fn(
-        0, [](const E&) {}, [](const DomainType&, const XT::Common::Parameter&) { return 0.; });
+        0, XT::Common::do_nothing, [](const DomainType&, const XT::Common::Parameter&) { return 0.; });
 
     ScalarProductIntegrand product(1.);
     auto unary = product.with_ansatz(zero_fn);

@@ -21,6 +21,8 @@
 
 #include <dune/geometry/quadraturerules.hh>
 
+#include <dune/xt/common/functional.hh>
+
 #include <dune/gdt/local/integrands/interfaces.hh>
 #include <dune/gdt/local/integrands/generic.hh>
 
@@ -56,7 +58,7 @@ public:
   LocalElementIntegralFunctional(
       typename GenericIntegrand::GenericOrderFunctionType order_function,
       typename GenericIntegrand::GenericEvaluateFunctionType evaluate_function,
-      typename GenericIntegrand::GenericPostBindFunctionType post_bind_function = [](const E&) {},
+      typename GenericIntegrand::GenericPostBindFunctionType post_bind_function = XT::Common::do_nothing,
       const XT::Common::ParameterType& param_type = {},
       const int over_integrate = 0)
     : BaseType(param_type)
@@ -247,7 +249,7 @@ public:
   LocalIntersectionIntegralFunctional(
       typename GenericIntegrand::GenericOrderFunctionType order_function,
       typename GenericIntegrand::GenericEvaluateFunctionType evaluate_function,
-      typename GenericIntegrand::GenericPostBindFunctionType post_bind_function = [](const auto&) {},
+      typename GenericIntegrand::GenericPostBindFunctionType post_bind_function = XT::Common::do_nothing,
       const XT::Common::ParameterType& param_type = {},
       const int over_integrate = 0)
     : BaseType(param_type)

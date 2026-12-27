@@ -118,7 +118,10 @@ struct estimate_inverse_inequality_constant_for_all_grids
 template <>
 struct estimate_inverse_inequality_constant_for_all_grids<Dune::XT::Common::tuple_null_type>
 {
-  static void bind(pybind11::module& /*m*/) {}
+  static void bind(pybind11::module& /*m*/)
+  {
+    // recursion base case: nothing left to bind
+  }
 };
 
 
@@ -144,7 +147,10 @@ struct estimate_combined_inverse_trace_inequality_constant_for_all_grids
 template <>
 struct estimate_combined_inverse_trace_inequality_constant_for_all_grids<Dune::XT::Common::tuple_null_type>
 {
-  static void bind(pybind11::module& /*m*/) {}
+  static void bind(pybind11::module& /*m*/)
+  {
+    // recursion base case: nothing left to bind
+  }
 };
 
 
@@ -166,7 +172,10 @@ struct estimate_element_to_intersection_equivalence_constant_for_all_grids
 template <>
 struct estimate_element_to_intersection_equivalence_constant_for_all_grids<Dune::XT::Common::tuple_null_type>
 {
-  static void bind(pybind11::module& /*m*/) {}
+  static void bind(pybind11::module& /*m*/)
+  {
+    // recursion base case: nothing left to bind
+  }
 };
 
 

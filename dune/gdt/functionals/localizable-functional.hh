@@ -14,6 +14,7 @@
 #ifndef DUNE_GDT_FUNCTIONALS_LOCALIZABLE_FUNCTIONAL_HH
 #define DUNE_GDT_FUNCTIONALS_LOCALIZABLE_FUNCTIONAL_HH
 
+#include <dune/xt/common/functional.hh>
 #include <dune/xt/la/type_traits.hh>
 #include <dune/xt/grid/type_traits.hh>
 #include <dune/xt/grid/walker.hh>
@@ -65,7 +66,7 @@ public:
   {
     // to detect assembly
     this->append(
-        [](/*prepare nothing*/) {}, [](const auto&) { /*apply nothing*/ }, [&](/*finalize*/) { assembled_ = true; });
+        XT::Common::do_nothing, [](const auto&) { /*apply nothing*/ }, [&](/*finalize*/) { assembled_ = true; });
   }
 
   const SourceType& source() const

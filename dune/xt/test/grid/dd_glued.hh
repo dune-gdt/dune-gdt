@@ -21,6 +21,7 @@
 
 #  include <dune/grid/common/rangegenerators.hh>
 
+#  include <dune/xt/common/functional.hh>
 #  include <dune/xt/common/memory.hh>
 #  include <gtest/gtest.h>
 #  include <dune/xt/grid/grids.hh>
@@ -213,12 +214,12 @@ struct GluedDdGridTest : public ::testing::Test
     using MacroIntersectionType = typename MacroGridViewType::Intersection;
 
     auto functor = Dune::XT::Grid::GenericElementAndIntersectionFunctor<CouplingGridViewType>(
-        [] {},
+        XT::Common::do_nothing,
         [](const auto& element) { std::cout << "WALKER: Element : " << element.geometry().center() << std::endl; },
         [](const auto& intersection, const auto&, const auto&) {
           std::cout << "WALKER:      Intersection : " << intersection.geometry().center() << std::endl;
         },
-        [] {});
+        XT::Common::do_nothing);
 
     auto mgv = dd_grid_->macro_grid_view();
 

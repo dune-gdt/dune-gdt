@@ -7,6 +7,7 @@
 
 #include <dune/xt/test/main.hxx> // <- this one has to come first (includes the config.h)!
 
+#include <dune/xt/common/functional.hh>
 #include <dune/xt/functions/generic/grid-function.hh>
 #include <dune/xt/grid/intersection.hh>
 
@@ -46,9 +47,9 @@ struct LaplaceIPDGIntegrandTest : public IntegrandTest<G>
     [[maybe_unused]] InnerCouplingType inner_sipdg(1., 1.); // SIPDG
     // InnerCoupling: with custom diffusion and weight
     const XT::Functions::GenericGridFunction<E, d, d> diffusion(
-        0,
-        [](const E&) {},
-        [](const DomainType&, const XT::Common::Parameter&) { return VectorJacobianType{{2., 0.}, {0., 2.}}; });
+        0, XT::Common::do_nothing, [](const DomainType&, const XT::Common::Parameter&) {
+          return VectorJacobianType{{2., 0.}, {0., 2.}};
+        });
     [[maybe_unused]] InnerCouplingType inner_with_diffusion(1., diffusion);
     [[maybe_unused]] InnerCouplingType inner_with_weight(1., diffusion, diffusion);
     // InnerCoupling: copy constructor

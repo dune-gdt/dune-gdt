@@ -46,13 +46,16 @@ struct GenericElementBilinearFormTest : public IntegrandTest<G>
   void is_constructable() final
   {
     // Minimal: do-nothing lambda.
-    [[maybe_unused]] GenericForm form1([](const auto& /*t*/, const auto& /*a*/, auto& /*r*/, const auto& /*p*/) {});
+    [[maybe_unused]] GenericForm form1(
+        [](const auto& /*t*/, const auto& /*a*/, auto& /*r*/, const auto& /*p*/) { /* leaves the result untouched */ });
 
     // With explicit ParameterType.
-    [[maybe_unused]] GenericForm form2([](const auto& /*t*/, const auto& /*a*/, auto& /*r*/, const auto& /*p*/) {},
-                                       XT::Common::ParameterType{});
+    [[maybe_unused]] GenericForm form2(
+        [](const auto& /*t*/, const auto& /*a*/, auto& /*r*/, const auto& /*p*/) { /* leaves the result untouched */ },
+        XT::Common::ParameterType{});
 
-    GenericForm orig([](const auto& /*t*/, const auto& /*a*/, auto& /*r*/, const auto& /*p*/) {});
+    GenericForm orig(
+        [](const auto& /*t*/, const auto& /*a*/, auto& /*r*/, const auto& /*p*/) { /* leaves the result untouched */ });
     auto ptr = orig.copy();
     ASSERT_NE(ptr, nullptr);
   }
@@ -110,7 +113,8 @@ struct GenericElementBilinearFormTest : public IntegrandTest<G>
   // A lambda that leaves the result untouched yields zero (because apply2() pre-clears).
   void do_nothing_lambda_gives_zero()
   {
-    GenericForm form([](const auto& /*t*/, const auto& /*a*/, auto& /*r*/, const auto& /*p*/) {});
+    GenericForm form(
+        [](const auto& /*t*/, const auto& /*a*/, auto& /*r*/, const auto& /*p*/) { /* leaves the result untouched */ });
 
     const auto element = *(grid_provider_->leaf_view().template begin<0>());
     scalar_test_->bind(element);
@@ -240,7 +244,7 @@ struct GenericCouplingBilinearFormTest : public IntegrandTest<G>
                                           auto& /*rio*/,
                                           auto& /*roi*/,
                                           auto& /*roo*/,
-                                          const auto& /*p*/) {});
+                                          const auto& /*p*/) { /* leaves the result untouched */ });
 
     GenericForm orig([](const auto& /*is*/,
                         const auto& /*ti*/,
@@ -251,7 +255,7 @@ struct GenericCouplingBilinearFormTest : public IntegrandTest<G>
                         auto& /*rio*/,
                         auto& /*roi*/,
                         auto& /*roo*/,
-                        const auto& /*p*/) {});
+                        const auto& /*p*/) { /* leaves the result untouched */ });
     auto ptr = orig.copy();
     ASSERT_NE(ptr, nullptr);
   }
@@ -332,7 +336,7 @@ struct GenericCouplingBilinearFormTest : public IntegrandTest<G>
                         auto& /*rio*/,
                         auto& /*roi*/,
                         auto& /*roo*/,
-                        const auto& /*p*/) {});
+                        const auto& /*p*/) { /* leaves the result untouched */ });
 
     bool found = with_first_coupling_intersection([&](const I& is, auto& basis_in, auto& basis_out) {
       DynamicMatrix<double> r_ii(1, 1, 99.);

@@ -11,6 +11,7 @@
 
 #include <dune/geometry/quadraturerules.hh>
 
+#include <dune/xt/common/functional.hh>
 #include <dune/xt/functions/generic/function.hh>
 #include <dune/xt/functions/generic/grid-function.hh>
 
@@ -42,9 +43,9 @@ struct GradientValueIntegrandTest : public IntegrandTest<G>
   void is_constructable() override final
   {
     const XT::Functions::GenericGridFunction<E, d> vector_grid_function(
-        2,
-        [](const E&) {},
-        [](const DomainType& x, const XT::Common::Parameter&) { return FieldVector<D, d>{{x[0], x[0] * x[1]}}; });
+        2, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) {
+          return FieldVector<D, d>{{x[0], x[0] * x[1]}};
+        });
     const XT::Functions::GenericFunction<d, d> vector_function(
         2, [](const DomainType& x, const XT::Common::Parameter&) { return FieldVector<D, d>{{x[0], x[0] * x[1]}}; });
     [[maybe_unused]] ScalarIntegrandType scalar_integrand1(vector_grid_function);
@@ -56,9 +57,9 @@ struct GradientValueIntegrandTest : public IntegrandTest<G>
   virtual void evaluates_correctly_for_scalar_bases()
   {
     const XT::Functions::GenericGridFunction<E, d> vector_grid_function(
-        2,
-        [](const E&) {},
-        [](const DomainType& x, const XT::Common::Parameter&) { return FieldVector<D, d>{{x[0], x[0] * x[1]}}; });
+        2, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) {
+          return FieldVector<D, d>{{x[0], x[0] * x[1]}};
+        });
     ScalarIntegrandType scalar_integrand(vector_grid_function);
     ScalarIntegrandTestGradType scalar_integrand2(vector_grid_function);
     const auto element = *(grid_provider_->leaf_view().template begin<0>());
@@ -91,9 +92,9 @@ struct GradientValueIntegrandTest : public IntegrandTest<G>
   virtual void evaluates_correctly_for_vector_bases()
   {
     const XT::Functions::GenericGridFunction<E, d> vector_grid_function(
-        2,
-        [](const E&) {},
-        [](const DomainType& x, const XT::Common::Parameter&) { return FieldVector<D, d>{{x[0], x[0] * x[1]}}; });
+        2, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) {
+          return FieldVector<D, d>{{x[0], x[0] * x[1]}};
+        });
     VectorIntegrandType integrand(vector_grid_function);
     VectorIntegrandTestGradType integrand2(vector_grid_function);
     const auto element = *(grid_provider_->leaf_view().template begin<0>());

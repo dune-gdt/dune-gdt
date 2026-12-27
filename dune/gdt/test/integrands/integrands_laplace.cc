@@ -9,6 +9,7 @@
 
 #include <dune/xt/test/main.hxx> // <- this one has to come first (includes the config.h)!
 
+#include <dune/xt/common/functional.hh>
 #include <dune/xt/common/matrix.hh>
 
 #include <dune/xt/la/container/eye-matrix.hh>
@@ -43,9 +44,7 @@ struct LaplaceIntegrandTest : public IntegrandTest<G>
   {
     BaseType::SetUp();
     diffusion_tensor_ = std::make_shared<XT::Functions::GenericGridFunction<E, 2, 2>>(
-        3,
-        [](const E&) {},
-        [](const DomainType& x, const XT::Common::Parameter&) {
+        3, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) {
           VectorJacobianType ret{{x[0], x[1]}, {1., 2.}};
           ret *= x[0] * x[1];
           return ret;

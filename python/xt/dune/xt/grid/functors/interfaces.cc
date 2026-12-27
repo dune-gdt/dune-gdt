@@ -45,7 +45,10 @@ struct ElementFunctor_for_all_grids
 template <>
 struct ElementFunctor_for_all_grids<Dune::XT::Common::tuple_null_type>
 {
-  static void bind(pybind11::module& /*m*/) {}
+  static void bind(pybind11::module& /*m*/)
+  {
+    // recursion base case: nothing left to bind
+  }
 };
 
 
@@ -74,7 +77,10 @@ struct IntersectionFunctor_for_all_grids
 template <>
 struct IntersectionFunctor_for_all_grids<Dune::XT::Common::tuple_null_type>
 {
-  static void bind(pybind11::module& /*m*/) {}
+  static void bind(pybind11::module& /*m*/)
+  {
+    // recursion base case: nothing left to bind
+  }
 };
 
 
@@ -103,7 +109,10 @@ struct ElementAndIntersectionFunctor_for_all_grids
 template <>
 struct ElementAndIntersectionFunctor_for_all_grids<Dune::XT::Common::tuple_null_type>
 {
-  static void bind(pybind11::module& /*m*/) {}
+  static void bind(pybind11::module& /*m*/)
+  {
+    // recursion base case: nothing left to bind
+  }
 };
 
 

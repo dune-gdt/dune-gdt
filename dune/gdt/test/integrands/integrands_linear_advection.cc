@@ -11,6 +11,7 @@
 
 #include <dune/geometry/quadraturerules.hh>
 
+#include <dune/xt/common/functional.hh>
 #include <dune/xt/functions/generic/function.hh>
 #include <dune/xt/functions/generic/grid-function.hh>
 
@@ -39,9 +40,9 @@ struct LinearAdvectionIntegrandTest : public IntegrandTest<G>
   {
     // construction from a GenericGridFunction (element-local vector function)
     const XT::Functions::GenericGridFunction<E, d> velocity_gf(
-        0,
-        [](const E&) {},
-        [](const DomainType&, const XT::Common::Parameter&) { return FieldVector<D, d>{{1., 0.}}; });
+        0, XT::Common::do_nothing, [](const DomainType&, const XT::Common::Parameter&) {
+          return FieldVector<D, d>{{1., 0.}};
+        });
     [[maybe_unused]] IntegrandType integrand_div(velocity_gf);
     [[maybe_unused]] IntegrandType integrand_div2(velocity_gf, /*advection_in_divergence_form=*/true);
     [[maybe_unused]] IntegrandType integrand_nodiv(velocity_gf, /*advection_in_divergence_form=*/false);
@@ -63,9 +64,9 @@ struct LinearAdvectionIntegrandTest : public IntegrandTest<G>
   {
     // For constant direction (order 0): order = 0 + test.order + ansatz.order = 0 + 4 + 3 = 7
     const XT::Functions::GenericGridFunction<E, d> const_vel(
-        0,
-        [](const E&) {},
-        [](const DomainType&, const XT::Common::Parameter&) { return FieldVector<D, d>{{1., 0.}}; });
+        0, XT::Common::do_nothing, [](const DomainType&, const XT::Common::Parameter&) {
+          return FieldVector<D, d>{{1., 0.}};
+        });
     IntegrandType integrand_const(const_vel, true);
     const auto element = *(grid_provider_->leaf_view().template begin<0>());
     integrand_const.bind(element);
@@ -73,9 +74,9 @@ struct LinearAdvectionIntegrandTest : public IntegrandTest<G>
 
     // For linear direction (order 1): order = 1 + 4 + 3 = 8
     const XT::Functions::GenericGridFunction<E, d> linear_vel(
-        1,
-        [](const E&) {},
-        [](const DomainType& x, const XT::Common::Parameter&) { return FieldVector<D, d>{{x[0], x[1]}}; });
+        1, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) {
+          return FieldVector<D, d>{{x[0], x[1]}};
+        });
     IntegrandType integrand_linear(linear_vel, true);
     integrand_linear.bind(element);
     EXPECT_EQ(1 + 4 + 3, integrand_linear.order(*scalar_test_, *scalar_ansatz_));
@@ -90,9 +91,9 @@ struct LinearAdvectionIntegrandTest : public IntegrandTest<G>
   void eval_constant_velocity_form(bool div_form, CheckFn check)
   {
     const XT::Functions::GenericGridFunction<E, d> velocity(
-        0,
-        [](const E&) {},
-        [](const DomainType&, const XT::Common::Parameter&) { return FieldVector<D, d>{{1., 0.}}; });
+        0, XT::Common::do_nothing, [](const DomainType&, const XT::Common::Parameter&) {
+          return FieldVector<D, d>{{1., 0.}};
+        });
     IntegrandType integrand(velocity, div_form);
     const auto element = *(grid_provider_->leaf_view().template begin<0>());
     integrand.bind(element);
@@ -176,9 +177,9 @@ struct LinearAdvectionIntegrandTest : public IntegrandTest<G>
     //     [1][0] = x * xy^3 = x^2*y^3
     //     [1][1] = 3x^2*y * xy^3 = 3x^3*y^4
     const XT::Functions::GenericGridFunction<E, d> velocity(
-        1,
-        [](const E&) {},
-        [](const DomainType& x, const XT::Common::Parameter&) { return FieldVector<D, d>{{x[0], x[1]}}; });
+        1, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) {
+          return FieldVector<D, d>{{x[0], x[1]}};
+        });
     const auto element = *(grid_provider_->leaf_view().template begin<0>());
 
     {
@@ -219,9 +220,9 @@ struct LinearAdvectionIntegrandTest : public IntegrandTest<G>
   {
     // edge case: zero velocity => all results must be zero
     const XT::Functions::GenericGridFunction<E, d> zero_vel(
-        0,
-        [](const E&) {},
-        [](const DomainType&, const XT::Common::Parameter&) { return FieldVector<D, d>{{0., 0.}}; });
+        0, XT::Common::do_nothing, [](const DomainType&, const XT::Common::Parameter&) {
+          return FieldVector<D, d>{{0., 0.}};
+        });
     const auto element = *(grid_provider_->leaf_view().template begin<0>());
     DynamicMatrix<D> result(2, 2, 0.);
 
@@ -244,9 +245,9 @@ struct LinearAdvectionIntegrandTest : public IntegrandTest<G>
   {
     // clone via copy constructor and copy_as_binary_element_integrand should produce identical results
     const XT::Functions::GenericGridFunction<E, d> velocity(
-        1,
-        [](const E&) {},
-        [](const DomainType& x, const XT::Common::Parameter&) { return FieldVector<D, d>{{x[0], x[1]}}; });
+        1, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) {
+          return FieldVector<D, d>{{x[0], x[1]}};
+        });
     IntegrandType original(velocity, true);
     IntegrandType copy_ctor(original);
     auto cloned = original.copy_as_binary_element_integrand();

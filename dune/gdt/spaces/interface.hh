@@ -231,11 +231,17 @@ public:
     }
   } // ... restrict_to(...)
 
-  void pre_adapt() {}
+  void pre_adapt()
+  {
+    // nothing to prepare, counterpart of post_adapt()
+  }
 
 protected:
   /// \note Ensure in derived classes that the basis, mapper and communicator are updated!
-  virtual void update_after_adapt() {}
+  virtual void update_after_adapt()
+  {
+    // nothing to update by default
+  }
 
 public:
   virtual void adapt()
