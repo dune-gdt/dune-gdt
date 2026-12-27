@@ -93,23 +93,16 @@ private:
     using GenericDynamicJacobianFunctionType = std::function<void(
         const DomainType&, const StateType&, DynamicJacobianRangeType&, const XT::Common::Parameter&)>;
 
-    LocalGenericFluxFunction(const GenericOrderFunctionType& order_func,
-                             const GenericPostBindFunctionType& post_bind_func,
-                             const GenericEvaluateFunctionType& evaluate_func,
-                             const GenericDynamicEvaluateFunctionType& dynamic_evaluate_func,
-                             const Common::ParameterType& param_type,
-                             const GenericJacobianFunctionType& jacobian_func,
-                             const GenericDynamicJacobianFunctionType& dynamic_jacobian_func,
-                             std::shared_ptr<LastPreparedType> last_prepared)
+    explicit LocalGenericFluxFunction(const GenericFluxFunction& function)
       : BaseType()
-      , order_(order_func)
-      , post_bind_(post_bind_func)
-      , evaluate_(evaluate_func)
-      , dynamic_evaluate_(dynamic_evaluate_func)
-      , param_type_(param_type)
-      , jacobian_(jacobian_func)
-      , dynamic_jacobian_(dynamic_jacobian_func)
-      , last_prepared_(std::move(last_prepared))
+      , order_(function.order_)
+      , post_bind_(function.post_bind_)
+      , evaluate_(function.evaluate_)
+      , dynamic_evaluate_(function.dynamic_evaluate_)
+      , param_type_(function.param_type_)
+      , jacobian_(function.jacobian_)
+      , dynamic_jacobian_(function.dynamic_jacobian_)
+      , last_prepared_(function.last_prepared_)
     {
     }
 
@@ -221,12 +214,12 @@ public:
   using GenericDynamicJacobianFunctionType =
       std::function<void(const DomainType&, const StateType&, DynamicJacobianRangeType&, const Common::Parameter&)>;
 
-  GenericFluxFunction(const int ord,
-                      GenericPostBindFunctionType post_bind_func = default_post_bind_function(),
-                      GenericEvaluateFunctionType evaluate_func = default_evaluate_function(),
-                      Common::ParameterType param_type = Common::ParameterType(),
-                      std::string nm = "GenericFluxFunction",
-                      GenericJacobianFunctionType jacobian_func = default_jacobian_function())
+  explicit GenericFluxFunction(const int ord,
+                               GenericPostBindFunctionType post_bind_func = default_post_bind_function(),
+                               GenericEvaluateFunctionType evaluate_func = default_evaluate_function(),
+                               Common::ParameterType param_type = Common::ParameterType(),
+                               std::string nm = "GenericFluxFunction",
+                               GenericJacobianFunctionType jacobian_func = default_jacobian_function())
     : order_(default_order_lambda(ord))
     , post_bind_(post_bind_func)
     , evaluate_(evaluate_func)
@@ -238,12 +231,12 @@ public:
   {
   }
 
-  GenericFluxFunction(GenericOrderFunctionType order_func,
-                      GenericPostBindFunctionType post_bind_func = default_post_bind_function(),
-                      GenericEvaluateFunctionType evaluate_func = default_evaluate_function(),
-                      Common::ParameterType param_type = Common::ParameterType(),
-                      std::string nm = "GenericFluxFunction",
-                      GenericJacobianFunctionType jacobian_func = default_jacobian_function())
+  explicit GenericFluxFunction(GenericOrderFunctionType order_func,
+                               GenericPostBindFunctionType post_bind_func = default_post_bind_function(),
+                               GenericEvaluateFunctionType evaluate_func = default_evaluate_function(),
+                               Common::ParameterType param_type = Common::ParameterType(),
+                               std::string nm = "GenericFluxFunction",
+                               GenericJacobianFunctionType jacobian_func = default_jacobian_function())
     : order_(std::move(order_func))
     , post_bind_(post_bind_func)
     , evaluate_(evaluate_func)
@@ -301,8 +294,7 @@ public:
 
   std::unique_ptr<LocalFunctionType> local_function() const final
   {
-    return std::make_unique<LocalGenericFluxFunction>(
-        order_, post_bind_, evaluate_, dynamic_evaluate_, param_type_, jacobian_, dynamic_jacobian_, last_prepared_);
+    return std::make_unique<LocalGenericFluxFunction>(*this);
   }
 
   /**
@@ -313,7 +305,7 @@ public:
 
   static GenericOrderFunctionType default_order_lambda(const int ord)
   {
-    return [=](const Common::Parameter& /*param*/ = {}) { return ord; };
+    return [ord](const Common::Parameter& /*param*/ = {}) { return ord; };
   }
 
   static GenericPostBindFunctionType default_post_bind_function()

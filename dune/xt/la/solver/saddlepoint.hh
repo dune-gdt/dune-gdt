@@ -109,6 +109,20 @@ public:
 
   void apply(const Vector& f, const Vector& g, Vector& u, Vector& p, const Common::Configuration& opts) const
   {
+    const auto threshold = opts.get("post_check_solves_system", 0.);
+    if (threshold > 0.) {
+      // u and p may refer to the same vectors as f and g, so keep the original right hand side for the check
+      const Vector original_f = f;
+      const Vector original_g = g;
+      solve(f, g, u, p, opts);
+      post_check(original_f, original_g, u, p, opts, threshold);
+    } else
+      solve(f, g, u, p, opts);
+  }
+
+private:
+  void solve(const Vector& f, const Vector& g, Vector& u, Vector& p, const Common::Configuration& opts) const
+  {
     const auto type = opts.get<std::string>("type");
     if (type == "direct") {
       // copy matrices to saddle point system matrix
@@ -196,10 +210,8 @@ public:
       apply_A_inv(schur_complement_op, rhs_u, u);
     }
 #endif // HAVE_DUNE_ISTL
-    post_check(f, g, u, p, opts);
-  } // ... apply(...)
+  } // ... solve(...)
 
-private:
 #if HAVE_DUNE_ISTL
   static void apply_A_inv(const SchurComplementOperator<Vector, Matrix, CommunicatorType>& schur_complement_op,
                           const Vector& rhs,
@@ -213,13 +225,14 @@ private:
   }
 #endif // HAVE_DUNE_ISTL
 
-  /// Checks that (u, p) solves the whole system, if requested by the option post_check_solves_system.
-  void post_check(
-      const Vector& f, const Vector& g, const Vector& u, const Vector& p, const Common::Configuration& opts) const
+  /// Checks that (u, p) solves the whole system up to the given threshold.
+  void post_check(const Vector& f,
+                  const Vector& g,
+                  const Vector& u,
+                  const Vector& p,
+                  const Common::Configuration& opts,
+                  const double threshold) const
   {
-    const auto threshold = opts.get("post_check_solves_system", 0.);
-    if (!(threshold > 0.))
-      return;
     // A u + B1 p - f
     auto residual_u = f;
     auto B1_p = f;
@@ -234,8 +247,10 @@ private:
     C_.mv(p, C_p);
     residual_p += C_p;
     residual_p -= g;
-    for (const auto& sup_norm : {residual_u.sup_norm(), residual_p.sup_norm()})
-      DUNE_THROW_IF(!(sup_norm <= threshold), // also catches nan
+    for (const auto* residual : {&residual_u, &residual_p}) {
+      const auto sup_norm = residual->sup_norm();
+      // the maximum may miss a nan, the sum in the two_norm does not
+      DUNE_THROW_IF(!(sup_norm <= threshold) || Common::isnan(residual->two_norm()),
                     Exceptions::linear_solver_failed_bc_the_solution_does_not_solve_the_system,
                     "The computed solution does not solve the saddle point system and you requested checking (see "
                     "options below)!\n"
@@ -243,6 +258,7 @@ private:
                         << "  residual.sup_norm() = " << sup_norm << "\n\n"
                         << "Those were the given options:\n\n"
                         << opts);
+    }
   } // ... post_check(...)
 
   const Matrix& A_;

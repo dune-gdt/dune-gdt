@@ -243,12 +243,8 @@ public:
     // store initial time
     timepoints_.push_back(t);
     while (Dune::XT::Common::FloatCmp::lt(t, t_end)) {
-      RangeFieldType max_dt = dt;
       // match saving times and t_end exactly
-      if (Dune::XT::Common::FloatCmp::gt(t + dt, t_end))
-        max_dt = t_end - t;
-      if (Dune::XT::Common::FloatCmp::gt(t + dt, next_save_time) && match_save_times)
-        max_dt = std::min(next_save_time - t, max_dt);
+      const RangeFieldType max_dt = max_time_step(t, dt, t_end, match_save_times ? next_save_time : t_end);
 
       // do a timestep
       const auto walltime_before_step = std::chrono::steady_clock::now();
@@ -474,6 +470,20 @@ public:
       merged_file.close();
     } // if (rank == 0)
   } // void write_to_textfile()
+
+  /// Returns the largest time step not longer than dt which exceeds neither t_end nor next_save_time.
+  static RangeFieldType max_time_step(const RangeFieldType t,
+                                      const RangeFieldType dt,
+                                      const RangeFieldType t_end,
+                                      const RangeFieldType next_save_time)
+  {
+    RangeFieldType max_dt = dt;
+    if (Dune::XT::Common::FloatCmp::gt(t + dt, t_end))
+      max_dt = t_end - t;
+    if (Dune::XT::Common::FloatCmp::gt(t + dt, next_save_time))
+      max_dt = std::min(next_save_time - t, max_dt);
+    return max_dt;
+  }
 
   static void write_files(const bool visualize,
                           const bool write_discrete,
