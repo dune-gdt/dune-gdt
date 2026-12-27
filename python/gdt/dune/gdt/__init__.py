@@ -10,8 +10,9 @@
 #   René Fritze     (2016, 2018)
 # ~~~
 
+import os
 from importlib import import_module
-from tempfile import NamedTemporaryFile
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 from dune.xt import guarded_import
 from dune.xt.common.config import config
@@ -119,6 +120,7 @@ for mod_name in (  # order should not matter!
     "_tools_euler",
     "_tools_grid_quality_estimates",
     "_tools_hyperbolic",
+    "_tools_interpolate_coarse_basis",
     "_tools_sparsity_pattern",
     "_tools_timestepper_1d",
     "_tools_timestepper_2d",
@@ -337,3 +339,32 @@ if config.HAVE_K3D:
 
                 assert grid
                 return visualize_xt_function(function, grid, subsampling=subsampling)
+
+    def visualize_discrete_functions_on_dd_grid(
+        discrete_functions, dd_grid, subdomains=None
+    ):
+        """Visualizes one discrete function per subdomain of a DD grid (requires pyvista).
+
+        :param discrete_functions: the discrete functions, indexed by subdomain
+        :param dd_grid: the DD grid the subdomains belong to
+        :param subdomains: the subdomains to visualize, defaults to all given discrete functions
+        """
+        from dune.xt.common.vtk.plot import plot_all_subdomains
+
+        if subdomains is None:
+            subdomains = range(len(discrete_functions))
+        subdomains = tuple(subdomains)  # may be an iterator
+        assert all(ss < dd_grid.num_subdomains for ss in subdomains)
+
+        # the data in each file is named after the respective function
+        names = {discrete_functions[ss].name for ss in subdomains}
+        # the files are not required any more once they are plotted
+        with TemporaryDirectory() as directory:
+            prefix = os.path.join(directory, "subdomain")
+            for ss in subdomains:
+                discrete_functions[ss].visualize(filename=f"{prefix}_{ss}")
+            return plot_all_subdomains(
+                prefix,
+                subdomains,
+                color_attribute_name=names.pop() if len(names) == 1 else None,
+            )

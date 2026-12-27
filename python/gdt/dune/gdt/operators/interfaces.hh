@@ -13,6 +13,7 @@
 #define PYTHON_DUNE_GDT_OPERATORS_INTERFACES_HH
 
 #include <pybind11/pybind11.h>
+#include <pybind11/stl.h> // <-- has to come before any of the bindings below, which instantiate type casters
 
 #include <dune/xt/common/python.hh>
 #include <dune/xt/common/string.hh>

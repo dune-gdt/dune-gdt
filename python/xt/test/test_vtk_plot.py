@@ -117,3 +117,35 @@ def test_plot_with_matplotlib_colormap(tmp_path, write_vtu):
         path, color_attribute_name="Data", color_map=colormaps["plasma"]
     )
     assert isinstance(result, plot_mod.VTKPlot)
+
+
+def test_plot_all_subdomains_passes_colors_on(monkeypatch):
+    """pyvista is an optional dependency we do not test with, so record what it would be given."""
+    import sys
+    from types import SimpleNamespace
+
+    meshes = []
+
+    class Plotter:
+        def __init__(self, **kwargs):
+            pass
+
+        def add_mesh(self, mesh, **kwargs):
+            meshes.append((mesh, kwargs["scalars"], kwargs["cmap"]))
+
+        def set_background(self, color):
+            pass
+
+        def show(self):
+            return "shown"
+
+    pyvista = SimpleNamespace(Plotter=Plotter, read=lambda filename: filename)
+    monkeypatch.setitem(sys.modules, "pyvista", pyvista)
+
+    assert plot_mod.plot_all_subdomains("prefix", [0, 2], "Data", "plasma") == "shown"
+    plot_mod.plot_all_subdomains("prefix", [1])
+    assert meshes == [
+        ("prefix_0.vtu", "Data", "plasma"),
+        ("prefix_2.vtu", "Data", "plasma"),
+        ("prefix_1.vtu", None, plot_mod.DEFAULT_COLOR_MAP),
+    ]

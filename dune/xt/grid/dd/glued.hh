@@ -110,12 +110,12 @@ size_t check_for_broken_coupling_intersections(
 
 
 // forward
-template <class MacroGridType, class LocalGridType, Layers layer = Layers::level>
+template <class MacroGridType, class LocalGridType, Layers layer = Layers::leaf>
 class GluedVTKWriter;
 
 
 /// \brief Domain decomposition grid equipping each macro element with its own local grid, plus their couplings.
-template <class MacroGridImp, class LocalGridImp, Layers layer = Layers::level>
+template <class MacroGridImp, class LocalGridImp, Layers layer = Layers::leaf>
 class Glued
 {
   template <class G, bool anything = true>
@@ -171,7 +171,7 @@ public:
 
   using LocalGridType = LocalGridImp;
   using LocalGridProviderType = XT::Grid::GridProvider<LocalGridType>;
-  using MicroGridViewType = typename LocalGridType::LevelGridView;
+  using MicroGridViewType = typename LocalGridType::LeafGridView;
   using MicroEntityType = XT::Grid::extract_entity_t<MicroGridViewType>;
 
   using ctype = typename MacroGridType::ctype;
@@ -304,7 +304,7 @@ public:
     logger.warn() << "Requiring inefficient access to global micro grid!" << std::endl;
     assert_macro_grid_state();
     prepare_global_grid();
-    return global_grid_->level_view(global_grid_->grid().maxLevel());
+    return global_grid_->leaf_view();
   }
 
   const std::vector<std::vector<size_t>>& local_to_global_indices()
@@ -588,8 +588,12 @@ public:
                                         << "max_local_level(macro_entity): " << max_local_level(macro_entity));
     auto& local_level_to_boundary_entity_ptrs_with_local_intersections =
         macro_entity_to_local_level_to_boundary_entity_ptrs_with_local_intersections_[macro_entity_index];
+    // in case of local leaf views, the entities collected for other leaf sizes are not valid any more
+    const int cache_key = glue_key(macro_entity, local_level);
+    if (layer == Layers::leaf && local_level_to_boundary_entity_ptrs_with_local_intersections.count(cache_key) == 0)
+      local_level_to_boundary_entity_ptrs_with_local_intersections.clear();
     auto& boundary_entity_ptrs_with_local_intersections =
-        local_level_to_boundary_entity_ptrs_with_local_intersections[local_level];
+        local_level_to_boundary_entity_ptrs_with_local_intersections[cache_key];
     //    logger.debug() << "macro_entity: " << macro_entity_index << std::endl;
     if (boundary(macro_entity) && boundary_entity_ptrs_with_local_intersections.empty()) {
       // create the container, therefore
@@ -1141,7 +1145,7 @@ public:
 
   explicit GluedVTKWriter(const GluedGridType& glued_grid, const int local_level = -1)
     : glued_grid_(glued_grid)
-    , local_levels_(glued_grid_.num_subdomains(), -1)
+    , local_levels_(glued_grid_.num_subdomains(), local_level)
   {
     // set each local level to its respective max
     if (local_level < 0)
@@ -1295,17 +1299,24 @@ private:
 }; // class GluedVTKWriter
 
 
+template <class MG, class LG, Layers l>
+GluedVTKWriter<MG, LG, l> make_glued_vtk_writer(const Glued<MG, LG, l>& glued_grid, const int local_level = -1)
+{
+  return GluedVTKWriter<MG, LG, l>(glued_grid, local_level);
+}
+
+
 #else // HAVE_DUNE_GRID_GLUE
 
 
-template <class MacroGridImp, class LocalGridImp, Layers layer = Layers::level>
+template <class MacroGridImp, class LocalGridImp, Layers layer = Layers::leaf>
 class GluedVTKWriter
 {
   static_assert(AlwaysFalse<MacroGridImp>::value, "You are missing dune-grid-glue!");
 };
 
 
-template <class MacroGridImp, class LocalGridImp, Layers layer = Layers::level>
+template <class MacroGridImp, class LocalGridImp, Layers layer = Layers::leaf>
 class Glued
 {
   static_assert(AlwaysFalse<MacroGridImp>::value, "You are missing dune-grid-glue!");

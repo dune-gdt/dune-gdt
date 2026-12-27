@@ -172,4 +172,35 @@ GTEST_TEST(GluedDdGrid, local_grids_cover_macro_elements_with_negative_coordinat
   }
 }
 
+
+// The boundary entities are cached, but have to be collected again if the local grid changes.
+GTEST_TEST(GluedDdGrid, local_boundary_entities_are_updated_after_local_refinement)
+{
+  using GridType = YaspGrid<2, EquidistantOffsetCoordinates<double, 2>>;
+  auto macro_grid = make_cube_grid<GridType>(0., 1., 1u);
+  DD::Glued<GridType, GridType, Layers::leaf> dd_grid(macro_grid, 1);
+  const auto macro_element = *dd_grid.macro_grid_view().template begin<0>();
+  const auto level = dd_grid.max_local_level(macro_element);
+  // 2 x 2 elements, all of them are at the boundary
+  EXPECT_EQ(4, dd_grid.local_boundary_entities(macro_element, level).size());
+  EXPECT_EQ(4, dd_grid.local_boundary_entities(macro_element, level).size());
+  dd_grid.local_grid(macro_element).global_refine(1);
+  // 4 x 4 elements, except for the 2 x 2 inner ones
+  EXPECT_EQ(12, dd_grid.local_boundary_entities(macro_element, level).size());
+}
+
+
+GTEST_TEST(GluedDdGrid, vtk_writer_uses_the_requested_level)
+{
+  using GridType = YaspGrid<2, EquidistantOffsetCoordinates<double, 2>>;
+  auto macro_grid = make_cube_grid<GridType>(0., 1., 1u);
+  const DD::Glued<GridType, GridType, Layers::level> dd_grid(macro_grid, 1);
+  // one element on level 0, 2 x 2 elements on the finest level
+  auto coarse_writer = DD::make_glued_vtk_writer(dd_grid, 0);
+  EXPECT_NO_THROW(coarse_writer.addCellData(0, std::vector<double>(1, 0.), "data"));
+  auto fine_writer = DD::make_glued_vtk_writer(dd_grid);
+  EXPECT_NO_THROW(fine_writer.addCellData(0, std::vector<double>(4, 0.), "data"));
+  EXPECT_NO_THROW(coarse_writer.write("dd_glued_2d_coarse"));
+}
+
 #endif // HAVE_DUNE_GRID_GLUE

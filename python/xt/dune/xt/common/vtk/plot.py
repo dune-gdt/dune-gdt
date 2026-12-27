@@ -226,3 +226,28 @@ if config.HAVE_K3D:
             IPython.display.display(hbox)
 
         return vtkplot
+
+    def plot_all_subdomains(
+        vtkfile_path, subdomains, color_attribute_name=None, color_map=None
+    ):
+        """Show the VTK data of several subdomains in a single pyvista plot
+
+        :param vtkfile_path: common prefix of the files to load, the one of subdomain ss is {vtkfile_path}_{ss}.vtu
+        :param subdomains: the subdomains to plot
+        :param color_attribute_name: which data array from vtk to use for plot coloring, defaults to the active one
+        :param color_map: a Matplotlib Colormap object
+        :return: whatever pyvista returns from showing the plot
+        """
+        import pyvista as pv
+
+        plotter = pv.Plotter(window_size=(1500, 1100))
+        for ss in subdomains:
+            plotter.add_mesh(
+                pv.read(f"{vtkfile_path}_{ss}.vtu"),
+                scalars=color_attribute_name,
+                cmap=color_map or DEFAULT_COLOR_MAP,
+                scalar_bar_args={"color": "black"},
+            )
+        plotter.set_background("white")
+        plotter.camera_position = "xy"
+        return plotter.show()

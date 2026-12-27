@@ -96,6 +96,14 @@ public:
 
 namespace Dune::XT::Grid::bindings {
 
+template <class MG, class G>
+std::string macro_and_micro_grid_name()
+{
+  if constexpr (std::is_same_v<MG, G>)
+    return grid_name<G>::value();
+  else
+    return grid_name<MG>::value() + "_" + grid_name<G>::value();
+}
 
 template <class MG, class G>
 class GluedGridProvider
@@ -184,7 +192,8 @@ public:
           return std::unique_ptr<Dune::XT::Grid::CouplingGridProvider<CouplingGridViewType>>(nullptr);
         },
         "ss"_a,
-        "nn"_a);
+        "nn"_a,
+        py::keep_alive<0, 1>()); // the coupling view references the DD grid
     c.def(
         "macro_based_boundary_info",
         [](type& self, const size_t ss, const XT::Grid::BoundaryInfo<IntersectionType>& macro_boundary_info) {
@@ -206,7 +215,9 @@ public:
               self.macro_grid_view(), *(self.macro_grid_view().template begin<0>()), macro_boundary_info);
         },
         "ss"_a,
-        "macro_boundary_info"_a);
+        "macro_boundary_info"_a,
+        py::keep_alive<0, 1>(),
+        py::keep_alive<0, 3>()); // the returned boundary info references the given one
     c.def("write_global_visualization", &type::write_global_visualization);
     return c;
   } // ... bind(...)
@@ -220,7 +231,8 @@ public:
   using bound_type = pybind11::class_<type>;
 
   static bound_type bind(pybind11::module& m,
-                         const std::string& grid_id = grid_name<typename CGV::MacroGridType>::value(),
+                         const std::string& grid_id =
+                             macro_and_micro_grid_name<typename CGV::MacroGridType, typename CGV::LocalGridType>(),
                          const std::string& class_id = "coupling_grid_provider")
   {
     using namespace pybind11::literals;
@@ -229,22 +241,25 @@ public:
     const auto ClassName = XT::Common::to_camel_case(class_name);
     bound_type c(m, ClassName.c_str(), (XT::Common::to_camel_case(class_id) + " (" + grid_id + " variant)").c_str());
     c.def_property_readonly("static_id", [](type& self) { return self.static_id(); });
+    // required by the factories in dune.gdt to select the submodule of the correct dimension
+    c.def_property_readonly("dimension", [](type&) { return static_cast<int>(CGV::MacroGridType::dimension); });
     return c;
   } // ... bind(...)
 }; // class CouplingGridProvider
 
-template <class G>
+template <class MG, class G>
 struct MacroGridBasedBoundaryInfo
 {
+  using MacroGV = typename MG::LeafGridView;
   using GV = typename G::LeafGridView;
   using I = Dune::XT::Grid::extract_intersection_t<GV>;
   using E = Dune::XT::Grid::extract_entity_t<GV>;
-  using type = Dune::XT::Grid::MacroGridBasedBoundaryInfo<GV, GV>; // assumes to have the same GV in micro und macro
+  using type = Dune::XT::Grid::MacroGridBasedBoundaryInfo<MacroGV, GV>;
   using base_type = Dune::XT::Grid::BoundaryInfo<I>;
-  using bound_type = pybind11::class_<type>;
+  using bound_type = pybind11::class_<type, base_type>;
 
   static bound_type bind(pybind11::module& m,
-                         const std::string& grid_id = grid_name<G>::value(),
+                         const std::string& grid_id = macro_and_micro_grid_name<MG, G>(),
                          const std::string& class_id = "macro_grid_based_boundary_info")
   {
     using namespace pybind11::literals;
@@ -286,11 +301,14 @@ using AvailableCouplingGridViewTypes = std::tuple<CouplingGridView2dYaspYasp,
 template <class GridTypes = AvailableGridGlueGridTypes>
 struct GluedGridProvider_for_all_available_grids
 {
-  using G = Dune::XT::Common::tuple_head_t<GridTypes>;
+  using G_M = Dune::XT::Common::tuple_head_t<GridTypes>;
+
+  // the combinations of different grids are bound by bind_mixed_grids
+  using G_L = G_M;
 
   static void bind(pybind11::module& m)
   {
-    Dune::XT::Grid::bindings::GluedGridProvider<G, G>::bind(m);
+    Dune::XT::Grid::bindings::GluedGridProvider<G_M, G_L>::bind(m);
     GluedGridProvider_for_all_available_grids<Dune::XT::Common::tuple_tail_t<GridTypes>>::bind(m);
   }
 };
@@ -321,14 +339,15 @@ struct CouplingGridProvider_for_all_available_grids<Dune::XT::Common::tuple_null
 };
 
 
-template <class GridTypes = Dune::XT::Grid::AvailableGridTypes>
+template <class GridTypes =
+              Dune::XT::Grid::bindings::AvailableGridTypes> // TODO: check if Grid::bindings is used everywhere !
 struct MacroGridBasedBoundaryInfo_for_all_grids
 {
   using G = Dune::XT::Common::tuple_head_t<GridTypes>;
 
   static void bind(pybind11::module& m)
   {
-    Dune::XT::Grid::bindings::MacroGridBasedBoundaryInfo<G>::bind(m);
+    Dune::XT::Grid::bindings::MacroGridBasedBoundaryInfo<G, G>::bind(m);
     MacroGridBasedBoundaryInfo_for_all_grids<Dune::XT::Common::tuple_tail_t<GridTypes>>::bind(m);
   }
 };
@@ -338,6 +357,18 @@ struct MacroGridBasedBoundaryInfo_for_all_grids<Dune::XT::Common::tuple_null_typ
 {
   static void bind(pybind11::module& /*m*/) {}
 };
+
+#if HAVE_DUNE_GRID_GLUE
+/// Binds everything required to use a DD grid with different macro and local grids.
+template <class MG, class G>
+void bind_mixed_grids(pybind11::module& m)
+{
+  using GluedType = Dune::XT::Grid::DD::Glued<MG, G, Dune::XT::Grid::Layers::leaf>;
+  Dune::XT::Grid::bindings::GluedGridProvider<MG, G>::bind(m);
+  Dune::XT::Grid::bindings::CouplingGridProvider<Dune::XT::Grid::CouplingGridView<GluedType>>::bind(m);
+  Dune::XT::Grid::bindings::MacroGridBasedBoundaryInfo<MG, G>::bind(m);
+}
+#endif
 
 
 PYBIND11_MODULE(_grid_dd_glued_gridprovider_provider, m)
@@ -355,5 +386,8 @@ PYBIND11_MODULE(_grid_dd_glued_gridprovider_provider, m)
   GluedGridProvider_for_all_available_grids<>::bind(m);
   CouplingGridProvider_for_all_available_grids<>::bind(m);
   MacroGridBasedBoundaryInfo_for_all_grids<>::bind(m);
+  // see _grid_dd_glued_gridprovider_cube
+  bind_mixed_grids<YASP_2D_EQUIDISTANT_OFFSET, ALU_2D_SIMPLEX_CONFORMING>(m);
+  bind_mixed_grids<ALU_2D_CUBE, ALU_2D_SIMPLEX_CONFORMING>(m);
 #endif
 }

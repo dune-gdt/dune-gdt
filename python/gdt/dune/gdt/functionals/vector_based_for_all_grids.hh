@@ -143,7 +143,8 @@ public:
            const XT::Grid::IntersectionFilter<GV>& filter) { self.append(local_functional, param, filter); },
         "local_intersection_functional"_a,
         "param"_a = XT::Common::Parameter(),
-        "intersection_filter"_a = XT::Grid::ApplyOn::AllIntersections<GV>());
+        "intersection_filter"_a = XT::Grid::ApplyOn::AllIntersections<GV>(),
+        py::keep_alive<1, 4>()); // the filter may reference a boundary info
     c.def("__iadd__", // function ptr signature required for the right return type
           (type
            & (type::*)(const LocalIntersectionFunctionalInterface<I, s_r, 1, F, typename type::DofFieldType>&,
@@ -153,7 +154,8 @@ public:
           "local_intersection_functional"_a,
           "param"_a = XT::Common::Parameter(),
           "intersection_filter"_a = XT::Grid::ApplyOn::AllIntersections<GV>(),
-          py::is_operator());
+          py::is_operator(),
+          py::keep_alive<1, 4>());
     c.def("__iadd__", // function ptr signature required for the right return type
           (type
            & (type::*)(
@@ -162,7 +164,8 @@ public:
                                 const XT::Grid::IntersectionFilter<GV>&>&))
               & type::append,
           "tuple_of_localintersectionfunctional_param_filter"_a,
-          py::is_operator());
+          py::is_operator(),
+          py::keep_alive<1, 2>());
     c.def(
         "assemble",
         [](type& self, const bool use_tbb) { self.assemble(use_tbb); },
