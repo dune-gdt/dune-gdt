@@ -588,8 +588,12 @@ public:
                                         << "max_local_level(macro_entity): " << max_local_level(macro_entity));
     auto& local_level_to_boundary_entity_ptrs_with_local_intersections =
         macro_entity_to_local_level_to_boundary_entity_ptrs_with_local_intersections_[macro_entity_index];
+    // in case of local leaf views, the entities collected for other leaf sizes are not valid any more
+    const int cache_key = glue_key(macro_entity, local_level);
+    if (layer == Layers::leaf && local_level_to_boundary_entity_ptrs_with_local_intersections.count(cache_key) == 0)
+      local_level_to_boundary_entity_ptrs_with_local_intersections.clear();
     auto& boundary_entity_ptrs_with_local_intersections =
-        local_level_to_boundary_entity_ptrs_with_local_intersections[local_level];
+        local_level_to_boundary_entity_ptrs_with_local_intersections[cache_key];
     //    logger.debug() << "macro_entity: " << macro_entity_index << std::endl;
     if (boundary(macro_entity) && boundary_entity_ptrs_with_local_intersections.empty()) {
       // create the container, therefore
@@ -1141,7 +1145,7 @@ public:
 
   explicit GluedVTKWriter(const GluedGridType& glued_grid, const int local_level = -1)
     : glued_grid_(glued_grid)
-    , local_levels_(glued_grid_.num_subdomains(), -1)
+    , local_levels_(glued_grid_.num_subdomains(), local_level)
   {
     // set each local level to its respective max
     if (local_level < 0)

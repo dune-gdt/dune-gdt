@@ -71,7 +71,7 @@ public:
           }),
           "symmetry_prefactor"_a,
           "diffusion"_a,
-          "weight"_a = F(1),
+          "weight"_a,
           "logging_prefix"_a = "");
     c.def(py::init([](const double& symmetry_prefactor,
                       const XT::Functions::GridFunctionInterface<E, d, d, F>& diffusion_inside,
@@ -85,29 +85,13 @@ public:
           "symmetry_prefactor"_a,
           "diffusion_inside"_a,
           "diffusion_outside"_a,
-          "weight_inside"_a = F(1),
-          "weight_outside"_a = F(1),
+          "weight_inside"_a,
+          "weight_outside"_a,
           "logging_prefix"_a = "");
 
     // factory
     const auto FactoryName = XT::Common::to_camel_case(class_id);
-    // The standard case (and the only case with a default intersection_type): the leaf
-    if (std::is_same<intersection_type, XT::Grid::bindings::LeafIntersection>::value)
-      m.def(
-          FactoryName.c_str(),
-          [](const double& symmetry_prefactor,
-             const XT::Functions::GridFunctionInterface<E, d, d, F>& diffusion,
-             const XT::Functions::GridFunctionInterface<E, d, d, F>& weight,
-             const intersection_type&,
-             const std::string& logging_prefix) {
-            return new type(symmetry_prefactor, diffusion, weight, logging_prefix);
-          },
-          "symmetry_prefactor"_a,
-          "diffusion"_a,
-          "weight"_a = F(1),
-          "intersection_type"_a = XT::Grid::bindings::LeafIntersection(),
-          "logging_prefix"_a = "");
-    else if (is_coupling_intersection)
+    if (is_coupling_intersection)
       m.def(
           FactoryName.c_str(),
           [](const double& symmetry_prefactor,
@@ -127,7 +111,7 @@ public:
           "weight_outside"_a,
           "intersection_type"_a,
           "logging_prefix"_a = "");
-    else // Other non-coupling and non-leaf intersections: same as leaf, but without default intersection_type
+    else
       m.def(
           FactoryName.c_str(),
           [](const double& symmetry_prefactor,
@@ -139,8 +123,22 @@ public:
           },
           "symmetry_prefactor"_a,
           "diffusion"_a,
-          "weight"_a = F(1),
+          "weight"_a,
           "intersection_type"_a,
+          "logging_prefix"_a = "");
+    // the intersection_type may only be omitted for the leaf
+    if (std::is_same<intersection_type, XT::Grid::bindings::LeafIntersection>::value)
+      m.def(
+          FactoryName.c_str(),
+          [](const double& symmetry_prefactor,
+             const XT::Functions::GridFunctionInterface<E, d, d, F>& diffusion,
+             const XT::Functions::GridFunctionInterface<E, d, d, F>& weight,
+             const std::string& logging_prefix) {
+            return new type(symmetry_prefactor, diffusion, weight, logging_prefix);
+          },
+          "symmetry_prefactor"_a,
+          "diffusion"_a,
+          "weight"_a,
           "logging_prefix"_a = "");
 
     return c;

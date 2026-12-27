@@ -428,6 +428,7 @@ public:
   using BaseType::dimension;
   using BaseGridViewType = typename GridGlueImp::MacroGridViewType;
   using MacroGridType = typename GridGlueType::MacroGridType;
+  using LocalGridType = typename GridGlueType::LocalGridType;
   using MacroElementType = typename MacroGridType::template Codim<0>::Entity;
   using MacroIntersectionType = typename BaseGridViewType::Traits::Intersection;
 

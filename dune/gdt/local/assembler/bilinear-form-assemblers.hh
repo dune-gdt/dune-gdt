@@ -257,8 +257,8 @@ public:
                                                  const AnsatzSpaceType& ansatz_space,
                                                  const LocalBilinearFormType& local_two_form,
                                                  MatrixType& global_matrix,
-                                                 const std::array<bool, 4>& contributions = {true, true, true, true},
-                                                 const XT::Common::Parameter& param = {})
+                                                 const XT::Common::Parameter& param = {},
+                                                 const std::array<bool, 4>& contributions = {true, true, true, true})
     : BaseType()
     , test_space_(test_space.copy())
     , ansatz_space_(ansatz_space.copy())
@@ -341,10 +341,16 @@ public:
                                  local_matrix_out_out_,
                                  param_);
     // stage the local matrices in this functor's (hence this thread's) scatter buffer
-    test_space_->mapper().global_indices(inside_element, global_test_indices_in_);
-    test_space_->mapper().global_indices(outside_element, global_test_indices_out_);
-    ansatz_space_->mapper().global_indices(inside_element, global_ansatz_indices_in_);
-    ansatz_space_->mapper().global_indices(outside_element, global_ansatz_indices_out_);
+    // only query the mappers for the selected contributions: in the context of domain decomposition the spaces may live
+    // on different subdomains, and their mappers are only valid for elements of the respective subdomain
+    if (contributions_[0] || contributions_[1])
+      test_space_->mapper().global_indices(inside_element, global_test_indices_in_);
+    if (contributions_[2] || contributions_[3])
+      test_space_->mapper().global_indices(outside_element, global_test_indices_out_);
+    if (contributions_[0] || contributions_[2])
+      ansatz_space_->mapper().global_indices(inside_element, global_ansatz_indices_in_);
+    if (contributions_[1] || contributions_[3])
+      ansatz_space_->mapper().global_indices(outside_element, global_ansatz_indices_out_);
     for (size_t ii = 0; ii < test_basis_inside_->size(param_); ++ii) {
       if (contributions_[0])
         for (size_t jj = 0; jj < ansatz_basis_inside_->size(param_); ++jj)

@@ -406,13 +406,15 @@ public:
            const std::array<bool, 6>& contributions) { self.append(bilinear_form, param, contributions); },
         "bilinear_form"_a,
         "param"_a = XT::Common::Parameter(),
-        "contributions"_a = std::array<bool, 6>({true, true, true, true, true, true}));
+        "contributions"_a = std::array<bool, 6>({true, true, true, true, true, true}),
+        py::keep_alive<1, 2>()); // the filters of the bilinear form may reference a boundary info
     // a lambda, since the type of contributions cannot be used in the signature of a bound member function pointer
     c.def(
         "__iadd__",
         [](type& self, const BilinearFormType& bilinear_form) -> type& { return self.append(bilinear_form); },
         "bilinear_form"_a,
-        py::is_operator());
+        py::is_operator(),
+        py::keep_alive<1, 2>());
     return c;
   } // ... bind_leaf_type(...)
 
@@ -511,13 +513,15 @@ public:
            const std::array<bool, 6>& contributions) { self.append(bilinear_form, param, contributions); },
         "bilinear_form"_a,
         "param"_a = XT::Common::Parameter(),
-        "contributions"_a = std::array<bool, 6>({true, true, true, true, true, true}));
+        "contributions"_a = std::array<bool, 6>({true, true, true, true, true, true}),
+        py::keep_alive<1, 2>()); // the filters of the bilinear form may reference a boundary info
     // a lambda, since the type of contributions cannot be used in the signature of a bound member function pointer
     c.def(
         "__iadd__",
         [](type& self, const BilinearFormType& bilinear_form) -> type& { return self.append(bilinear_form); },
         "bilinear_form"_a,
-        py::is_operator());
+        py::is_operator(),
+        py::keep_alive<1, 2>());
     return c;
   } // ... bind_coupling_type(...)
 

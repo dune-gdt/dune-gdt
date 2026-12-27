@@ -96,6 +96,14 @@ public:
 
 namespace Dune::XT::Grid::bindings {
 
+template <class MG, class G>
+std::string macro_and_micro_grid_name()
+{
+  if constexpr (std::is_same_v<MG, G>)
+    return grid_name<G>::value();
+  else
+    return grid_name<MG>::value() + "_" + grid_name<G>::value();
+}
 
 template <class MG, class G>
 class GluedGridProvider
@@ -223,7 +231,8 @@ public:
   using bound_type = pybind11::class_<type>;
 
   static bound_type bind(pybind11::module& m,
-                         const std::string& grid_id = grid_name<typename CGV::MacroGridType>::value(),
+                         const std::string& grid_id =
+                             macro_and_micro_grid_name<typename CGV::MacroGridType, typename CGV::LocalGridType>(),
                          const std::string& class_id = "coupling_grid_provider")
   {
     using namespace pybind11::literals;
@@ -238,18 +247,19 @@ public:
   } // ... bind(...)
 }; // class CouplingGridProvider
 
-template <class G>
+template <class MG, class G>
 struct MacroGridBasedBoundaryInfo
 {
+  using MacroGV = typename MG::LeafGridView;
   using GV = typename G::LeafGridView;
   using I = Dune::XT::Grid::extract_intersection_t<GV>;
   using E = Dune::XT::Grid::extract_entity_t<GV>;
-  using type = Dune::XT::Grid::MacroGridBasedBoundaryInfo<GV, GV>; // assumes to have the same GV in micro und macro
+  using type = Dune::XT::Grid::MacroGridBasedBoundaryInfo<MacroGV, GV>;
   using base_type = Dune::XT::Grid::BoundaryInfo<I>;
   using bound_type = pybind11::class_<type, base_type>;
 
   static bound_type bind(pybind11::module& m,
-                         const std::string& grid_id = grid_name<G>::value(),
+                         const std::string& grid_id = macro_and_micro_grid_name<MG, G>(),
                          const std::string& class_id = "macro_grid_based_boundary_info")
   {
     using namespace pybind11::literals;
@@ -274,7 +284,6 @@ using AvailableGridGlueGridTypes = std::tuple<YASP_2D_EQUIDISTANT_OFFSET, ALU_2D
 using GridGlue2dYaspYasp =
     Dune::XT::Grid::DD::Glued<YASP_2D_EQUIDISTANT_OFFSET, YASP_2D_EQUIDISTANT_OFFSET, Dune::XT::Grid::Layers::leaf>;
 using CouplingGridView2dYaspYasp = Dune::XT::Grid::CouplingGridView<GridGlue2dYaspYasp>;
-// TODO: also bind YASP-ALU ! see below
 using GridGlue2dAluSimplexConformingAluSimplexConforming =
     Dune::XT::Grid::DD::Glued<ALU_2D_SIMPLEX_CONFORMING, ALU_2D_SIMPLEX_CONFORMING, Dune::XT::Grid::Layers::leaf>;
 using GridGlue2dAluConformingAluConforming =
@@ -294,7 +303,7 @@ struct GluedGridProvider_for_all_available_grids
 {
   using G_M = Dune::XT::Common::tuple_head_t<GridTypes>;
 
-  // TODO: Iterate over all local grids !
+  // the combinations of different grids are bound by bind_mixed_grids
   using G_L = G_M;
 
   static void bind(pybind11::module& m)
@@ -338,7 +347,7 @@ struct MacroGridBasedBoundaryInfo_for_all_grids
 
   static void bind(pybind11::module& m)
   {
-    Dune::XT::Grid::bindings::MacroGridBasedBoundaryInfo<G>::bind(m);
+    Dune::XT::Grid::bindings::MacroGridBasedBoundaryInfo<G, G>::bind(m);
     MacroGridBasedBoundaryInfo_for_all_grids<Dune::XT::Common::tuple_tail_t<GridTypes>>::bind(m);
   }
 };
@@ -348,6 +357,18 @@ struct MacroGridBasedBoundaryInfo_for_all_grids<Dune::XT::Common::tuple_null_typ
 {
   static void bind(pybind11::module& /*m*/) {}
 };
+
+#if HAVE_DUNE_GRID_GLUE
+/// Binds everything required to use a DD grid with different macro and local grids.
+template <class MG, class G>
+void bind_mixed_grids(pybind11::module& m)
+{
+  using GluedType = Dune::XT::Grid::DD::Glued<MG, G, Dune::XT::Grid::Layers::leaf>;
+  Dune::XT::Grid::bindings::GluedGridProvider<MG, G>::bind(m);
+  Dune::XT::Grid::bindings::CouplingGridProvider<Dune::XT::Grid::CouplingGridView<GluedType>>::bind(m);
+  Dune::XT::Grid::bindings::MacroGridBasedBoundaryInfo<MG, G>::bind(m);
+}
+#endif
 
 
 PYBIND11_MODULE(_grid_dd_glued_gridprovider_provider, m)
@@ -365,5 +386,8 @@ PYBIND11_MODULE(_grid_dd_glued_gridprovider_provider, m)
   GluedGridProvider_for_all_available_grids<>::bind(m);
   CouplingGridProvider_for_all_available_grids<>::bind(m);
   MacroGridBasedBoundaryInfo_for_all_grids<>::bind(m);
+  // see _grid_dd_glued_gridprovider_cube
+  bind_mixed_grids<YASP_2D_EQUIDISTANT_OFFSET, ALU_2D_SIMPLEX_CONFORMING>(m);
+  bind_mixed_grids<ALU_2D_CUBE, ALU_2D_SIMPLEX_CONFORMING>(m);
 #endif
 }

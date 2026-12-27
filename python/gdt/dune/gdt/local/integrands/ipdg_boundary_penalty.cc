@@ -71,33 +71,30 @@ public:
                             logging_prefix);
           }),
           "penalty"_a,
-          "weight"_a = F(1),
+          "weight"_a,
           "logging_prefix"_a = "");
 
     // factories
     const auto FactoryName = XT::Common::to_camel_case(class_id);
+    m.def(
+        FactoryName.c_str(),
+        [](const double& penalty,
+           const XT::Functions::GridFunctionInterface<E, d, d, F>& weight,
+           const intersection_type&,
+           const std::string& logging_prefix) {
+          return new type(
+              penalty, weight, GDT::LocalIPDGIntegrands::internal::default_intersection_diameter<I>(), logging_prefix);
+        },
+        "penalty"_a,
+        "weight"_a,
+        "intersection_type"_a,
+        "logging_prefix"_a = "");
+    // the intersection_type may only be omitted for the leaf
     if (std::is_same<intersection_type, XT::Grid::bindings::LeafIntersection>::value)
       m.def(
           FactoryName.c_str(),
           [](const double& penalty,
              const XT::Functions::GridFunctionInterface<E, d, d, F>& weight,
-             const intersection_type&,
-             const std::string& logging_prefix) {
-            return new type(penalty,
-                            weight,
-                            GDT::LocalIPDGIntegrands::internal::default_intersection_diameter<I>(),
-                            logging_prefix);
-          },
-          "penalty"_a,
-          "weight"_a = F(1),
-          "intersection_type"_a = XT::Grid::bindings::LeafIntersection(),
-          "logging_prefix"_a = "");
-    else
-      m.def(
-          FactoryName.c_str(),
-          [](const double& penalty,
-             const XT::Functions::GridFunctionInterface<E, d, d, F>& weight,
-             const intersection_type&,
              const std::string& logging_prefix) {
             return new type(penalty,
                             weight,
@@ -106,7 +103,6 @@ public:
           },
           "penalty"_a,
           "weight"_a,
-          "intersection_type"_a,
           "logging_prefix"_a = "");
 
     return c;

@@ -541,8 +541,8 @@ public:
                 this->source_space(),
                 local_bilinear_form,
                 MatrixStorage::access(),
-                {contributions[1], contributions[2], contributions[3], contributions[4]},
-                param + XT::Common::Parameter("matrixoperator.scaling", scaling)),
+                param + XT::Common::Parameter("matrixoperator.scaling", scaling),
+                {contributions[1], contributions[2], contributions[3], contributions[4]}),
             filter.copy());
       }
     if (contributions[5])

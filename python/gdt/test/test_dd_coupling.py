@@ -12,7 +12,9 @@
 # Assembles IPDG coupling contributions between the subdomains of a DD grid, selecting the individual
 # contributions of one bilinear form, and restricts the macro basis to the subdomains.
 
+import gc
 import os
+import weakref
 
 import numpy as np
 import pytest
@@ -25,6 +27,8 @@ from dune.xt.grid import (
     Cube,
     Dim,
     DirichletBoundary,
+    LeafIntersection,
+    Simplex,
     Walker,
     make_cube_dd_grid,
     make_cube_grid,
@@ -202,6 +206,69 @@ def test_macro_based_boundary_info():
     assert np.isclose(physical_sides, 0.75 * all_sides)
 
 
+@pytest.mark.parametrize("use_append", (True, False))
+def test_boundary_info_is_kept_alive(use_append):
+    from dune.gdt import (
+        BilinearForm,
+        DiscontinuousLagrangeSpace,
+        LocalIntersectionIntegralBilinearForm,
+        LocalIPDGBoundaryPenaltyIntegrand,
+        MatrixOperator,
+        make_element_sparsity_pattern,
+    )
+
+    dd_grid = _make_dd_grid()
+    grid = dd_grid.local_grid(0)
+    space = DiscontinuousLagrangeSpace(grid, order=1)
+    boundary_info = dd_grid.macro_based_boundary_info(0, AllDirichletBoundaryInfo(grid))
+    alive = weakref.ref(boundary_info)
+
+    form = BilinearForm(grid)
+    form += (
+        LocalIntersectionIntegralBilinearForm(
+            LocalIPDGBoundaryPenaltyIntegrand(16.0, _identity(grid))
+        ),
+        ApplyOnCustomBoundaryIntersections(grid, boundary_info, DirichletBoundary()),
+    )
+    del boundary_info
+    gc.collect()
+    assert alive() is not None
+
+    operator = MatrixOperator(
+        grid,
+        source_space=space,
+        range_space=space,
+        sparsity_pattern=make_element_sparsity_pattern(space),
+    )
+    if use_append:
+        operator.append(form)
+    else:
+        operator += form
+    del form
+    gc.collect()
+    assert alive() is not None
+    operator.assemble()
+
+
+@pytest.mark.parametrize("element_type", (Cube(), Simplex()))
+def test_leaf_factories_accept_the_logging_prefix_by_position(element_type):
+    from dune.gdt import (
+        LocalIPDGBoundaryPenaltyIntegrand,
+        LocalIPDGInnerPenaltyIntegrand,
+        LocalLaplaceIPDGDirichletCouplingIntegrand,
+        LocalLaplaceIPDGInnerCouplingIntegrand,
+    )
+
+    grid = make_cube_grid(Dim(2), element_type, [0, 0], [1, 1], [2, 2])
+    weight = _identity(grid)
+    for args in (("prefix",), (LeafIntersection(),), (LeafIntersection(), "prefix")):
+        LocalIPDGBoundaryPenaltyIntegrand(16.0, weight, *args)
+        LocalIPDGInnerPenaltyIntegrand(16.0, weight, *args)
+        LocalLaplaceIPDGDirichletCouplingIntegrand(1.0, weight, *args)
+        LocalLaplaceIPDGDirichletCouplingIntegrand(1.0, weight, GF(grid, 0.0), *args)
+        LocalLaplaceIPDGInnerCouplingIntegrand(1.0, weight, weight, *args)
+
+
 @pytest.mark.parametrize("subdomain", (0, 1))
 def test_interpolate_coarse_basis(subdomain):
     from dune.gdt import ContinuousLagrangeSpace, interpolate_coarse_basis
@@ -216,7 +283,7 @@ def test_interpolate_coarse_basis(subdomain):
     assert all(np.isclose(v.min(), 0) and np.isclose(v.max(), 1) for v in basis)
 
 
-@pytest.mark.parametrize("subdomains", (None, [1]))
+@pytest.mark.parametrize("subdomains", (None, (1,), iter([1])))
 def test_visualize_discrete_functions_on_dd_grid(monkeypatch, subdomains):
     dune_gdt = pytest.importorskip("dune.gdt", exc_type=ImportError)
     if not hasattr(dune_gdt, "visualize_discrete_functions_on_dd_grid"):
@@ -227,6 +294,7 @@ def test_visualize_discrete_functions_on_dd_grid(monkeypatch, subdomains):
 
     def plot_all_subdomains(prefix, subdomains, color_attribute_name=None):
         plotted["files"] = [f"{prefix}_{ss}.vtu" for ss in subdomains]
+        assert all(os.path.isfile(filename) for filename in plotted["files"])
         plotted["subdomains"] = list(subdomains)
         plotted["name"] = color_attribute_name
 
@@ -239,9 +307,10 @@ def test_visualize_discrete_functions_on_dd_grid(monkeypatch, subdomains):
     functions = [dune_gdt.DiscreteFunction(space, name="u_h") for space in spaces]
     dune_gdt.visualize_discrete_functions_on_dd_grid(functions, dd_grid, subdomains)
 
-    assert plotted["subdomains"] == (subdomains or [0, 1])
+    assert plotted["subdomains"] == ([0, 1] if subdomains is None else [1])
     assert plotted["name"] == "u_h"
-    assert all(os.path.isfile(filename) for filename in plotted["files"])
+    # the temporary files are removed afterwards
+    assert not any(os.path.exists(filename) for filename in plotted["files"])
 
 
 if __name__ == "__main__":

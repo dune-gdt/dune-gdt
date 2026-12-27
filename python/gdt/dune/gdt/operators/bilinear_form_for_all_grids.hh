@@ -91,7 +91,8 @@ public:
                                         const XT::Grid::IntersectionFilter<AGV>&>&))
               & type::operator+=,
           "tuple_of_localcouplingintersectionbilinearform_intersectionfilter"_a,
-          py::is_operator());
+          py::is_operator(),
+          py::keep_alive<1, 2>()); // the filter may reference a boundary info
     c.def("__iadd__", // function ptr signature required for the right return type
           (type & (type::*)(const LocalIntersectionBilinearFormType&)) & type::operator+=,
           "local_intersection_bilinear_form"_a,
@@ -102,7 +103,8 @@ public:
                const std::tuple<const LocalIntersectionBilinearFormType&, const XT::Grid::IntersectionFilter<AGV>&>&))
               & type::operator+=,
           "tuple_of_localintersectionbilinearform_intersectionfilter"_a,
-          py::is_operator());
+          py::is_operator(),
+          py::keep_alive<1, 2>()); // the filter may reference a boundary info
 
     // The supported way to evaluate the assembled bilinear form, e.g. a(u, u) for norms:
     // apply2(range, source) walks the grid and returns the scalar a(range, source);

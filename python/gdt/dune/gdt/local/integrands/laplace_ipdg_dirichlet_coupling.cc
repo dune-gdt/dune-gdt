@@ -83,59 +83,55 @@ public:
 
     // factories
     const auto FactoryName = XT::Common::to_camel_case(class_id);
+    m.def(
+        FactoryName.c_str(),
+        [](const double& symmetry_prefactor,
+           const XT::Functions::GridFunctionInterface<E, d, d, F>& diffusion,
+           const intersection_type&,
+           const std::string& logging_prefix) {
+          return new type(symmetry_prefactor, diffusion, /*dirichlet_data=*/0., logging_prefix);
+        },
+        "symmetry_prefactor"_a,
+        "diffusion"_a,
+        "intersection_type"_a,
+        "logging_prefix"_a = "");
+    m.def(
+        FactoryName.c_str(),
+        [](const double& symmetry_prefactor,
+           const XT::Functions::GridFunctionInterface<E, d, d, F>& diffusion,
+           const XT::Functions::GridFunctionInterface<E, 1, 1, F>& dirichlet_data,
+           const intersection_type&,
+           const std::string& logging_prefix) {
+          return new type(symmetry_prefactor, diffusion, dirichlet_data, logging_prefix);
+        },
+        "symmetry_prefactor"_a,
+        "diffusion"_a,
+        "dirichlet_data"_a,
+        "intersection_type"_a,
+        "logging_prefix"_a = "");
+    // the intersection_type may only be omitted for the leaf
     if (std::is_same<intersection_type, XT::Grid::bindings::LeafIntersection>::value) {
       m.def(
           FactoryName.c_str(),
           [](const double& symmetry_prefactor,
              const XT::Functions::GridFunctionInterface<E, d, d, F>& diffusion,
-             const intersection_type&,
              const std::string& logging_prefix) {
             return new type(symmetry_prefactor, diffusion, /*dirichlet_data=*/0., logging_prefix);
           },
           "symmetry_prefactor"_a,
           "diffusion"_a,
-          "intersection_type"_a = XT::Grid::bindings::LeafIntersection(),
           "logging_prefix"_a = "");
       m.def(
           FactoryName.c_str(),
           [](const double& symmetry_prefactor,
              const XT::Functions::GridFunctionInterface<E, d, d, F>& diffusion,
              const XT::Functions::GridFunctionInterface<E, 1, 1, F>& dirichlet_data,
-             const intersection_type&,
              const std::string& logging_prefix) {
             return new type(symmetry_prefactor, diffusion, dirichlet_data, logging_prefix);
           },
           "symmetry_prefactor"_a,
           "diffusion"_a,
           "dirichlet_data"_a,
-          "intersection_type"_a = XT::Grid::bindings::LeafIntersection(),
-          "logging_prefix"_a = "");
-    } else {
-      m.def(
-          FactoryName.c_str(),
-          [](const double& symmetry_prefactor,
-             const XT::Functions::GridFunctionInterface<E, d, d, F>& diffusion,
-             const intersection_type&,
-             const std::string& logging_prefix) {
-            return new type(symmetry_prefactor, diffusion, /*dirichlet_data=*/0., logging_prefix);
-          },
-          "symmetry_prefactor"_a,
-          "diffusion"_a,
-          "intersection_type"_a,
-          "logging_prefix"_a = "");
-      m.def(
-          FactoryName.c_str(),
-          [](const double& symmetry_prefactor,
-             const XT::Functions::GridFunctionInterface<E, d, d, F>& diffusion,
-             const XT::Functions::GridFunctionInterface<E, 1, 1, F>& dirichlet_data,
-             const intersection_type&,
-             const std::string& logging_prefix) {
-            return new type(symmetry_prefactor, diffusion, dirichlet_data, logging_prefix);
-          },
-          "symmetry_prefactor"_a,
-          "diffusion"_a,
-          "dirichlet_data"_a,
-          "intersection_type"_a,
           "logging_prefix"_a = "");
     }
 

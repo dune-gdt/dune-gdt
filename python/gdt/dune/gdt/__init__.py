@@ -10,8 +10,9 @@
 #   René Fritze     (2016, 2018)
 # ~~~
 
+import os
 from importlib import import_module
-from tempfile import NamedTemporaryFile
+from tempfile import NamedTemporaryFile, TemporaryDirectory
 
 from dune.xt import guarded_import
 from dune.xt.common.config import config
@@ -352,16 +353,18 @@ if config.HAVE_K3D:
 
         if subdomains is None:
             subdomains = range(len(discrete_functions))
+        subdomains = tuple(subdomains)  # may be an iterator
         assert all(ss < dd_grid.num_subdomains for ss in subdomains)
-
-        prefix = NamedTemporaryFile(mode="wb", delete=False, suffix=".vtu").name[:-4]
-        for ss in subdomains:
-            discrete_functions[ss].visualize(filename=f"{prefix}_{ss}")
 
         # the data in each file is named after the respective function
         names = {discrete_functions[ss].name for ss in subdomains}
-        return plot_all_subdomains(
-            prefix,
-            subdomains,
-            color_attribute_name=names.pop() if len(names) == 1 else None,
-        )
+        # the files are not required any more once they are plotted
+        with TemporaryDirectory() as directory:
+            prefix = os.path.join(directory, "subdomain")
+            for ss in subdomains:
+                discrete_functions[ss].visualize(filename=f"{prefix}_{ss}")
+            return plot_all_subdomains(
+                prefix,
+                subdomains,
+                color_attribute_name=names.pop() if len(names) == 1 else None,
+            )
