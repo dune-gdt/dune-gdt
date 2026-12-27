@@ -124,93 +124,112 @@ private:
   void solve(const Vector& f, const Vector& g, Vector& u, Vector& p, const Common::Configuration& opts) const
   {
     const auto type = opts.get<std::string>("type");
-    if (type == "direct") {
-      // copy matrices to saddle point system matrix
-      // create pattern first
-      const size_t m = f.size();
-      const size_t n = g.size();
-      XT::LA::SparsityPatternDefault system_matrix_pattern(m + n);
-      const auto pattern_A = A_.pattern();
-      const auto pattern_B1 = B1_.pattern();
-      const auto pattern_B2 = B2_.pattern();
-      const auto pattern_C = C_.pattern();
-      for (size_t ii = 0; ii < m; ++ii) {
-        for (const auto& jj : pattern_A.inner(ii))
-          system_matrix_pattern.insert(ii, jj);
-        for (const auto& jj : pattern_B1.inner(ii))
-          system_matrix_pattern.insert(ii, m + jj);
-        for (const auto& jj : pattern_B2.inner(ii))
-          system_matrix_pattern.insert(m + jj, ii);
-      } // ii
-      for (size_t ii = 0; ii < n; ++ii)
-        for (const auto& jj : pattern_C.inner(ii))
-          system_matrix_pattern.insert(m + ii, m + jj);
-      system_matrix_pattern.sort();
-
-      // now copy the matrices
-      Matrix system_matrix(m + n, m + n, system_matrix_pattern);
-      for (size_t ii = 0; ii < m; ++ii) {
-        for (const auto& jj : pattern_A.inner(ii))
-          system_matrix.set_entry(ii, jj, A_.get_entry(ii, jj));
-        for (const auto& jj : pattern_B1.inner(ii))
-          system_matrix.set_entry(ii, m + jj, B1_.get_entry(ii, jj));
-        for (const auto& jj : pattern_B2.inner(ii))
-          system_matrix.set_entry(m + jj, ii, B2_.get_entry(ii, jj));
-      } // ii
-      for (size_t ii = 0; ii < n; ++ii)
-        for (const auto& jj : pattern_C.inner(ii))
-          system_matrix.set_entry(m + ii, m + jj, C_.get_entry(ii, jj));
-
-      // also copy the rhs
-      Vector system_vector(m + n, 0.), solution_vector(m + n, 0.);
-      for (size_t ii = 0; ii < m; ++ii)
-        system_vector[ii] = f[ii];
-      for (size_t ii = 0; ii < n; ++ii)
-        system_vector[m + ii] = g[ii];
-
-      // solve the system by a direct solver
-      if (opts.has_sub("inner_solver"))
-        XT::LA::solve(system_matrix, system_vector, solution_vector, opts.sub("inner_solver"));
-      else
-        XT::LA::solve(system_matrix, system_vector, solution_vector);
-
-      // copy to result vectors
-      for (size_t ii = 0; ii < m; ++ii)
-        u[ii] = solution_vector[ii];
-      for (size_t ii = 0; ii < n; ++ii)
-        p[ii] = solution_vector[m + ii];
-    }
+    if (type == "direct")
+      solve_direct(f, g, u, p, opts);
 #if HAVE_DUNE_ISTL
-    else if (type == "cg_direct_schurcomplement" || type == "cg_cg_schurcomplement") {
-      // calculate rhs B2^T A^{-1} f - g
-      auto Ainv_f = f;
-      auto rhs_p = g;
-      SchurComplementOperator<Vector, Matrix, CommunicatorType> schur_complement_op(
-          A_,
-          B1_,
-          B2_,
-          C_,
-          opts.has_sub("inner_solver") ? opts.sub("inner_solver")
-                                       : XT::LA::SolverOptions<Matrix, CommunicatorType>::options(
-                                             type == "cg_direct_schurcomplement" ? "" : "cg"));
-      apply_A_inv(schur_complement_op, f, Ainv_f);
-      B2_.mtv(Ainv_f, rhs_p);
-      rhs_p -= g;
-
-      // Solve S p = rhs
-      IdentityPreconditioner<SchurComplementOperator<Vector, Matrix, CommunicatorType>> prec(
-          SolverCategory::Category::sequential);
-      Dune::CGSolver<Vector> outer_solver(schur_complement_op, prec, 1e-10, 10000, 0, false);
-      InverseOperatorResult res;
-      outer_solver.apply(p, rhs_p, res);
-
-      // Now solve u = A^{-1}(f - B1 p)
-      auto rhs_u = f;
-      rhs_u -= B1_ * p;
-      apply_A_inv(schur_complement_op, rhs_u, u);
-    }
+    else if (type == "cg_direct_schurcomplement" || type == "cg_cg_schurcomplement")
+      solve_schurcomplement(f, g, u, p, opts);
 #endif // HAVE_DUNE_ISTL
   } // ... solve(...)
+
+  /// Assembles the matrix [A B1; B2^T C], where A is of size m x m and C is of size n x n.
+  Matrix system_matrix(const size_t m, const size_t n) const
+  {
+    // copy matrices to saddle point system matrix
+    // create pattern first
+    XT::LA::SparsityPatternDefault system_matrix_pattern(m + n);
+    const auto pattern_A = A_.pattern();
+    const auto pattern_B1 = B1_.pattern();
+    const auto pattern_B2 = B2_.pattern();
+    const auto pattern_C = C_.pattern();
+    for (size_t ii = 0; ii < m; ++ii) {
+      for (const auto& jj : pattern_A.inner(ii))
+        system_matrix_pattern.insert(ii, jj);
+      for (const auto& jj : pattern_B1.inner(ii))
+        system_matrix_pattern.insert(ii, m + jj);
+      for (const auto& jj : pattern_B2.inner(ii))
+        system_matrix_pattern.insert(m + jj, ii);
+    } // ii
+    for (size_t ii = 0; ii < n; ++ii)
+      for (const auto& jj : pattern_C.inner(ii))
+        system_matrix_pattern.insert(m + ii, m + jj);
+    system_matrix_pattern.sort();
+
+    // now copy the matrices
+    Matrix ret(m + n, m + n, system_matrix_pattern);
+    for (size_t ii = 0; ii < m; ++ii) {
+      for (const auto& jj : pattern_A.inner(ii))
+        ret.set_entry(ii, jj, A_.get_entry(ii, jj));
+      for (const auto& jj : pattern_B1.inner(ii))
+        ret.set_entry(ii, m + jj, B1_.get_entry(ii, jj));
+      for (const auto& jj : pattern_B2.inner(ii))
+        ret.set_entry(m + jj, ii, B2_.get_entry(ii, jj));
+    } // ii
+    for (size_t ii = 0; ii < n; ++ii)
+      for (const auto& jj : pattern_C.inner(ii))
+        ret.set_entry(m + ii, m + jj, C_.get_entry(ii, jj));
+    return ret;
+  } // ... system_matrix(...)
+
+  void solve_direct(const Vector& f, const Vector& g, Vector& u, Vector& p, const Common::Configuration& opts) const
+  {
+    const size_t m = f.size();
+    const size_t n = g.size();
+    const auto matrix = system_matrix(m, n);
+
+    // also copy the rhs
+    Vector system_vector(m + n, 0.), solution_vector(m + n, 0.);
+    for (size_t ii = 0; ii < m; ++ii)
+      system_vector[ii] = f[ii];
+    for (size_t ii = 0; ii < n; ++ii)
+      system_vector[m + ii] = g[ii];
+
+    // solve the system by a direct solver
+    if (opts.has_sub("inner_solver"))
+      XT::LA::solve(matrix, system_vector, solution_vector, opts.sub("inner_solver"));
+    else
+      XT::LA::solve(matrix, system_vector, solution_vector);
+
+    // copy to result vectors
+    for (size_t ii = 0; ii < m; ++ii)
+      u[ii] = solution_vector[ii];
+    for (size_t ii = 0; ii < n; ++ii)
+      p[ii] = solution_vector[m + ii];
+  } // ... solve_direct(...)
+
+#if HAVE_DUNE_ISTL
+  void
+  solve_schurcomplement(const Vector& f, const Vector& g, Vector& u, Vector& p, const Common::Configuration& opts) const
+  {
+    const auto type = opts.get<std::string>("type");
+    // calculate rhs B2^T A^{-1} f - g
+    auto Ainv_f = f;
+    auto rhs_p = g;
+    SchurComplementOperator<Vector, Matrix, CommunicatorType> schur_complement_op(
+        A_,
+        B1_,
+        B2_,
+        C_,
+        opts.has_sub("inner_solver") ? opts.sub("inner_solver")
+                                     : XT::LA::SolverOptions<Matrix, CommunicatorType>::options(
+                                           type == "cg_direct_schurcomplement" ? "" : "cg"));
+    apply_A_inv(schur_complement_op, f, Ainv_f);
+    B2_.mtv(Ainv_f, rhs_p);
+    rhs_p -= g;
+
+    // Solve S p = rhs
+    IdentityPreconditioner<SchurComplementOperator<Vector, Matrix, CommunicatorType>> prec(
+        SolverCategory::Category::sequential);
+    Dune::CGSolver<Vector> outer_solver(schur_complement_op, prec, 1e-10, 10000, 0, false);
+    InverseOperatorResult res;
+    outer_solver.apply(p, rhs_p, res);
+
+    // Now solve u = A^{-1}(f - B1 p)
+    auto rhs_u = f;
+    rhs_u -= B1_ * p;
+    apply_A_inv(schur_complement_op, rhs_u, u);
+  } // ... solve_schurcomplement(...)
+#endif // HAVE_DUNE_ISTL
 
 #if HAVE_DUNE_ISTL
   static void apply_A_inv(const SchurComplementOperator<Vector, Matrix, CommunicatorType>& schur_complement_op,
