@@ -165,6 +165,12 @@ struct IntegrandTest : public ::testing::Test
     DUNE_THROW(Dune::InvalidStateException, "No boundary intersection found in grid!");
   }
 
+  // Returns a copy, as binding a reference to the cached rule triggers a false positive -Wdangling-reference in GCC.
+  static Dune::QuadratureRule<D, d> element_quadrature(const E& element, const int order)
+  {
+    return Dune::QuadratureRules<D, d>::rule(element.type(), order);
+  }
+
   std::shared_ptr<LocalScalarBasisType> make_const_basis() const
   {
     return std::make_shared<LocalScalarBasisType>(
@@ -222,7 +228,7 @@ struct IntegrandTest : public ::testing::Test
     const auto order = integrand.order(basis);
     const size_t n = basis.size();
     DynamicVector<double> result_orig(n, 0.), result_clone(n, 0.);
-    const auto quadrature_rule = Dune::QuadratureRules<D, d>::rule(element.type(), order);
+    const auto quadrature_rule = element_quadrature(element, order);
     for (const auto& qp : quadrature_rule) {
       const auto& x = qp.position();
       integrand.evaluate(basis, x, result_orig);
@@ -241,7 +247,7 @@ struct IntegrandTest : public ::testing::Test
     clone->bind(element);
     const auto order = integrand.order(*scalar_test_, *scalar_ansatz_);
     DynamicMatrix<double> result_orig(2, 2, 0.), result_clone(2, 2, 0.);
-    const auto quadrature_rule = Dune::QuadratureRules<D, d>::rule(element.type(), order);
+    const auto quadrature_rule = element_quadrature(element, order);
     for (const auto& qp : quadrature_rule) {
       const auto& x = qp.position();
       integrand.evaluate(*scalar_test_, *scalar_ansatz_, x, result_orig);

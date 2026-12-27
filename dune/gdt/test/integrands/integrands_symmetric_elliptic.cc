@@ -98,7 +98,7 @@ struct SymmetrizedLaplaceIntegrandTest : public IntegrandTest<G>
     integrand.bind(element);
     const auto integrand_order = integrand.order(*vector_test_, *vector_ansatz_);
     DynamicMatrix<D> result(2, 2, 0.);
-    const auto quadrature_rule = Dune::QuadratureRules<D, d>::rule(element.type(), integrand_order);
+    const auto quadrature_rule = this->element_quadrature(element, integrand_order);
     for (const auto& qp : quadrature_rule) {
       const auto& x = qp.position();
       integrand.evaluate(*vector_test_, *vector_ansatz_, x, result);
@@ -114,7 +114,7 @@ struct SymmetrizedLaplaceIntegrandTest : public IntegrandTest<G>
     integrand.bind(element);
     const auto integrand_order = integrand.order(*vector_test_, *vector_ansatz_);
     DynamicMatrix<D> result(2, 2, 0.);
-    const auto quadrature_rule = Dune::QuadratureRules<D, d>::rule(element.type(), integrand_order);
+    const auto quadrature_rule = this->element_quadrature(element, integrand_order);
     for (const auto& quadrature_point : quadrature_rule) {
       const auto& x = quadrature_point.position();
       integrand.evaluate(*vector_test_, *vector_ansatz_, x, result);
