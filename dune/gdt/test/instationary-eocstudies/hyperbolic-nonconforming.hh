@@ -162,7 +162,7 @@ protected:
         /*min_dt=*/10 * std::numeric_limits<double>::epsilon(),
         /*max_dt=*/this->T_end_,
         /*success=*/
-        [&](const auto& dt_to_test) {
+        [&u_0, &op, max_steps_to_try, max_sup_norm](const auto& dt_to_test) {
           try {
             auto u = u_0.dofs().vector();
             const double T_end = max_steps_to_try * dt_to_test;
@@ -194,7 +194,7 @@ protected:
         /*min_dt=*/min_dt,
         /*max_dt=*/T_end,
         /*success=*/
-        [&](const auto& dt_to_test) {
+        [&u_0, &op, &T_end, max_sup_norm](const auto& dt_to_test) {
           try {
             auto u = u_0.dofs().vector();
             double time = 0.;

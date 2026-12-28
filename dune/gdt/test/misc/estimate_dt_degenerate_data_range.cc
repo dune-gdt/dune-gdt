@@ -51,7 +51,7 @@ struct EstimateDtForDegenerateDataRangeTest : public ::testing::Test
     auto grid_provider = XT::Grid::make_cube_grid<G>(0., 1., 4u);
     auto grid_view = grid_provider.leaf_view();
     const StateFunctionType constant_state(
-        0, [=](const auto& /*x*/, const auto& /*param*/) { return value; }, "constant_state");
+        0, [value](const auto& /*x*/, const auto& /*param*/) { return value; }, "constant_state");
     const StateWrapperType state(constant_state);
     return estimate_dt_for_hyperbolic_system(grid_view, state, flux);
   }

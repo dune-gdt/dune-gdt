@@ -65,7 +65,7 @@ public:
   {
     // to detect assembly
     this->append(
-        [](/*prepare nothing*/) {}, [](const auto&) { /*apply nothing*/ }, [&](/*finalize*/) { assembled_ = true; });
+        [](/*prepare nothing*/) {}, [](const auto&) { /*apply nothing*/ }, [this](/*finalize*/) { assembled_ = true; });
   }
 
   const SourceType& source() const

@@ -55,7 +55,7 @@ public:
     // copy/reference broken/empty/default L_ and R_
     const auto L_ = (1. - overlap) / 2.;
     const auto R_ = (1. + overlap) / 2.;
-    phi_L_ = [=](const D& x) {
+    phi_L_ = [L_, R_, overlap](const D& x) {
       if (x < L_)
         return 1.;
       else if (x > R_)
@@ -63,7 +63,7 @@ public:
       else
         return -1. * (x / overlap) + R_ / overlap;
     };
-    grad_phi_L_ = [=](const D& x) {
+    grad_phi_L_ = [L_, R_, overlap](const D& x) {
       if (x < L_)
         return 0.;
       else if (x > R_)
@@ -71,7 +71,7 @@ public:
       else
         return -1. / overlap;
     };
-    phi_R_ = [=](const D& x) {
+    phi_R_ = [L_, R_, overlap](const D& x) {
       if (x < L_)
         return 0.;
       else if (x > R_)
@@ -79,7 +79,7 @@ public:
       else
         return (x / overlap) - L_ / overlap;
     };
-    grad_phi_R_ = [=](const D& x) {
+    grad_phi_R_ = [L_, R_, overlap](const D& x) {
       if (x < L_)
         return 0.;
       else if (x > R_)
@@ -307,7 +307,7 @@ class LocalFlatTopFiniteElementFamily : public ThreadSafeDefaultLocalFiniteEleme
 
 public:
   LocalFlatTopFiniteElementFamily(const D& overlap = 0.5)
-    : BaseType([=](const auto& geometry_type, const auto& order) {
+    : BaseType([overlap](const auto& geometry_type, const auto& order) {
       return LocalFlatTopFiniteElementFactory<D, d, R, r>::create(geometry_type, order, overlap);
     })
   {

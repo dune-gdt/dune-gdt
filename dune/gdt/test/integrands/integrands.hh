@@ -208,7 +208,7 @@ struct IntegrandTest : public ::testing::Test
   template <class Callable>
   bool with_first_coupling_intersection(Callable&& callable) const
   {
-    return with_first_interior_intersection([&](const GV& /*gv*/, const E& el_in, const I& is) {
+    return with_first_interior_intersection([this, &callable](const GV& /*gv*/, const E& el_in, const I& is) {
       auto el_out = is.outside();
       auto basis_in = make_const_basis();
       auto basis_out = make_const_basis();

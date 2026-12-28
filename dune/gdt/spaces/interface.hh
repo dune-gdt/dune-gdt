@@ -182,7 +182,8 @@ public:
         XT::Functions::GenericElementFunctionSet<E, r, rC, R> element_basis_on_child_element(
             element_basis->size(),
             element_basis->order(),
-            [&](const auto& x_in_child_reference_element_coordinates, auto& result, const auto&) {
+            [&child_element, &element, &element_basis](
+                const auto& x_in_child_reference_element_coordinates, auto& result, const auto&) {
               const auto x_in_physical_coordinates =
                   child_element.geometry().global(x_in_child_reference_element_coordinates);
               const auto x_in_reference_element_coordinates = element.geometry().local(x_in_physical_coordinates);

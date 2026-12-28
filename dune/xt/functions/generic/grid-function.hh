@@ -279,7 +279,7 @@ public:
 
   static GenericOrderFunctionType default_order_lambda(const int ord)
   {
-    return [=](const Common::Parameter& /*param*/ = {}) { return ord; };
+    return [ord](const Common::Parameter& /*param*/ = {}) { return ord; };
   }
 
   static GenericPostBindFunctionType default_post_bind_function()

@@ -88,7 +88,7 @@ public:
     local_source_->bind(element);
     local_dof_vector_.bind(element);
     target_basis_->bind(element);
-    target_basis_->interpolate([&](const auto& xx) { return local_source_->evaluate(xx, param_); },
+    target_basis_->interpolate([this](const auto& xx) { return local_source_->evaluate(xx, param_); },
                                local_source_->order(param_),
                                local_dof_vector_);
   }

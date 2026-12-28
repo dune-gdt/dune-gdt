@@ -304,7 +304,7 @@ public:
     target_basis_->bind(entity);
     const RangeType u_entity = slope_functor_->u_entity();
     target_basis_->interpolate(
-        [&](const auto& xx) {
+        [this, &u_entity](const auto& xx) {
           auto ret = u_entity;
           for (size_t dd = 0; dd < dimDomain; ++dd)
             ret += slope_functor_->slopes()[dd] * (xx[dd] - 0.5);
