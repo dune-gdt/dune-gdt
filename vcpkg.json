@@ -44,7 +44,7 @@
     },
     "gmsh": {
       "description":
-        "Build the gmsh CLI (docs build only: pymor's discretize_gmsh shells out to it for the gmsh tutorial notebook, see .vcpkg-overlays/README.md)",
+        "Build the gmsh CLI (only used to run the documentation notebooks: pymor's discretize_gmsh shells out to it, see .vcpkg-overlays/README.md)",
       "dependencies": [
         "gmsh"
       ]

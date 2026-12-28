@@ -39,7 +39,7 @@ void bind_model1_for_grid(pybind11::module& m)
 template <class Tuple = Dune::XT::Grid::bindings::Available2dGridTypes>
 void bind_model1_for_all_grids(pybind11::module& m)
 {
-  Dune::XT::Common::bindings::guarded_bind([&]() { //  different grids but same entity
+  Dune::XT::Common::bindings::guarded_bind([&m]() { //  different grids but same entity
     bind_model1_for_grid<typename Dune::XT::Common::list_content<Tuple>::head>(m);
   });
   bind_model1_for_all_grids<typename Dune::XT::Common::list_content<Tuple>::tail>(m);
@@ -62,7 +62,7 @@ void bind_model2_for_grid(pybind11::module& m)
 template <class Tuple = Dune::XT::Grid::bindings::Available3dGridTypes>
 void bind_model2_for_all_grids(pybind11::module& m)
 {
-  Dune::XT::Common::bindings::guarded_bind([&]() { //  different grids but same entity
+  Dune::XT::Common::bindings::guarded_bind([&m]() { //  different grids but same entity
     bind_model2_for_grid<typename Dune::XT::Common::list_content<Tuple>::head>(m);
   });
   bind_model2_for_all_grids<typename Dune::XT::Common::list_content<Tuple>::tail>(m);

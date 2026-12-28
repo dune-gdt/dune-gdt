@@ -69,8 +69,8 @@ struct GradientValueIntegrandTest : public IntegrandTest<G>
     const auto integrand_order2 = scalar_integrand2.order(*scalar_test_, *scalar_ansatz_);
     DynamicMatrix<D> result(2, 2, 0.);
     DynamicMatrix<D> result2(2, 2, 0.);
-    for (const auto& quadrature_point :
-         Dune::QuadratureRules<D, d>::rule(element.type(), std::max(integrand_order, integrand_order2))) {
+    const auto quadrature_rule = this->element_quadrature(element, std::max(integrand_order, integrand_order2));
+    for (const auto& quadrature_point : quadrature_rule) {
       const auto& x = quadrature_point.position();
       scalar_integrand.evaluate(*scalar_test_, *scalar_ansatz_, x, result);
       scalar_integrand2.evaluate(*scalar_test_, *scalar_ansatz_, x, result2);
@@ -104,8 +104,8 @@ struct GradientValueIntegrandTest : public IntegrandTest<G>
     const auto integrand_order2 = integrand2.order(*vector_test_, *vector_ansatz_);
     DynamicMatrix<D> result(2, 2, 0.);
     DynamicMatrix<D> result2(2, 2, 0.);
-    for (const auto& quadrature_point :
-         Dune::QuadratureRules<D, d>::rule(element.type(), std::max(integrand_order, integrand_order2))) {
+    const auto quadrature_rule = this->element_quadrature(element, std::max(integrand_order, integrand_order2));
+    for (const auto& quadrature_point : quadrature_rule) {
       const auto& x = quadrature_point.position();
       integrand.evaluate(*vector_test_, *vector_ansatz_, x, result);
       integrand2.evaluate(*vector_test_, *vector_ansatz_, x, result2);

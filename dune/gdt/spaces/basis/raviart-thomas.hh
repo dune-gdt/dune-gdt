@@ -280,10 +280,11 @@ private:
               local_keys_assosiated_with_intersection.size(), intersection_Pk_basis.size(), 0);
           XT::LA::CommonDenseVector<R> rhs(intersection_Pk_basis.size(), 0);
           // do a face quadrature
-          for (auto&& quadrature_point :
-               QuadratureRules<D, d - 1>::rule(intersection.type(),
-                                               std::max(this->order() + intersection_Pk_basis.order(),
-                                                        element_function_order + intersection_Pk_basis.order()))) {
+          const auto quadrature_rule_face =
+              QuadratureRules<D, d - 1>::rule(intersection.type(),
+                                              std::max(this->order() + intersection_Pk_basis.order(),
+                                                       element_function_order + intersection_Pk_basis.order()));
+          for (auto&& quadrature_point : quadrature_rule_face) {
             const auto point_on_reference_intersection = quadrature_point.position();
             const auto point_in_reference_element =
                 intersection.geometryInInside().global(point_on_reference_intersection);
@@ -339,10 +340,11 @@ private:
         XT::LA::CommonDenseMatrix<R> lhs(local_keys_assosiated_with_element.size(), element_Pkminus1_basis.size(), 0);
         XT::LA::CommonDenseVector<R> rhs(element_Pkminus1_basis.size(), 0);
         // do a volume quadrature
-        for (auto&& quadrature_point :
-             QuadratureRules<D, d>::rule(this->element().type(),
-                                         std::max(this->order() + element_Pkminus1_basis.order(),
-                                                  element_function_order + element_Pkminus1_basis.order()))) {
+        const auto quadrature_rule_vol =
+            QuadratureRules<D, d>::rule(this->element().type(),
+                                        std::max(this->order() + element_Pkminus1_basis.order(),
+                                                 element_function_order + element_Pkminus1_basis.order()));
+        for (auto&& quadrature_point : quadrature_rule_vol) {
           const auto point_in_reference_element = quadrature_point.position();
           const auto quadrature_weight = quadrature_point.weight();
           const auto integration_factor = this->element().geometry().integrationElement(point_in_reference_element);

@@ -232,7 +232,7 @@ protected:
         auto walker = XT::Grid::make_walker(current_space.grid_view());
         walker.append(
             XT::Common::do_nothing,
-            [&](const auto& element) {
+            [this, &solution, &flux_reconstruction, &eta_DF_2_mutex, &eta_DF_2](const auto& element) {
               auto local_df = this->diffusion().local_function();
               local_df->bind(element);
               auto local_solution = solution.local_function();
@@ -241,7 +241,7 @@ protected:
               local_reconstruction->bind(element);
               auto result = XT::Grid::element_integral<E>(
                   element,
-                  [&](const auto& xx) {
+                  [&local_df, &local_solution, &local_reconstruction](const auto& xx) {
                     const auto diff = local_df->evaluate(xx);
                     const auto diff_inv = XT::LA::invert_matrix(diff);
                     const auto solution_grad = local_solution->jacobian(xx)[0];

@@ -96,7 +96,7 @@ public:
   {
     std::set<size_t> local_DoFs;
     basis_->bind(element);
-    const auto& reference_element = ReferenceElements<double, d>::general(element.type());
+    const auto reference_element = ReferenceElements<double, d>::general(element.type());
     const auto local_key_indices = basis_->finite_element().coefficients().local_key_indices();
     for (auto&& intersection : Dune::intersections(space_->grid_view(), element)) {
       // actual dirichlet intersections + process boundaries for parallel runs

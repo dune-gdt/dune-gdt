@@ -49,7 +49,8 @@ All of them use C++20 and set `CMAKE_EXPORT_COMPILE_COMMANDS=ON`.
 
 Optional dependencies are vcpkg features (see `vcpkg.json`). The presets enable `alberta` and
 `uggrid`. `umfpack` has to be requested, because UMFPACK is GPL-2.0-or-later, and so does `vtk`
-(dune-vtk), because nothing here uses it yet; a value on the command line replaces the preset's
+(dune-vtk), because nothing here uses it yet, and `gmsh` (the CLI), because only the
+`example__gmsh_grid` notebook test needs it; a value on the command line replaces the preset's
 list:
 `cmake --preset=release -DVCPKG_MANIFEST_FEATURES="alberta;uggrid;umfpack"`.
 

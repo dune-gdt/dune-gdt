@@ -78,9 +78,9 @@ public:
                             GenericDerivativeFunctionType derivative_lambda = default_derivative_function(),
                             GenericPostBindFunctionType post_bind_func = default_post_bind_function())
     : BaseType(param_type)
-    , size_([=](const auto& /*param*/) { return fixed_size; })
-    , max_size_([=](const auto& /*param*/) { return fixed_size; })
-    , order_([=](const auto& /*param*/) { return ord; })
+    , size_([fixed_size](const auto& /*param*/) { return fixed_size; })
+    , max_size_([fixed_size](const auto& /*param*/) { return fixed_size; })
+    , order_([ord](const auto& /*param*/) { return ord; })
     , evaluate_(evaluate_lambda)
     , jacobian_(jacobian_lambda)
     , derivative_(derivative_lambda)
@@ -256,7 +256,7 @@ public:
                                   GenericDerivativeFunctionType derivative_lambda = default_derivative_function(),
                                   GenericPostBindFunctionType post_bind_func = Common::do_nothing)
     : BaseType(param_type)
-    , order_([=](const auto& /*param*/) { return ord; })
+    , order_([ord](const auto& /*param*/) { return ord; })
     , evaluate_(evaluate_lambda)
     , jacobian_(jacobian_lambda)
     , derivative_(derivative_lambda)

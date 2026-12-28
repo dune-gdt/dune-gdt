@@ -54,7 +54,7 @@ public:
     : Problem(new BurgersProblem<G>())
     , BaseType(Problem::access().T_end,
                timestepping,
-               [&](const auto& solution, const auto& prefix) {
+               [this](const auto& solution, const auto& prefix) {
                  const auto end_time =
                      std::min(this->T_end_, this->time_points_from_vector_array(solution.dof_vectors()).back());
                  for (size_t ii = 0; ii < this->visualization_steps_; ++ii) {

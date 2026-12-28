@@ -43,10 +43,10 @@ struct LinearTransportProblem
     : direction(XT::Common::from_string<DomainType>("[1 0 0]"))
     , flux(
           1,
-          [&](const auto& u, const auto& /*param*/) { return direction * u; },
+          [this](const auto& u, const auto& /*param*/) { return direction * u; },
           "linear_transport",
           {},
-          [&](const auto& /*u*/, const auto& /*param*/) { return direction; })
+          [this](const auto& /*u*/, const auto& /*param*/) { return direction; })
     , T_end(1.)
   {
   }
@@ -68,7 +68,11 @@ struct LinearTransportProblem
         return 0.;
     };
     return default_interpolation<Vector>(
-        0, [&](const auto& xx, const auto& /*mu*/) { return indicator(std::fmod(xx[0] - time + 10., 1.)); }, space);
+        0,
+        [&indicator, &time](const auto& xx, const auto& /*mu*/) {
+          return indicator(std::fmod(xx[0] - time + 10., 1.));
+        },
+        space);
   } // ... make_exact_solution__periodic_boundaries(...)
 }; // struct LinearTransportProblem
 
@@ -95,7 +99,7 @@ public:
     : Problem(new LinearTransportProblem<G>())
     , BaseType(Problem::access().T_end,
                timestepping,
-               [&](const auto& solution, const auto& prefix) {
+               [this](const auto& solution, const auto& prefix) {
                  const auto end_time =
                      std::min(this->T_end_, this->time_points_from_vector_array(solution.dof_vectors()).back());
                  for (size_t ii = 0; ii < this->visualization_steps_; ++ii) {

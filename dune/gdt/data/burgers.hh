@@ -46,10 +46,10 @@ struct BurgersProblem
   BurgersProblem()
     : flux(
           2,
-          [&](const auto& u, const auto& /*param*/) { return 0.5 * u * u; },
+          [](const auto& u, const auto& /*param*/) { return 0.5 * u * u; },
           "burgers",
           {},
-          [&](const auto& u, const auto& /*param*/) { return u; })
+          [](const auto& u, const auto& /*param*/) { return u; })
     , T_end(1.)
   {
   }
@@ -64,7 +64,7 @@ struct BurgersProblem
   {
     return default_interpolation<Vector>(
         3,
-        [&](const auto& xx, const auto& /*mu*/) {
+        [](const auto& xx, const auto& /*mu*/) {
           return std::exp(-std::pow(xx[0] - 0.33, 2) / (2 * std::pow(0.075, 2)));
         },
         space);

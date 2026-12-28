@@ -77,7 +77,7 @@ public:
                            GenericJacobianFunctionType jacobian_func = default_jacobian_function(),
                            GenericDerivativeFunctionType derivative_func = default_derivative_function())
     : BaseType(param_type)
-    , order_([=](const auto& /*param*/) { return ord; })
+    , order_([ord](const auto& /*param*/) { return ord; })
     , evaluate_(std::move(evaluate_func))
     , dynamic_evaluate_(static_to_dynamic_evaluate(evaluate_))
     , jacobian_(std::move(jacobian_func))
@@ -109,7 +109,7 @@ public:
                   GenericJacobianFunctionType jacobian_func = default_jacobian_function(),
                   GenericDerivativeFunctionType derivative_func = default_derivative_function())
     : BaseType(param_type)
-    , order_([=](const auto& /*param*/) { return ord; })
+    , order_([ord](const auto& /*param*/) { return ord; })
     , evaluate_(dynamic_to_static_evaluate(dynamic_evaluate_func))
     , dynamic_evaluate_(dynamic_evaluate_func)
     , jacobian_(jacobian_func)
@@ -196,7 +196,7 @@ public:
 
   static GenericEvaluateFunctionType dynamic_to_static_evaluate(GenericDynamicEvaluateFunctionType dynamic_eval)
   {
-    return [=](const DomainType& point_in_global_coordinates, const Common::Parameter& param = {}) {
+    return [dynamic_eval](const DomainType& point_in_global_coordinates, const Common::Parameter& param = {}) {
       DynamicRangeType ret(range_dim);
       dynamic_eval(point_in_global_coordinates, ret, param);
       return XT::Common::convert_to<RangeReturnType>(ret);
@@ -205,10 +205,11 @@ public:
 
   static GenericDynamicEvaluateFunctionType static_to_dynamic_evaluate(GenericEvaluateFunctionType static_eval)
   {
-    return
-        [=](const DomainType& point_in_global_coordinates, DynamicRangeType& ret, const Common::Parameter& param = {}) {
-          ret = XT::Common::convert_to<DynamicRangeType>(static_eval(point_in_global_coordinates, param));
-        };
+    return [static_eval](const DomainType& point_in_global_coordinates,
+                         DynamicRangeType& ret,
+                         const Common::Parameter& param = {}) {
+      ret = XT::Common::convert_to<DynamicRangeType>(static_eval(point_in_global_coordinates, param));
+    };
   }
 
   static GenericJacobianFunctionType default_jacobian_function()
