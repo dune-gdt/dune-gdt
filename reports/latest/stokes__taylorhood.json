@@ -1,7 +1,7 @@
 {
  "meta": {
-  "date": "2026-12-27T06:22:06Z",
-  "git_revision": "7aa892050b45a510bef7c0961162ed7582388a61"
+  "date": "2026-12-28T03:36:04Z",
+  "git_revision": "28169672962752d5cb4d52d664f93a913cb16028"
  },
     "results": [
         {
@@ -11,7 +11,7 @@
             "batch": 1,
             "complexityN": -1,
             "epochs": 3,
-            "clockResolution": 2e-08,
+            "clockResolution": 2.9e-08,
             "clockResolutionMultiple": 1000,
             "maxEpochTime": 0.1,
             "minEpochTime": 0.001,
@@ -19,8 +19,8 @@
             "epochIterations": 0,
             "warmup": 0,
             "relative": 0,
-            "median(elapsed)": 0.070037251,
-            "medianAbsolutePercentError(elapsed)": 0.0404112204828894,
+            "median(elapsed)": 0.085883839,
+            "medianAbsolutePercentError(elapsed)": 0.0280752059179819,
             "median(instructions)": 0,
             "medianAbsolutePercentError(instructions)": 0,
             "median(cpucycles)": 0,
@@ -28,11 +28,11 @@
             "median(pagefaults)": 0,
             "median(branchinstructions)": 0,
             "median(branchmisses)": 0,
-            "totalTime": 0.209430957,
+            "totalTime": 0.260693039,
             "measurements": [
                 {
                     "iterations": 1,
-                    "elapsed": 0.072986734,
+                    "elapsed": 0.091270721,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -42,7 +42,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 0.066406972,
+                    "elapsed": 0.083538479,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
@@ -52,7 +52,7 @@
                 },
                 {
                     "iterations": 1,
-                    "elapsed": 0.070037251,
+                    "elapsed": 0.085883839,
                     "pagefaults": 0,
                     "cpucycles": 0,
                     "contextswitches": 0,
