@@ -482,6 +482,10 @@ macro(DXT_ADD_PYTHON_TESTS)
   # benchmarks.md are prose pages with no code cells. test_notebooks.py applies the identical rule when it parametrizes,
   # so the two stay in sync without a hand-maintained list in either place. The `notebook_test` dependency group is
   # declared in python/gdt/pyproject.toml.
+  #
+  # pymor's discretize_gmsh (example__gmsh_grid) shells out to a bare `gmsh`. If the vcpkg `gmsh` manifest feature is
+  # enabled, its CLI is put on the PATH of the notebook tests; otherwise they need one from the system.
+  set(dxt_vcpkg_gmsh_dir "${VCPKG_INSTALLED_DIR}/${VCPKG_TARGET_TRIPLET}/tools/gmsh")
   file(GLOB dxt_notebook_pages ${CMAKE_SOURCE_DIR}/docs/source/*.md)
   foreach(dxt_notebook ${dxt_notebook_pages})
     file(READ ${dxt_notebook} dxt_notebook_head LIMIT 512)
@@ -504,6 +508,10 @@ macro(DXT_ADD_PYTHON_TESTS)
     set_tests_properties(
       docs_notebook_${dxt_notebook_name} PROPERTIES WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/python/gdt TIMEOUT 1800
                                                     LABELS "dune-gdt-test;python_test;notebook_test")
+    if(EXISTS "${dxt_vcpkg_gmsh_dir}/gmsh${CMAKE_EXECUTABLE_SUFFIX}")
+      set_tests_properties(docs_notebook_${dxt_notebook_name} PROPERTIES ENVIRONMENT_MODIFICATION
+                                                                         "PATH=path_list_prepend:${dxt_vcpkg_gmsh_dir}")
+    endif()
   endforeach()
 
   # Coverage-processing targets (moved here from the CI workflow). Run them after `ctest`: the pytest tests above write

@@ -157,6 +157,9 @@ jobs:
       # still let the release+coverage leg report, and vice versa.
       fail-fast: false
       matrix:
+        # Both legs request the gmsh vcpkg feature: pymor's discretize_gmsh shells out
+        # to the gmsh CLI in the docs_notebook_example__gmsh_grid ctest test, and
+        # DuneXTTesting.cmake puts vcpkg's copy on the PATH of the notebook tests.
         include:
         # the stock debug build (no instrumentation). Compiled with clang-22 (like
         # the coverage leg below) rather than the runner's default gcc: gcc's
@@ -171,7 +174,7 @@ jobs:
         # coverage leg tests the default without them.
         - preset: clang22-debug
           coverage_llvm: false
-          vcpkg_features: "alberta;uggrid;umfpack;vtk"
+          vcpkg_features: "alberta;uggrid;gmsh;umfpack;vtk"
           # one full build takes an estimated 2.5 GB
           ccache_maxsize: "3G"
         # the coverage leg: the release build compiled with clang-22's native
@@ -184,7 +187,7 @@ jobs:
         # PR #318 for the side-by-side measurement).
         - preset: clang22-release_coverage
           coverage_llvm: true
-          vcpkg_features: "alberta;uggrid"
+          vcpkg_features: "alberta;uggrid;gmsh"
           # one full build takes about 1 GB
           ccache_maxsize: "2G"
     env:
@@ -227,10 +230,8 @@ jobs:
         # coverage_python target (coverage leg only). mold is picked up
         # automatically by the top-level CMakeLists.txt (CMAKE_LINKER_TYPE) when
         # present, and links this project's ~520 test binaries much faster than
-        # GNU ld/lld. gmsh is a binary pymor's discretize_gmsh shells out to; the
-        # docs_notebook_example__gmsh_grid ctest test hits that path (the build_docs
-        # job installs it for the same reason).
-        sudo apt-get install -y ninja-build ccache xvfb mold gmsh
+        # GNU ld/lld. The gmsh CLI comes from vcpkg, see vcpkg_features above.
+        sudo apt-get install -y ninja-build ccache xvfb mold
 
     - name: Install Clang 22
       # Only the clang22-* leg needs clang-22; skip the (slow) apt repo add elsewhere.
@@ -888,11 +889,10 @@ jobs:
       #
       # VCPKG_MANIFEST_FEATURES adds "gmsh" on top of the preset's own
       # "alberta;uggrid" (an override, not a replacement, since -D on the same
-      # command line wins over a preset's cacheVariables): only this job needs
-      # the gmsh CLI (see "Install system dependencies" above), so it is
-      # requested here rather than in CMakePresets.json's shared `base` preset,
-      # which would otherwise build it for every other clang22-debug/-release
-      # job too.
+      # command line wins over a preset's cacheVariables): only the jobs that run
+      # the notebooks (this one and build-linux) need the gmsh CLI, so they
+      # request it themselves rather than via CMakePresets.json's shared `base`
+      # preset, which would otherwise build it for every other job too.
       run: |
         mkdir -p build/vcpkg-archives
         cmake --preset=clang22-debug -DVCPKG_MANIFEST_FEATURES="alberta;uggrid;gmsh"
