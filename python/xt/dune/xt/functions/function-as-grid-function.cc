@@ -53,6 +53,7 @@ void all_grids(pybind11::module& m)
 template <>
 void all_grids<Dune::XT::Common::tuple_null_type>(pybind11::module&)
 {
+  // recursion base case: nothing left to bind
 }
 
 

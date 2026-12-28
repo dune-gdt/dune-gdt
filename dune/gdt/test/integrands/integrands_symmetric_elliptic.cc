@@ -9,6 +9,8 @@
 
 #include <dune/xt/test/main.hxx> // <- this one has to come first (includes the config.h)!
 
+#include <dune/xt/common/functional.hh>
+
 #include <dune/gdt/local/integrands/symmetrized-laplace.hh>
 
 #include <dune/gdt/test/integrands/integrands.hh>
@@ -36,7 +38,7 @@ struct SymmetrizedLaplaceIntegrandTest : public IntegrandTest<G>
   {
     BaseType::SetUp();
     diffusion_factor_ = std::make_shared<XT::Functions::GenericGridFunction<E, 1>>(
-        2, [](const E&) {}, [](const DomainType& x, const XT::Common::Parameter&) { return x[0] * x[1]; });
+        2, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) { return x[0] * x[1]; });
     // { (x,x+y)^T, (x^2, x^2 + y^2)^T}
     vector_ansatz_ = std::make_shared<LocalVectorBasisType>(
         /*size = */

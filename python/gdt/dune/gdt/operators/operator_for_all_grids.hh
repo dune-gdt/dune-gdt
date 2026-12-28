@@ -208,7 +208,10 @@ struct Operator_for_all_grids
 template <class M, class MT>
 struct Operator_for_all_grids<M, MT, Dune::XT::Common::tuple_null_type>
 {
-  static void bind(pybind11::module& /*m*/, const std::string& /*matrix_id*/) {}
+  static void bind(pybind11::module& /*m*/, const std::string& /*matrix_id*/)
+  {
+    // recursion base case: nothing left to bind
+  }
 };
 
 

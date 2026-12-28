@@ -169,6 +169,7 @@ private:
     template <typename T>
     void operator()(const T&, int, int)
     {
+      // only the row swaps are recorded, the elimination factors are not needed
     }
 
     std::vector<size_type>& pivot_;
@@ -208,7 +209,10 @@ private:
       sign_ *= -1;
     }
 
-    void operator()(const field_type&, int, int) {}
+    void operator()(const field_type&, int, int) const
+    {
+      // elimination steps do not change the sign
+    }
 
     field_type& sign_;
   };

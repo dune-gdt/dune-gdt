@@ -11,6 +11,7 @@
 
 #include <dune/xt/test/main.hxx> // <- Has to come first, includes the config.h!
 
+#include <dune/xt/common/functional.hh>
 #include <dune/xt/grid/type_traits.hh>
 #include <dune/xt/grid/grids.hh>
 #include <dune/xt/grid/gridprovider/cube.hh>
@@ -100,25 +101,28 @@ GTEST_TEST(ScalarGridFunction, convertible_from_function_lvalueptr)
 }
 GTEST_TEST(ScalarGridFunction, constructible_from_grid_function_rvalueref)
 {
-  const GenericGridFunction<E> scalar_grid_function{0, [](auto&) {}, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"};
+  const GenericGridFunction<E> scalar_grid_function{
+      0, XT::Common::do_nothing, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"};
   GridFunction<E> func{scalar_grid_function};
   EXPECT_EQ(std::string("THE_NAME"), func.name());
 }
 GTEST_TEST(ScalarGridFunction, convertible_from_grid_function_rvalueref)
 {
-  const GenericGridFunction<E> scalar_grid_function{0, [](auto&) {}, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"};
+  const GenericGridFunction<E> scalar_grid_function{
+      0, XT::Common::do_nothing, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"};
   auto nm = accepts_scalar_grid_function(scalar_grid_function);
   EXPECT_EQ(std::string("THE_NAME"), nm);
 }
 GTEST_TEST(ScalarGridFunction, constructible_from_grid_function_lvalueptr)
 {
-  GridFunction<E> func{new GenericGridFunction<E>{0, [](auto&) {}, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"}};
+  GridFunction<E> func{
+      new GenericGridFunction<E>{0, XT::Common::do_nothing, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"}};
   EXPECT_EQ(std::string("THE_NAME"), func.name());
 }
 GTEST_TEST(ScalarGridFunction, convertible_from_grid_function_lvalueptr)
 {
   accepts_scalar_grid_function(
-      GenericGridFunction<E>{0, [](auto&) {}, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"});
+      GenericGridFunction<E>{0, XT::Common::do_nothing, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"});
 }
 
 
@@ -163,26 +167,26 @@ GTEST_TEST(VectorGridFunction, convertible_from_function_lvalueptr)
 }
 GTEST_TEST(VectorGridFunction, constructible_from_grid_function_rvalueref)
 {
-  const GenericGridFunction<E, r> some_func{0, [](auto&) {}, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"};
+  const GenericGridFunction<E, r> some_func{0, XT::Common::do_nothing, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"};
   GridFunction<E, r> func{some_func};
   EXPECT_EQ(std::string("THE_NAME"), func.name());
 }
 GTEST_TEST(VectorGridFunction, convertible_from_grid_function_rvalueref)
 {
-  const GenericGridFunction<E, r> func{0, [](auto&) {}, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"};
+  const GenericGridFunction<E, r> func{0, XT::Common::do_nothing, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"};
   auto nm = accepts_vector_grid_function(func);
   EXPECT_EQ(std::string("THE_NAME"), nm);
 }
 GTEST_TEST(VectorGridFunction, constructible_from_grid_function_lvalueptr)
 {
   GridFunction<E, r> func{
-      new GenericGridFunction<E, r>{0, [](auto&) {}, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"}};
+      new GenericGridFunction<E, r>{0, XT::Common::do_nothing, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"}};
   EXPECT_EQ(std::string("THE_NAME"), func.name());
 }
 GTEST_TEST(VectorGridFunction, convertible_from_grid_function_lvalueptr)
 {
   accepts_vector_grid_function(
-      GenericGridFunction<E, r>{0, [](auto&) {}, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"});
+      GenericGridFunction<E, r>{0, XT::Common::do_nothing, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"});
 }
 
 
@@ -235,26 +239,27 @@ GTEST_TEST(SquareMatrixGridFunction, convertible_from_function_lvalueptr)
 }
 GTEST_TEST(SquareMatrixGridFunction, constructible_from_grid_function_rvalueref)
 {
-  const GenericGridFunction<E, r, r> some_func{0, [](auto&) {}, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"};
+  const GenericGridFunction<E, r, r> some_func{
+      0, XT::Common::do_nothing, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"};
   GridFunction<E, r, r> func{some_func};
   EXPECT_EQ(std::string("THE_NAME"), func.name());
 }
 GTEST_TEST(SquareMatrixGridFunction, convertible_from_grid_function_rvalueref)
 {
-  const GenericGridFunction<E, r, r> func{0, [](auto&) {}, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"};
+  const GenericGridFunction<E, r, r> func{0, XT::Common::do_nothing, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"};
   auto nm = accepts_square_matrix_grid_function(func);
   EXPECT_EQ(std::string("THE_NAME"), nm);
 }
 GTEST_TEST(SquareMatrixGridFunction, constructible_from_grid_function_lvalueptr)
 {
   GridFunction<E, r, r> func{
-      new GenericGridFunction<E, r, r>{0, [](auto&) {}, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"}};
+      new GenericGridFunction<E, r, r>{0, XT::Common::do_nothing, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"}};
   EXPECT_EQ(std::string("THE_NAME"), func.name());
 }
 GTEST_TEST(SquareMatrixGridFunction, convertible_from_grid_function_lvalueptr)
 {
   accepts_square_matrix_grid_function(
-      GenericGridFunction<E, r, r>{0, [](auto&) {}, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"});
+      GenericGridFunction<E, r, r>{0, XT::Common::do_nothing, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"});
 }
 
 
@@ -299,24 +304,25 @@ GTEST_TEST(MatrixGridFunction, convertible_from_function_lvalueptr)
 }
 GTEST_TEST(MatrixGridFunction, constructible_from_grid_function_rvalueref)
 {
-  const GenericGridFunction<E, r, rC> some_func{0, [](auto&) {}, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"};
+  const GenericGridFunction<E, r, rC> some_func{
+      0, XT::Common::do_nothing, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"};
   GridFunction<E, r, rC> func{some_func};
   EXPECT_EQ(std::string("THE_NAME"), func.name());
 }
 GTEST_TEST(MatrixGridFunction, convertible_from_grid_function_rvalueref)
 {
-  const GenericGridFunction<E, r, rC> func{0, [](auto&) {}, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"};
+  const GenericGridFunction<E, r, rC> func{0, XT::Common::do_nothing, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"};
   auto nm = accepts_matrix_grid_function(func);
   EXPECT_EQ(std::string("THE_NAME"), nm);
 }
 GTEST_TEST(MatrixGridFunction, constructible_from_grid_function_lvalueptr)
 {
   GridFunction<E, r, rC> func{
-      new GenericGridFunction<E, r, rC>{0, [](auto&) {}, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"}};
+      new GenericGridFunction<E, r, rC>{0, XT::Common::do_nothing, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"}};
   EXPECT_EQ(std::string("THE_NAME"), func.name());
 }
 GTEST_TEST(MatrixGridFunction, convertible_from_grid_function_lvalueptr)
 {
   accepts_matrix_grid_function(
-      GenericGridFunction<E, r, rC>{0, [](auto&) {}, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"});
+      GenericGridFunction<E, r, rC>{0, XT::Common::do_nothing, [](auto&, auto&) { return 1.; }, {}, "THE_NAME"});
 }

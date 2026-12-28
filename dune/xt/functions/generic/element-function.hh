@@ -17,6 +17,7 @@
 
 #include <functional>
 
+#include <dune/xt/common/functional.hh>
 #include <dune/xt/common/memory.hh>
 
 #include <dune/xt/functions/interfaces/element-functions.hh>
@@ -193,7 +194,7 @@ public:
 
   static GenericPostBindFunctionType default_post_bind_function()
   {
-    return [](const ElementType&) {};
+    return Common::do_nothing;
   }
 
   /**
@@ -233,13 +234,12 @@ public:
       const std::array<size_t, d>&, const DomainType&, const Common::Parameter&)>;
   using GenericPostBindFunctionType = std::function<void(const ElementType&)>;
 
-  explicit GenericElementFunction(
-      GenericOrderFunctionType order_func,
-      GenericEvaluateFunctionType evaluate_func = default_evaluate_function(),
-      const Common::ParameterType& param_type = {},
-      GenericJacobianFunctionType jacobian_func = default_jacobian_function(),
-      GenericDerivativeFunctionType derivative_func = default_derivative_function(),
-      GenericPostBindFunctionType post_bind_func = [](const auto&) {})
+  explicit GenericElementFunction(GenericOrderFunctionType order_func,
+                                  GenericEvaluateFunctionType evaluate_func = default_evaluate_function(),
+                                  const Common::ParameterType& param_type = {},
+                                  GenericJacobianFunctionType jacobian_func = default_jacobian_function(),
+                                  GenericDerivativeFunctionType derivative_func = default_derivative_function(),
+                                  GenericPostBindFunctionType post_bind_func = Common::do_nothing)
     : BaseType(param_type)
     , order_(std::move(order_func))
     , evaluate_(evaluate_func)
@@ -249,13 +249,12 @@ public:
   {
   }
 
-  explicit GenericElementFunction(
-      const int ord,
-      GenericEvaluateFunctionType evaluate_lambda = default_evaluate_function(),
-      const Common::ParameterType& param_type = {},
-      GenericJacobianFunctionType jacobian_lambda = default_jacobian_function(),
-      GenericDerivativeFunctionType derivative_lambda = default_derivative_function(),
-      GenericPostBindFunctionType post_bind_func = [](const auto&) {})
+  explicit GenericElementFunction(const int ord,
+                                  GenericEvaluateFunctionType evaluate_lambda = default_evaluate_function(),
+                                  const Common::ParameterType& param_type = {},
+                                  GenericJacobianFunctionType jacobian_lambda = default_jacobian_function(),
+                                  GenericDerivativeFunctionType derivative_lambda = default_derivative_function(),
+                                  GenericPostBindFunctionType post_bind_func = Common::do_nothing)
     : BaseType(param_type)
     , order_([ord](const auto& /*param*/) { return ord; })
     , evaluate_(evaluate_lambda)

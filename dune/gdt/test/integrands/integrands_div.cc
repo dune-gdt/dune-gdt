@@ -9,6 +9,8 @@
 
 #include <dune/xt/test/main.hxx> // <- this one has to come first (includes the config.h)!
 
+#include <dune/xt/common/functional.hh>
+
 #include <dune/gdt/local/integrands/div.hh>
 
 #include <dune/gdt/test/integrands/integrands.hh>
@@ -37,7 +39,7 @@ struct DivIntegrandTest : public IntegrandTest<G>
     [[maybe_unused]] TestDivIntegrandType test_div_integrand1;
     [[maybe_unused]] TestDivIntegrandType test_div_integrand2(1.);
     const XT::Functions::GenericGridFunction<E, 1> scalar_grid_function(
-        2, [](const E&) {}, [](const DomainType& x, const XT::Common::Parameter&) { return x[0] * x[1]; });
+        2, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) { return x[0] * x[1]; });
     [[maybe_unused]] TestDivIntegrandType test_div_integrand3(scalar_grid_function);
     const XT::Functions::GenericFunction<d, 1> scalar_function(
         2, [](const DomainType& x, const XT::Common::Parameter&) { return x[0] * x[1]; });
@@ -51,7 +53,7 @@ struct DivIntegrandTest : public IntegrandTest<G>
   virtual void evaluates_correctly()
   {
     const XT::Functions::GenericGridFunction<E, 1> inducing_function(
-        2, [](const E&) {}, [](const DomainType& x, const XT::Common::Parameter&) { return x[0] * x[1]; });
+        2, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) { return x[0] * x[1]; });
     TestDivIntegrandType test_div_integrand(inducing_function);
     AnsatzDivIntegrandType ansatz_div_integrand(inducing_function);
     const auto element = *(grid_provider_->leaf_view().template begin<0>());

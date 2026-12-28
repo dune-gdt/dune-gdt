@@ -17,6 +17,7 @@
 #include <python/xt/dune/xt/common/bindings.hh>
 #include <python/xt/dune/xt/common/fvector.hh>
 
+#include <dune/xt/common/functional.hh>
 #include <dune/xt/la/container/istl.hh>
 #include <dune/xt/la/eigen-solver.hh>
 #include <dune/xt/grid/boundaryinfo/alldirichlet.hh>
@@ -158,33 +159,34 @@ double compute_local_conservation_error(const GP& grid,
   double error = 0.;
   std::mutex eror_mutex;
   auto walker = XT::Grid::make_walker(grid.leaf_view());
-  walker.append([](/*prepare nothing*/) {},
-                [&](const auto& element) {
-                  auto local_flux = flux.local_function();
-                  local_flux->bind(element);
-                  auto local_rhs = rhs.local_function();
-                  local_rhs->bind(element);
-                  auto local_error = LocalElementIntegralFunctional<E>(
-                                         [&](const auto&, const auto&) {
-                                           return std::max(std::max(local_flux->order() - 1, 0), local_rhs->order());
-                                         },
-                                         [&](const auto&, const auto& xx, auto& result, const auto&) {
-                                           auto flux_grads = local_flux->jacobian(xx);
-                                           auto rhs_value = local_rhs->evaluate(xx);
-                                           auto divergence = [](const auto& grad) {
-                                             double div = 0.;
-                                             for (size_t dd = 0; dd < d; ++dd)
-                                               div += grad[dd][dd];
-                                             return div;
-                                           };
-                                           result[0] = divergence(flux_grads) - rhs_value;
-                                         },
-                                         {})
-                                         .apply(*local_rhs)[0];
-                  std::lock_guard<std::mutex> lock(eror_mutex);
-                  error += std::abs(local_error);
-                },
-                [](/*finalize nothing*/) {});
+  walker.append(
+      XT::Common::do_nothing,
+      [&](const auto& element) {
+        auto local_flux = flux.local_function();
+        local_flux->bind(element);
+        auto local_rhs = rhs.local_function();
+        local_rhs->bind(element);
+        auto local_error = LocalElementIntegralFunctional<E>(
+                               [&](const auto&, const auto&) {
+                                 return std::max(std::max(local_flux->order() - 1, 0), local_rhs->order());
+                               },
+                               [&](const auto&, const auto& xx, auto& result, const auto&) {
+                                 auto flux_grads = local_flux->jacobian(xx);
+                                 auto rhs_value = local_rhs->evaluate(xx);
+                                 auto divergence = [](const auto& grad) {
+                                   double div = 0.;
+                                   for (size_t dd = 0; dd < d; ++dd)
+                                     div += grad[dd][dd];
+                                   return div;
+                                 };
+                                 result[0] = divergence(flux_grads) - rhs_value;
+                               },
+                               {})
+                               .apply(*local_rhs)[0];
+        std::lock_guard<std::mutex> lock(eror_mutex);
+        error += std::abs(local_error);
+      },
+      XT::Common::do_nothing);
   walker.walk(parallel);
   return error;
 } // ... compute_local_conservation_error(...)
@@ -221,7 +223,7 @@ compute_estimate(const GP& grid,
   const auto conforming_pressure = oswald_interpolation_operator.apply(pressure);
   auto walker = XT::Grid::make_walker(grid.leaf_view());
   walker.append(
-      [](/*prepare nothing*/) {},
+      XT::Common::do_nothing,
       [&](const auto& element) {
         // prepare data functions
         auto p = pressure.local_function();
@@ -286,7 +288,7 @@ compute_estimate(const GP& grid,
         eta_2 += gamma_bar * eta_NC_element_2
                  + std::pow(std::sqrt(eta_R_element_2) + std::sqrt(eta_DF_element_2) / std::sqrt(alpha_hat), 2);
       },
-      [](/*finalize nothing*/) {});
+      XT::Common::do_nothing);
   walker.walk(parallel);
   eta_2 /= alpha_bar;
   return std::make_tuple(std::sqrt(eta_2), std::sqrt(eta_NC_2), std::sqrt(eta_R_2), std::sqrt(eta_DF_2));

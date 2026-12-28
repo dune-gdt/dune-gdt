@@ -16,6 +16,7 @@
 #include <memory>
 
 #include <dune/xt/common/exceptions.hh>
+#include <dune/xt/common/functional.hh>
 #include <dune/xt/grid/grids.hh>
 #include <dune/xt/grid/gridprovider/cube.hh>
 
@@ -53,7 +54,7 @@ protected:
 
 public:
   NormsStudy()
-    : BaseType(/*visualizer=*/[](const auto&, const auto&) {},
+    : BaseType(/*visualizer=*/XT::Common::do_nothing,
                /*num_refinements=*/0,
                /*num_additional_refinements_for_reference=*/0)
   {

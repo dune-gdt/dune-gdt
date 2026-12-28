@@ -45,6 +45,7 @@ struct RealQrEigenSolver
                      const size_t /*num_cols*/,
                      const FieldType& /*val*/)
   {
+    // the size of a FieldMatrix is fixed at compile time
   }
 
   // Computes out[rr][cc] = sum_ll lhs[rr][ll] * rhs_transposed[cc][ll] for rr in [0, out_rows), cc in [0, out_cols).

@@ -98,7 +98,10 @@ struct LocalIntersectionOperatorInterface_for_all_grids
 template <class V>
 struct LocalIntersectionOperatorInterface_for_all_grids<V, Dune::XT::Common::tuple_null_type>
 {
-  static void bind(pybind11::module& /*m*/, const std::string& /*vector_id*/) {}
+  static void bind(pybind11::module& /*m*/, const std::string& /*vector_id*/)
+  {
+    // recursion base case: nothing left to bind
+  }
 };
 
 

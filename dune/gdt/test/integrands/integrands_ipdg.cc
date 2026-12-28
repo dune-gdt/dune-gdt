@@ -7,6 +7,7 @@
 
 #include <dune/xt/test/main.hxx> // <- this one has to come first (includes the config.h)!
 
+#include <dune/xt/common/functional.hh>
 #include <dune/xt/functions/generic/grid-function.hh>
 #include <dune/xt/grid/intersection.hh>
 
@@ -43,9 +44,9 @@ struct IPDGIntegrandTest : public IntegrandTest<G>
     [[maybe_unused]] InnerPenaltyType inner2(2.0, 1.0);
     // InnerPenalty: penalty + matrix weight function
     const XT::Functions::GenericGridFunction<E, d, d> weight_gf(
-        0,
-        [](const E&) {},
-        [](const DomainType&, const XT::Common::Parameter&) { return VectorJacobianType{{2., 0.}, {0., 2.}}; });
+        0, XT::Common::do_nothing, [](const DomainType&, const XT::Common::Parameter&) {
+          return VectorJacobianType{{2., 0.}, {0., 2.}};
+        });
     [[maybe_unused]] InnerPenaltyType inner3(3.0, weight_gf);
     // InnerPenalty: with custom intersection diameter
     [[maybe_unused]] InnerPenaltyType inner4(1.0, 1.0, [](const I& i) { return XT::Grid::diameter(i); });
@@ -143,9 +144,7 @@ struct IPDGIntegrandTest : public IntegrandTest<G>
     const double sigma = 8.0;
     const double c = 2.0;
     const XT::Functions::GenericGridFunction<E, d, d> weight_2I(
-        0,
-        [](const E&) {},
-        [c](const DomainType&, const XT::Common::Parameter&) {
+        0, XT::Common::do_nothing, [c](const DomainType&, const XT::Common::Parameter&) {
           VectorJacobianType mat{{0., 0.}, {0., 0.}};
           for (size_t i = 0; i < d; ++i)
             mat[i][i] = c;

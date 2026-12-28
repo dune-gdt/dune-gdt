@@ -28,4 +28,7 @@
 #include <dune/xt/test/main.hxx> // <- this one has to come first (includes the config.h)!
 
 
-GTEST_TEST(empty, main) {}
+GTEST_TEST(empty, main)
+{
+  // only checks that the test main compiles, links and runs
+}

@@ -63,11 +63,20 @@ public:
 
   virtual ElementFunctor<GridViewType>* copy() = 0;
 
-  virtual void prepare() {}
+  virtual void prepare()
+  {
+    // nothing to prepare by default
+  }
 
-  virtual void apply_local(const ElementType& /*element*/) {}
+  virtual void apply_local(const ElementType& /*element*/)
+  {
+    // nothing to apply by default
+  }
 
-  virtual void finalize() {}
+  virtual void finalize()
+  {
+    // nothing to finalize by default
+  }
 }; // class ElementFunctor
 
 
@@ -110,7 +119,10 @@ public:
 
   virtual IntersectionFunctor<GridViewType>* copy() = 0;
 
-  virtual void prepare() {}
+  virtual void prepare()
+  {
+    // nothing to prepare by default
+  }
 
   /**
    * \note The meaning of outside_element depends on the circumstances. If intersection.neighbor() is true, the result
@@ -121,9 +133,13 @@ public:
                            const ElementType& /*inside_element*/,
                            const ElementType& /*outside_element*/)
   {
+    // nothing to apply by default
   }
 
-  virtual void finalize() {}
+  virtual void finalize()
+  {
+    // nothing to finalize by default
+  }
 }; // class IntersectionFunctor
 
 
@@ -166,17 +182,27 @@ public:
 
   virtual ElementAndIntersectionFunctor<GL>* copy() = 0;
 
-  virtual void prepare() {}
+  virtual void prepare()
+  {
+    // nothing to prepare by default
+  }
 
-  virtual void apply_local(const ElementType& /*element*/) {}
+  virtual void apply_local(const ElementType& /*element*/)
+  {
+    // nothing to apply by default
+  }
 
   virtual void apply_local(const IntersectionType& /*intersection*/,
                            const ElementType& /*inside_element*/,
                            const ElementType& /*outside_element*/)
   {
+    // nothing to apply by default
   }
 
-  virtual void finalize() {}
+  virtual void finalize()
+  {
+    // nothing to finalize by default
+  }
 }; // class ElementAndIntersectionFunctor
 
 

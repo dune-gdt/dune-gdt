@@ -106,7 +106,10 @@ protected:
   /**
    * \note Override this function if you need/want to do preparatory work on an element.
    */
-  virtual void post_bind(const ElementType& /*ele*/) {}
+  virtual void post_bind(const ElementType& /*ele*/)
+  {
+    // nothing to prepare by default
+  }
 
 private:
   std::unique_ptr<ElementType> element_;
@@ -187,7 +190,10 @@ protected:
   /**
    * \note Override this function if you need/want to do preparatory work on an intersection.
    */
-  virtual void post_bind(const IntersectionType& /*inter*/) {}
+  virtual void post_bind(const IntersectionType& /*inter*/)
+  {
+    // nothing to prepare by default
+  }
 
 private:
   std::unique_ptr<IntersectionType> intersection_;

@@ -9,6 +9,8 @@
 
 #include <dune/xt/test/main.hxx> // <- this one has to come first (includes the config.h)!
 
+#include <dune/xt/common/functional.hh>
+
 #include <dune/gdt/local/integrands/combined.hh>
 #include <dune/gdt/local/integrands/product.hh>
 
@@ -44,7 +46,7 @@ struct CombinedIntegrandTest : public IntegrandTest<G>
     [[maybe_unused]] auto binary_sum_via_op = left + right;
     // Unary sum: via constructor and via operator+
     const XT::Functions::GenericGridFunction<E, 1> inducing_fn(
-        1, [](const E&) {}, [](const DomainType& x, const XT::Common::Parameter&) { return x[0]; });
+        1, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) { return x[0]; });
     auto unary_left = left.with_ansatz(inducing_fn);
     auto unary_right = right.with_ansatz(inducing_fn);
     [[maybe_unused]] UnarySum unary_sum_via_ctor(unary_left, unary_right);
@@ -55,7 +57,7 @@ struct CombinedIntegrandTest : public IntegrandTest<G>
   {
     // Product with weight x*y (order 2) and constant weight 1.0 (order 0)
     const XT::Functions::GenericGridFunction<E, 1> weight_fn(
-        2, [](const E&) {}, [](const DomainType& x, const XT::Common::Parameter&) { return x[0] * x[1]; });
+        2, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) { return x[0] * x[1]; });
     ScalarProductIntegrand left(weight_fn); // order = 2 + test + ansatz
     ScalarProductIntegrand right(1.); // order = 0 + test + ansatz
 
@@ -116,9 +118,9 @@ struct CombinedIntegrandTest : public IntegrandTest<G>
     // But to keep this test self-contained with only combined.hh + product.hh, we use
     // the with_ansatz mechanism provided by LocalBinaryElementIntegrandInterface.
     const XT::Functions::GenericGridFunction<E, 1> inducing_fn_a(
-        1, [](const E&) {}, [](const DomainType& x, const XT::Common::Parameter&) { return x[0]; });
+        1, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) { return x[0]; });
     const XT::Functions::GenericGridFunction<E, 1> inducing_fn_b(
-        1, [](const E&) {}, [](const DomainType& x, const XT::Common::Parameter&) { return x[1]; });
+        1, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) { return x[1]; });
 
     ScalarProductIntegrand product_a(1.);
     ScalarProductIntegrand product_b(1.);
@@ -152,7 +154,7 @@ struct CombinedIntegrandTest : public IntegrandTest<G>
   void unary_sum_copy_gives_same_results()
   {
     const XT::Functions::GenericGridFunction<E, 1> inducing_fn(
-        1, [](const E&) {}, [](const DomainType& x, const XT::Common::Parameter&) { return x[0]; });
+        1, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) { return x[0]; });
 
     ScalarProductIntegrand product_a(2.);
     ScalarProductIntegrand product_b(3.);

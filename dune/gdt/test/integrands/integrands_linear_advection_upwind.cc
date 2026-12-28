@@ -13,6 +13,7 @@
 
 #include <dune/grid/common/rangegenerators.hh>
 
+#include <dune/xt/common/functional.hh>
 #include <dune/xt/functions/generic/function.hh>
 #include <dune/xt/functions/generic/grid-function.hh>
 
@@ -84,13 +85,13 @@ struct LinearAdvectionUpwindIntegrandTest : public IntegrandTest<G>
   void is_constructable() override final
   {
     const XT::Functions::GenericGridFunction<E, d> velocity_gf(
-        0,
-        [](const E&) {},
-        [](const DomainType&, const XT::Common::Parameter&) { return FieldVector<D, d>{{1., 0.}}; });
+        0, XT::Common::do_nothing, [](const DomainType&, const XT::Common::Parameter&) {
+          return FieldVector<D, d>{{1., 0.}};
+        });
     const XT::Functions::GenericFunction<d, d> velocity_func(
         0, [](const DomainType&, const XT::Common::Parameter&) { return FieldVector<D, d>{{1., 0.}}; });
     const XT::Functions::GenericGridFunction<E, 1> dirichlet_gf(
-        0, [](const E&) {}, [](const DomainType&, const XT::Common::Parameter&) -> D { return 42.; });
+        0, XT::Common::do_nothing, [](const DomainType&, const XT::Common::Parameter&) -> D { return 42.; });
 
     // InnerCoupling: grid-function and static-function velocities
     [[maybe_unused]] InnerCouplingType inner1(velocity_gf);
@@ -120,9 +121,9 @@ struct LinearAdvectionUpwindIntegrandTest : public IntegrandTest<G>
   {
     // InnerCoupling::post_bind() must throw when given a boundary intersection.
     const XT::Functions::GenericGridFunction<E, d> velocity(
-        0,
-        [](const E&) {},
-        [](const DomainType&, const XT::Common::Parameter&) { return FieldVector<D, d>{{1., 0.}}; });
+        0, XT::Common::do_nothing, [](const DomainType&, const XT::Common::Parameter&) {
+          return FieldVector<D, d>{{1., 0.}};
+        });
     InnerCouplingType integrand(velocity);
     const auto& gv = grid_provider_->leaf_view();
     bool found = false;
@@ -144,9 +145,9 @@ struct LinearAdvectionUpwindIntegrandTest : public IntegrandTest<G>
   {
     // order = direction.order + test_inside.order + max(ansatz_inside.order, ansatz_outside.order)
     const XT::Functions::GenericGridFunction<E, d> velocity(
-        0,
-        [](const E&) {},
-        [](const DomainType&, const XT::Common::Parameter&) { return FieldVector<D, d>{{1., 0.}}; });
+        0, XT::Common::do_nothing, [](const DomainType&, const XT::Common::Parameter&) {
+          return FieldVector<D, d>{{1., 0.}};
+        });
     InnerCouplingType integrand(velocity);
     const auto& gv = grid_provider_->leaf_view();
     bool found = false;
@@ -182,9 +183,9 @@ struct LinearAdvectionUpwindIntegrandTest : public IntegrandTest<G>
     //
     // We verify the formula for all quadrature points on the first interior intersection.
     const XT::Functions::GenericGridFunction<E, d> velocity(
-        0,
-        [](const E&) {},
-        [](const DomainType&, const XT::Common::Parameter&) { return FieldVector<D, d>{{1., 1.}}; });
+        0, XT::Common::do_nothing, [](const DomainType&, const XT::Common::Parameter&) {
+          return FieldVector<D, d>{{1., 1.}};
+        });
     InnerCouplingType integrand(velocity);
     const auto& gv = grid_provider_->leaf_view();
     bool found = false;
@@ -246,9 +247,7 @@ struct LinearAdvectionUpwindIntegrandTest : public IntegrandTest<G>
             intersection.unitOuterNormal(Dune::QuadratureRules<D, d - 1>::rule(intersection.type(), 1)[0].position());
         for (const D sign : {1., -1.}) {
           const XT::Functions::GenericGridFunction<E, d> velocity(
-              0,
-              [](const E&) {},
-              [face_normal, sign](const DomainType&, const XT::Common::Parameter&) {
+              0, XT::Common::do_nothing, [face_normal, sign](const DomainType&, const XT::Common::Parameter&) {
                 return FieldVector<D, d>{{sign * face_normal[0], sign * face_normal[1]}};
               });
           InnerCouplingType integrand(velocity);
@@ -285,9 +284,9 @@ struct LinearAdvectionUpwindIntegrandTest : public IntegrandTest<G>
   {
     // Edge case: v = 0 => v.n = 0 for all intersections => all result matrices are zero.
     const XT::Functions::GenericGridFunction<E, d> zero_vel(
-        0,
-        [](const E&) {},
-        [](const DomainType&, const XT::Common::Parameter&) { return FieldVector<D, d>{{0., 0.}}; });
+        0, XT::Common::do_nothing, [](const DomainType&, const XT::Common::Parameter&) {
+          return FieldVector<D, d>{{0., 0.}};
+        });
     InnerCouplingType integrand(zero_vel);
     const auto& gv = grid_provider_->leaf_view();
     DynamicMatrix<D> res_ii(2, 2, 0.), res_io(2, 2, 0.), res_oi(2, 2, 0.), res_oo(2, 2, 0.);
@@ -325,9 +324,9 @@ struct LinearAdvectionUpwindIntegrandTest : public IntegrandTest<G>
   {
     // copy constructor and copy_as_quaternary_intersection_integrand should produce identical results
     const XT::Functions::GenericGridFunction<E, d> velocity(
-        1,
-        [](const E&) {},
-        [](const DomainType& x, const XT::Common::Parameter&) { return FieldVector<D, d>{{x[0], x[1]}}; });
+        1, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) {
+          return FieldVector<D, d>{{x[0], x[1]}};
+        });
     InnerCouplingType original(velocity);
     InnerCouplingType copy_ctor(original);
     auto cloned = original.copy_as_quaternary_intersection_integrand();
@@ -378,9 +377,9 @@ struct LinearAdvectionUpwindIntegrandTest : public IntegrandTest<G>
   {
     // DirichletCoupling::inside() always returns true
     const XT::Functions::GenericGridFunction<E, d> velocity(
-        0,
-        [](const E&) {},
-        [](const DomainType&, const XT::Common::Parameter&) { return FieldVector<D, d>{{1., 0.}}; });
+        0, XT::Common::do_nothing, [](const DomainType&, const XT::Common::Parameter&) {
+          return FieldVector<D, d>{{1., 0.}};
+        });
     DirichletCouplingType integrand(velocity);
     EXPECT_TRUE(integrand.inside());
   }
@@ -395,9 +394,9 @@ struct LinearAdvectionUpwindIntegrandTest : public IntegrandTest<G>
     // simple_ansatz_ = { 2,   1+x_in[0]*x_in[1] }
     // velocity v = (1,1)
     const XT::Functions::GenericGridFunction<E, d> velocity(
-        0,
-        [](const E&) {},
-        [](const DomainType&, const XT::Common::Parameter&) { return FieldVector<D, d>{{1., 1.}}; });
+        0, XT::Common::do_nothing, [](const DomainType&, const XT::Common::Parameter&) {
+          return FieldVector<D, d>{{1., 1.}};
+        });
     DirichletCouplingType integrand(velocity);
     const auto& gv = grid_provider_->leaf_view();
     bool found = false;
@@ -442,14 +441,14 @@ struct LinearAdvectionUpwindIntegrandTest : public IntegrandTest<G>
     // DirichletCoupling unary evaluate on a boundary intersection:
     //   result[j] = (v.n) * dirichlet_data * test[j](x_in)
     const XT::Functions::GenericGridFunction<E, d> velocity(
-        0,
-        [](const E&) {},
-        [](const DomainType&, const XT::Common::Parameter&) { return FieldVector<D, d>{{1., 1.}}; });
+        0, XT::Common::do_nothing, [](const DomainType&, const XT::Common::Parameter&) {
+          return FieldVector<D, d>{{1., 1.}};
+        });
     const D dirichlet_val = 3.;
     const XT::Functions::GenericGridFunction<E, 1> dirichlet_gf(
-        0,
-        [](const E&) {},
-        [dirichlet_val](const DomainType&, const XT::Common::Parameter&) -> D { return dirichlet_val; });
+        0, XT::Common::do_nothing, [dirichlet_val](const DomainType&, const XT::Common::Parameter&) -> D {
+          return dirichlet_val;
+        });
     DirichletCouplingType integrand(velocity, dirichlet_gf);
     const auto& gv = grid_provider_->leaf_view();
     bool found = false;
@@ -488,9 +487,9 @@ struct LinearAdvectionUpwindIntegrandTest : public IntegrandTest<G>
   {
     // Edge case: v = 0 => all results are zero
     const XT::Functions::GenericGridFunction<E, d> zero_vel(
-        0,
-        [](const E&) {},
-        [](const DomainType&, const XT::Common::Parameter&) { return FieldVector<D, d>{{0., 0.}}; });
+        0, XT::Common::do_nothing, [](const DomainType&, const XT::Common::Parameter&) {
+          return FieldVector<D, d>{{0., 0.}};
+        });
     DirichletCouplingType integrand(zero_vel, 5.);
     const auto& gv = grid_provider_->leaf_view();
     DynamicMatrix<D> bin_result(2, 2, 0.);
@@ -520,11 +519,11 @@ struct LinearAdvectionUpwindIntegrandTest : public IntegrandTest<G>
   {
     // copy constructor and copy_as_* should produce identical binary evaluate results
     const XT::Functions::GenericGridFunction<E, d> velocity(
-        1,
-        [](const E&) {},
-        [](const DomainType& x, const XT::Common::Parameter&) { return FieldVector<D, d>{{x[0], x[1]}}; });
+        1, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) {
+          return FieldVector<D, d>{{x[0], x[1]}};
+        });
     const XT::Functions::GenericGridFunction<E, 1> dirichlet_gf(
-        1, [](const E&) {}, [](const DomainType& x, const XT::Common::Parameter&) -> D { return x[0] + x[1]; });
+        1, XT::Common::do_nothing, [](const DomainType& x, const XT::Common::Parameter&) -> D { return x[0] + x[1]; });
     DirichletCouplingType original(velocity, dirichlet_gf);
     DirichletCouplingType copy_ctor(original);
     auto cloned_unary = original.copy_as_unary_intersection_integrand();

@@ -48,7 +48,10 @@ struct InitlessIntersectionFilter_for_all_grids
 template <template <class> class Filter>
 struct InitlessIntersectionFilter_for_all_grids<Filter, Dune::XT::Common::tuple_null_type>
 {
-  static void bind(pybind11::module& /*m*/, const std::string& /*class_id*/) {}
+  static void bind(pybind11::module& /*m*/, const std::string& /*class_id*/)
+  {
+    // recursion base case: nothing left to bind
+  }
 };
 
 
@@ -79,7 +82,10 @@ struct CustomBoundaryIntersectionFilter_for_all_grids
 template <>
 struct CustomBoundaryIntersectionFilter_for_all_grids<Dune::XT::Common::tuple_null_type>
 {
-  static void bind(pybind11::module& /*m*/) {}
+  static void bind(pybind11::module& /*m*/)
+  {
+    // recursion base case: nothing left to bind
+  }
 };
 
 
@@ -96,7 +102,10 @@ struct GridProvider_for_all_grids
 template <>
 struct GridProvider_for_all_grids<Dune::XT::Common::tuple_null_type>
 {
-  static void bind(pybind11::module& /*m*/) {}
+  static void bind(pybind11::module& /*m*/)
+  {
+    // recursion base case: nothing left to bind
+  }
 };
 
 

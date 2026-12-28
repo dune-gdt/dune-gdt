@@ -87,8 +87,10 @@ struct GenericLocalElementOperatorTest : public ::testing::Test
     auto grid_view = grid_provider.leaf_view();
     auto fv_space = make_finite_volume_space(grid_view);
     auto source = make_discrete_function<V>(fv_space);
-    GenericFunctionType func =
-        [](const auto& /*source*/, const auto& /*local_sources*/, auto& /*local_range*/, const auto& /*param*/) {};
+    GenericFunctionType func = [](const auto& /*source*/,
+                                  const auto& /*local_sources*/,
+                                  auto& /*local_range*/,
+                                  const auto& /*param*/) { /* never applied, only the parameter type is checked */ };
     const XT::Common::ParameterType param_type("mu", 1);
     OperatorType op(source, func, /*num_local_sources=*/1, param_type);
     EXPECT_TRUE(op.parameter_type() == param_type);

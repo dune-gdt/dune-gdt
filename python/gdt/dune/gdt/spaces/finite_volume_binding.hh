@@ -124,7 +124,10 @@ struct FiniteVolumeSpaceBinding_for_all_grids
 template <template <class, size_t, size_t, class> class SpaceType, bool bind_vector_valued>
 struct FiniteVolumeSpaceBinding_for_all_grids<SpaceType, bind_vector_valued, Dune::XT::Common::tuple_null_type>
 {
-  static void bind(pybind11::module& /*m*/, const std::string& /*class_id*/) {}
+  static void bind(pybind11::module& /*m*/, const std::string& /*class_id*/)
+  {
+    // recursion base case: nothing left to bind
+  }
 };
 
 

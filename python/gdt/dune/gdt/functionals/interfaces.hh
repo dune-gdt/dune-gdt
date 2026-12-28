@@ -113,7 +113,10 @@ struct FunctionalInterface_for_all_grids
 template <class V>
 struct FunctionalInterface_for_all_grids<V, Dune::XT::Common::tuple_null_type>
 {
-  static void bind(pybind11::module& /*m*/) {}
+  static void bind(pybind11::module& /*m*/)
+  {
+    // recursion base case: nothing left to bind
+  }
 };
 
 

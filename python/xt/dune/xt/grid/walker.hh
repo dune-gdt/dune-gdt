@@ -16,6 +16,7 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/functional.h>
 
+#include <dune/xt/common/functional.hh>
 #include <dune/xt/grid/gridprovider/coupling.hh>
 #include <dune/xt/grid/gridprovider/provider.hh>
 #include <dune/xt/grid/walker.hh>
@@ -53,7 +54,10 @@ public:
     c.def(
         "append",
         [](T& self, std::function<void(const E&)> generic_element_function, const ElementFilter<GV>& filter) {
-          self.append(/*prepare=*/[]() {}, /*apply_local=*/generic_element_function, /*finalize=*/[]() {}, filter);
+          self.append(/*prepare=*/XT::Common::do_nothing,
+                      /*apply_local=*/generic_element_function,
+                      /*finalize=*/XT::Common::do_nothing,
+                      filter);
         },
         "generic_element_function"_a,
         "element_filter"_a = ApplyOn::AllElements<GV>());
@@ -69,7 +73,10 @@ public:
         [](T& self,
            std::function<void(const I&, const E&, const E&)> generic_intersection_function,
            const IntersectionFilter<GV>& filter) {
-          self.append(/*prepare=*/[]() {}, /*apply_local=*/generic_intersection_function, /*finalize=*/[]() {}, filter);
+          self.append(/*prepare=*/XT::Common::do_nothing,
+                      /*apply_local=*/generic_intersection_function,
+                      /*finalize=*/XT::Common::do_nothing,
+                      filter);
         },
         "generic_intersection_function"_a,
         "intersection_filter"_a = ApplyOn::AllIntersections<GV>());

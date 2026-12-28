@@ -13,6 +13,7 @@
 #include <atomic>
 #include <cmath>
 
+#include <dune/xt/common/functional.hh>
 #include <dune/xt/la/container.hh>
 #include <dune/xt/la/eigen-solver.hh>
 #include <dune/xt/la/matrix-inverter.hh>
@@ -176,7 +177,7 @@ protected:
         std::mutex eta_R_2_mutex;
         auto walker = XT::Grid::make_walker(current_space.grid_view());
         walker.append(
-            []() {},
+            XT::Common::do_nothing,
             [&](const auto& element) {
               auto local_df = this->diffusion().local_function();
               local_df->bind(element);
@@ -210,7 +211,7 @@ protected:
               std::lock_guard<std::mutex> lock(eta_R_2_mutex);
               eta_R_2 += (C_P * h * h * L2_norm_2) / min_EV;
             },
-            []() {});
+            XT::Common::do_nothing);
         walker.walk(/*parallel=*/true);
         self.current_data_["norm"][norm_id] = std::sqrt(eta_R_2);
       } else if (norm_id == "eta_DF") {
@@ -230,7 +231,7 @@ protected:
         std::mutex eta_DF_2_mutex;
         auto walker = XT::Grid::make_walker(current_space.grid_view());
         walker.append(
-            []() {},
+            XT::Common::do_nothing,
             [this, &solution, &flux_reconstruction, &eta_DF_2_mutex, &eta_DF_2](const auto& element) {
               auto local_df = this->diffusion().local_function();
               local_df->bind(element);
@@ -255,7 +256,7 @@ protected:
               std::lock_guard<std::mutex> lock(eta_DF_2_mutex);
               eta_DF_2 += result;
             },
-            []() {});
+            XT::Common::do_nothing);
         walker.walk(/*parallel=*/true);
         self.current_data_["norm"][norm_id] = std::sqrt(eta_DF_2);
       } else

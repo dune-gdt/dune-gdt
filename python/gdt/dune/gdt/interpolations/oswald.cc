@@ -119,7 +119,10 @@ struct oswald_interpolation_for_all_grids
 template <class V, class VT>
 struct oswald_interpolation_for_all_grids<V, VT, Dune::XT::Common::tuple_null_type>
 {
-  static void bind(pybind11::module& /*m*/) {}
+  static void bind(pybind11::module& /*m*/)
+  {
+    // recursion base case: nothing left to bind
+  }
 };
 
 

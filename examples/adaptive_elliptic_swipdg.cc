@@ -21,6 +21,7 @@
 #include <dune/grid/common/rangegenerators.hh>
 
 #include <dune/xt/common/float_cmp.hh>
+#include <dune/xt/common/functional.hh>
 #include <dune/xt/common/string.hh>
 #include <dune/xt/common/timedlogging.hh>
 #include <dune/xt/la/container/common/vector/dense.hh>
@@ -97,7 +98,7 @@ std::pair<V, F> compute_local_indicators(const DiscreteFunction<V, GV>& u_h,
   // ... and the best thread-safe way to associate data with grid elements is a corresponding discrete function
   auto indicators = GDT::make_discrete_function<V>(fv_space);
   auto walker = XT::Grid::make_walker(grid_view);
-  walker.append(/*prepare=*/[]() {},
+  walker.append(/*prepare=*/XT::Common::do_nothing,
                 /*apply_local=*/
                 [&](const auto& element) {
                   // prepare data functions
@@ -156,7 +157,7 @@ std::pair<V, F> compute_local_indicators(const DiscreteFunction<V, GV>& u_h,
                   local_indicator->dofs()[0] = std::sqrt(
                       eta_NC_element_2 + std::pow(std::sqrt(eta_R_element_2) + std::sqrt(eta_DF_element_2), 2));
                 },
-                /*finalize=*/[]() {});
+                /*finalize=*/XT::Common::do_nothing);
   walker.walk(/*parallel=*/true);
   return {indicators.dofs().vector(), indicators.dofs().vector().l2_norm()};
 } // ... compute_local_indicators(...)
