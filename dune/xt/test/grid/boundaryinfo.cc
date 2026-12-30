@@ -186,7 +186,9 @@ GTEST_TEST(NormalBasedBoundaryInfo, takes_ownership_of_boundary_types)
 {
   using I = extract_intersection_t<typename YASP_2D_EQUIDISTANT_OFFSET::LeafGridView>;
   size_t num_destructions = 0;
-  const auto make_type = [&] { return std::make_unique<DestructionCountingBoundary>(num_destructions); };
+  const auto make_type = [&num_destructions] {
+    return std::make_unique<DestructionCountingBoundary>(num_destructions);
+  };
   {
     NormalBasedBoundaryInfo<I> info(1e-10, make_type());
     info.register_new_normal({1., 0.}, make_type());

@@ -242,14 +242,14 @@ struct GridWalkerTest : public ::testing::Test
 
     size_t num_prepared = 0;
     size_t num_finalized = 0;
-    const auto prepare = [&] { ++num_prepared; };
-    const auto finalize = [&] { ++num_finalized; };
+    const auto prepare = [&num_prepared] { ++num_prepared; };
+    const auto finalize = [&num_finalized] { ++num_finalized; };
     std::array<size_t, 4> element_counts{};
     std::array<size_t, 4> intersection_counts{};
-    const auto count_element = [&](const size_t ii) {
+    const auto count_element = [&element_counts](const size_t ii) {
       return [&element_counts, ii](const EntityType& /*element*/) { ++element_counts[ii]; };
     };
-    const auto count_intersection = [&](const size_t ii) {
+    const auto count_intersection = [&intersection_counts](const size_t ii) {
       return [&intersection_counts, ii](const IntersectionType& /*intersection*/,
                                         const EntityType& /*inside*/,
                                         const EntityType& /*outside*/) { ++intersection_counts[ii]; };
