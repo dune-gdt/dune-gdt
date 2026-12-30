@@ -12,6 +12,8 @@
 #ifndef PYTHON_DUNE_GDT_OPERATORS_INTERFACES_HH
 #define PYTHON_DUNE_GDT_OPERATORS_INTERFACES_HH
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 
 #include <dune/xt/common/python.hh>
@@ -498,7 +500,7 @@ public:
     bound_type c(m, ClassName.c_str(), ClassName.c_str());
     c.def(py::init<>());
     c.def(py::init([](const Dune::XT::Common::ParameterType& param_type, const std::string& logging_prefix) {
-            return new type(param_type, logging_prefix);
+            return std::make_unique<type>(param_type, logging_prefix);
           }),
           "param_type"_a = "{}",
           "logging_prefix"_a = "");
@@ -544,7 +546,7 @@ public:
 
     bound_type c(m, ClassName.c_str(), ClassName.c_str());
     c.def(py::init([](const Dune::XT::Common::ParameterType& param_type, const std::string& logging_prefix) {
-            return new type(param_type, logging_prefix);
+            return std::make_unique<type>(param_type, logging_prefix);
           }),
           "param_type"_a = "{}",
           "logging_prefix"_a = "",

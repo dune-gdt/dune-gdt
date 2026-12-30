@@ -11,6 +11,8 @@
 #define PYTHON_DUNE_GDT_FUNCTIONALS_VECTOR_BASED_FOR_ALL_GRIDS_HH
 
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -74,7 +76,7 @@ public:
     bound_type c(m, ClassName.c_str(), ClassName.c_str());
 
     c.def(py::init([](GP& grid, const SS& source_space, V& vector) {
-            return new type(grid.leaf_view(), source_space, vector);
+            return std::make_unique<type>(grid.leaf_view(), source_space, vector);
           }),
           "grid"_a,
           "source_space"_a,
@@ -82,7 +84,8 @@ public:
           py::keep_alive<1, 2>(),
           py::keep_alive<1, 3>(),
           py::keep_alive<1, 4>());
-    c.def(py::init([](GP& grid, const SS& source_space) { return new type(grid.leaf_view(), source_space); }),
+    c.def(py::init(
+              [](GP& grid, const SS& source_space) { return std::make_unique<type>(grid.leaf_view(), source_space); }),
           "grid"_a,
           "source_space"_a,
           py::keep_alive<1, 2>(),
@@ -173,7 +176,9 @@ public:
     const auto FactoryName = XT::Common::to_camel_case(class_id);
     m.def(
         FactoryName.c_str(),
-        [](GP& grid, const SS& source_space, V& vector) { return new type(grid.leaf_view(), source_space, vector); },
+        [](GP& grid, const SS& source_space, V& vector) {
+          return std::make_unique<type>(grid.leaf_view(), source_space, vector);
+        },
         "grid"_a,
         "source_space"_a,
         "vector"_a,
@@ -183,7 +188,9 @@ public:
     if (std::is_same<VectorTag, XT::LA::bindings::Istl>::value)
       m.def(
           FactoryName.c_str(),
-          [](GP& grid, const SS& source_space, const VectorTag&) { return new type(grid.leaf_view(), source_space); },
+          [](GP& grid, const SS& source_space, const VectorTag&) {
+            return std::make_unique<type>(grid.leaf_view(), source_space);
+          },
           "grid"_a,
           "source_space"_a,
           "la_backend"_a = VectorTag(),
@@ -192,7 +199,9 @@ public:
     else
       m.def(
           FactoryName.c_str(),
-          [](GP& grid, const SS& source_space, const VectorTag&) { return new type(grid.leaf_view(), source_space); },
+          [](GP& grid, const SS& source_space, const VectorTag&) {
+            return std::make_unique<type>(grid.leaf_view(), source_space);
+          },
           "grid"_a,
           "source_space"_a,
           "la_backend"_a,
@@ -200,7 +209,7 @@ public:
           py::keep_alive<0, 2>());
     m.def(
         XT::Common::to_camel_case(vector_id + "_" + class_id).c_str(),
-        [](GP& grid, const SS& source_space) { return new type(grid.leaf_view(), source_space); },
+        [](GP& grid, const SS& source_space) { return std::make_unique<type>(grid.leaf_view(), source_space); },
         "grid"_a,
         "source_space"_a,
         py::keep_alive<0, 1>(),

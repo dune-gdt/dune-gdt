@@ -11,6 +11,7 @@
 
 #include "config.h"
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -67,7 +68,7 @@ public:
     const auto FactoryName = Common::to_camel_case(class_id);
     m.def(
         FactoryName.c_str(),
-        [](const GP&, const std::string& name) { return new type(name); },
+        [](const GP&, const std::string& name) { return std::make_unique<type>(name); },
         "grid"_a,
         "name"_a = "ElementwiseDiameterFunction");
 

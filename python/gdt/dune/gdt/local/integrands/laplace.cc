@@ -9,6 +9,8 @@
 
 #include "config.h"
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -59,7 +61,7 @@ public:
     const auto ClassName = XT::Common::to_camel_case(class_name);
     bound_type c(m, ClassName.c_str(), ClassName.c_str());
     c.def(py::init([](const XT::Functions::GridFunctionInterface<E, d, d, F>& diffusion,
-                      const std::string& logging_prefix) { return new type(diffusion, logging_prefix); }),
+                      const std::string& logging_prefix) { return std::make_unique<type>(diffusion, logging_prefix); }),
           "diffusion"_a,
           "logging_prefix"_a = "");
 
@@ -70,7 +72,7 @@ public:
           FactoryName.c_str(),
           [](const XT::Functions::GridFunctionInterface<E, d, d, F>& diffusion,
              const XT::Grid::bindings::Dimension<r>&,
-             const std::string& logging_prefix) { return new type(diffusion, logging_prefix); },
+             const std::string& logging_prefix) { return std::make_unique<type>(diffusion, logging_prefix); },
           "diffusion"_a,
           "dim_range_bases"_a = XT::Grid::bindings::Dimension<r>(),
           "logging_prefix"_a = "");
@@ -79,7 +81,7 @@ public:
           FactoryName.c_str(),
           [](const XT::Functions::GridFunctionInterface<E, d, d, F>& diffusion,
              const XT::Grid::bindings::Dimension<r>&,
-             const std::string& logging_prefix) { return new type(diffusion, logging_prefix); },
+             const std::string& logging_prefix) { return std::make_unique<type>(diffusion, logging_prefix); },
           "diffusion"_a,
           "dim_range_bases"_a,
           "logging_prefix"_a = "");

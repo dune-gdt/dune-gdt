@@ -11,6 +11,7 @@
 
 #include "config.h"
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -63,7 +64,7 @@ public:
     const auto ClassName = Common::to_camel_case(class_name);
     bound_type c(m, ClassName.c_str(), Common::to_camel_case(class_id).c_str());
     c.def(py::init([](const Functions::GridFunctionInterface<E>& grid_function, const std::string& logging_prefix) {
-            return new type(grid_function, logging_prefix);
+            return std::make_unique<type>(grid_function, logging_prefix);
           }),
           "grid_function"_a,
           "name"_a = "GradientGridFunction");
@@ -71,7 +72,7 @@ public:
     m.def(
         "gradient",
         [](const GridFunctionInterface<E>& grid_function, const std::string& name) {
-          return new type(grid_function, name);
+          return std::make_unique<type>(grid_function, name);
         },
         "grid_function"_a,
         "name"_a = "GradientGridFunction");

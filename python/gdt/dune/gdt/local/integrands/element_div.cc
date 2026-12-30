@@ -9,6 +9,8 @@
 
 #include "config.h"
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -61,14 +63,16 @@ public:
     bound_type c(m, ClassName.c_str(), ClassName.c_str());
     // NOTE: unlike LocalElementProductIntegrand, this class has no logging_prefix constructor
     // argument (see div.hh), so none is exposed here.
-    c.def(py::init([](const XT::Functions::GridFunctionInterface<E, 1, 1, F>& weight) { return new type(weight); }),
+    c.def(py::init([](const XT::Functions::GridFunctionInterface<E, 1, 1, F>& weight) {
+            return std::make_unique<type>(weight);
+          }),
           "weight"_a);
 
     // factory
     const auto FactoryName = XT::Common::to_camel_case(class_id);
     m.def(
         FactoryName.c_str(),
-        [](const XT::Functions::GridFunctionInterface<E, 1, 1, F>& weight) { return new type(weight); },
+        [](const XT::Functions::GridFunctionInterface<E, 1, 1, F>& weight) { return std::make_unique<type>(weight); },
         "weight"_a);
 
     return c;

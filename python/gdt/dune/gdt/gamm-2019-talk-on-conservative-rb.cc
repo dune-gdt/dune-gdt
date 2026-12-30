@@ -9,6 +9,7 @@
 
 #include "config.h"
 
+#include <memory>
 #include <mutex>
 #include <tuple>
 
@@ -347,7 +348,7 @@ PYBIND11_MODULE(gamm_2019_talk_on_conservative_rb, m)
   grid_provider.def(py::init([](const FieldVector<double, d>& lower_left,
                                 const FieldVector<double, d>& upper_right,
                                 const std::array<unsigned int, d>& num_elements) {
-                      return new GP(XT::Grid::make_cube_grid<G>(lower_left, upper_right, num_elements));
+                      return std::make_unique<GP>(XT::Grid::make_cube_grid<G>(lower_left, upper_right, num_elements));
                     }),
                     "lower_left"_a,
                     "upper_right"_a,
@@ -356,14 +357,18 @@ PYBIND11_MODULE(gamm_2019_talk_on_conservative_rb, m)
   grid_provider.def("refine", [](GP& self, const int num_refinements) { self.global_refine(num_refinements); });
 
   py::class_<DG> dg_space(m, "DiscontinuousLagrangeSpace", "DiscontinuousLagrangeSpace");
-  dg_space.def(py::init([](GP& grid_provider, const int order) { return new DG(grid_provider.leaf_view(), order); }),
+  dg_space.def(py::init([](GP& grid_provider, const int order) {
+                 return std::make_unique<DG>(grid_provider.leaf_view(), order);
+               }),
                "grid_provider"_a,
                "order"_a = 1);
   dg_space.def_property_readonly("dimDomain", [](DG& /*self*/) { return d; });
   dg_space.def_property_readonly("num_DoFs", [](DG& self) { return self.mapper().size(); });
 
   py::class_<RTN> rtn_space(m, "RaviartThomasSpace", "RaviartThomasSpace");
-  rtn_space.def(py::init([](GP& grid_provider, const int order) { return new RTN(grid_provider.leaf_view(), order); }),
+  rtn_space.def(py::init([](GP& grid_provider, const int order) {
+                  return std::make_unique<RTN>(grid_provider.leaf_view(), order);
+                }),
                 "grid_provider"_a,
                 "order"_a = 1);
   rtn_space.def_property_readonly("dimDomain", [](RTN& /*self*/) { return d; });

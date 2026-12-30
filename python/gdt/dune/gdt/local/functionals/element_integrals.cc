@@ -9,6 +9,8 @@
 
 #include "config.h"
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -70,7 +72,7 @@ public:
     m.def(
         XT::Common::to_camel_case(class_id).c_str(),
         [](const typename type::IntegrandType& unary_element_integrand, const int over_integrate) {
-          return new type(unary_element_integrand, over_integrate);
+          return std::make_unique<type>(unary_element_integrand, over_integrate);
         },
         "unary_element_integrand"_a,
         "over_integrate"_a = 0);

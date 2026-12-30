@@ -11,6 +11,7 @@
 
 #include "config.h"
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -72,7 +73,7 @@ public:
            const Common::ParameterType& param_type,
            const Common::FieldVector<std::string, r>& expressions,
            const size_t order,
-           const std::string& name) { return new type(variable, param_type, expressions, order, name); },
+           const std::string& name) { return std::make_unique<type>(variable, param_type, expressions, order, name); },
         "dim_domain"_a,
         "variable"_a,
         "param_type"_a,

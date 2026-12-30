@@ -9,6 +9,8 @@
 
 #include "config.h"
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -90,7 +92,7 @@ public:
     const auto ClassName = XT::Common::to_camel_case(class_name);
     bound_type c(m, ClassName.c_str(), ClassName.c_str());
     c.def(py::init([](XT::Grid::GridProvider<G>& grid, const std::string& logging_prefix) {
-            return new type(grid.grid(), logging_prefix);
+            return std::make_unique<type>(grid.grid(), logging_prefix);
           }),
           "grid"_a,
           "logging_prefix"_a = "");
@@ -149,7 +151,7 @@ public:
           [](XT::Grid::GridProvider<G>& grid,
              const VT&,
              const XT::Grid::bindings::Dimension<r>&,
-             const std::string& logging_prefix) { return new type(grid.grid(), logging_prefix); },
+             const std::string& logging_prefix) { return std::make_unique<type>(grid.grid(), logging_prefix); },
           "grid"_a,
           "la_backend"_a = XT::LA::bindings::Istl(),
           "dim_range"_a = XT::Grid::bindings::Dimension<r>(),
@@ -163,7 +165,7 @@ public:
           [](XT::Grid::GridProvider<G>& grid,
              const XT::Grid::bindings::Dimension<r>&,
              const VT&,
-             const std::string& logging_prefix) { return new type(grid.grid(), logging_prefix); },
+             const std::string& logging_prefix) { return std::make_unique<type>(grid.grid(), logging_prefix); },
           "grid"_a,
           "dim_range"_a,
           "la_backend"_a = XT::LA::bindings::Istl(),
@@ -174,7 +176,7 @@ public:
           [](XT::Grid::GridProvider<G>& grid,
              const VT&,
              const XT::Grid::bindings::Dimension<r>&,
-             const std::string& logging_prefix) { return new type(grid.grid(), logging_prefix); },
+             const std::string& logging_prefix) { return std::make_unique<type>(grid.grid(), logging_prefix); },
           "grid"_a,
           "la_backend"_a,
           "dim_range"_a = XT::Grid::bindings::Dimension<r>(),
@@ -185,7 +187,7 @@ public:
           [](XT::Grid::GridProvider<G>& grid,
              const VT&,
              const XT::Grid::bindings::Dimension<r>&,
-             const std::string& logging_prefix) { return new type(grid.grid(), logging_prefix); },
+             const std::string& logging_prefix) { return std::make_unique<type>(grid.grid(), logging_prefix); },
           "grid"_a,
           "la_backend"_a,
           "dim_range"_a,

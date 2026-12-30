@@ -12,6 +12,7 @@
 #ifndef DUNE_XT_GRID_WALKER_APPLYON_BINDGINS_HH
 #define DUNE_XT_GRID_WALKER_APPLYON_BINDGINS_HH
 
+#include <memory>
 #include <sstream>
 #include <type_traits>
 
@@ -56,13 +57,13 @@ private:
       m.def(
           makename(class_name, layer_name).c_str(),
           [](const BoundaryInfoType& boundary_info, XT::Grid::BoundaryType*&& boundary_type) {
-            return new type(boundary_info, boundary_type);
+            return std::make_unique<type>(boundary_info, boundary_type);
           },
           "boundary_info"_a,
           "boundary_type"_a);
     } else {
       c.def(pybind11::init<>());
-      m.def(makename(class_name, layer_name).c_str(), []() { return new type(); });
+      m.def(makename(class_name, layer_name).c_str(), []() { return std::make_unique<type>(); });
     }
   }
 

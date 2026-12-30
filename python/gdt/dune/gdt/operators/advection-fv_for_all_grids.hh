@@ -83,7 +83,7 @@ public:
             // NOTE: AdvectionFvOperator stores the assembly grid view BY REFERENCE (like the plain
             // Operator, see operator_for_all_grids.hh), so it must outlive the operator; use the
             // space's grid view (kept alive below) rather than a fresh, temporary grid.leaf_view().
-            return new type(space.grid_view(), numerical_flux, space, space);
+            return std::make_unique<type>(space.grid_view(), numerical_flux, space, space);
           }),
           "space"_a,
           "numerical_flux"_a,
@@ -130,7 +130,7 @@ public:
     m_.def(
         "advection_fv_operator",
         [](const SpaceType& space, const NumericalFluxType& numerical_flux) {
-          return new type(space.grid_view(), numerical_flux, space, space);
+          return std::make_unique<type>(space.grid_view(), numerical_flux, space, space);
         },
         "space"_a,
         "numerical_flux"_a,

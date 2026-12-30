@@ -11,6 +11,8 @@
 #define PYTHON_DUNE_GDT_OPERATORS_BILINEAR_FORM_FOR_ALL_GRIDS_HH
 
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -181,20 +183,22 @@ public:
     const auto ClassName = XT::Common::to_camel_case(class_name);
 
     bound_type c(m, ClassName.c_str(), ClassName.c_str());
-    c.def(py::init(
-              [](GP& grid, const std::string& logging_prefix) { return new type(grid.leaf_view(), logging_prefix); }),
+    c.def(py::init([](GP& grid, const std::string& logging_prefix) {
+            return std::make_unique<type>(grid.leaf_view(), logging_prefix);
+          }),
           "grid"_a,
           "logging_prefix"_a = "",
           py::keep_alive<0, 1>());
 
     addbind_methods(c);
 
-    bind_factory(m,
-                 class_id,
-                 [](GP& grid,
-                    const XT::Grid::bindings::Dimension<s_r>&,
-                    const XT::Grid::bindings::Dimension<r_r>&,
-                    const std::string& logging_prefix) { return new type(grid.leaf_view(), logging_prefix); });
+    bind_factory(
+        m,
+        class_id,
+        [](GP& grid,
+           const XT::Grid::bindings::Dimension<s_r>&,
+           const XT::Grid::bindings::Dimension<r_r>&,
+           const std::string& logging_prefix) { return std::make_unique<type>(grid.leaf_view(), logging_prefix); });
 
     return c;
 
@@ -218,7 +222,7 @@ public:
 
     bound_type c(m, ClassName.c_str(), ClassName.c_str());
     c.def(py::init([](XT::Grid::CouplingGridProvider<AGV>& grid, const std::string& logging_prefix) {
-            return new type(grid.coupling_view(), logging_prefix);
+            return std::make_unique<type>(grid.coupling_view(), logging_prefix);
           }),
           "grid"_a,
           "logging_prefix"_a = "",
@@ -226,12 +230,13 @@ public:
 
     addbind_methods(c);
 
-    bind_factory(m,
-                 class_id,
-                 [](XT::Grid::CouplingGridProvider<AGV>& grid,
-                    const XT::Grid::bindings::Dimension<s_r>&,
-                    const XT::Grid::bindings::Dimension<r_r>&,
-                    const std::string& logging_prefix) { return new type(grid.coupling_view(), logging_prefix); });
+    bind_factory(
+        m,
+        class_id,
+        [](XT::Grid::CouplingGridProvider<AGV>& grid,
+           const XT::Grid::bindings::Dimension<s_r>&,
+           const XT::Grid::bindings::Dimension<r_r>&,
+           const std::string& logging_prefix) { return std::make_unique<type>(grid.coupling_view(), logging_prefix); });
 
     return c;
 

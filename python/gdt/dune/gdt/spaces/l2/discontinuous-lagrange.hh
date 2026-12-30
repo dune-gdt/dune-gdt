@@ -10,6 +10,8 @@
 #ifndef PYTHON_DUNE_GDT_SPACES_L2_DISCONTINUOUS_LAGRANGE_HH
 #define PYTHON_DUNE_GDT_SPACES_L2_DISCONTINUOUS_LAGRANGE_HH
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -52,8 +54,8 @@ public:
     bound_type c(m, ClassName.c_str(), ClassName.c_str());
     c.def_property_readonly("dimwise_global_mapping", [](type& self) { return self.dimwise_global_mapping; });
     c.def(py::init([](XT::Grid::GridProvider<G>& grid_provider, const int order, const bool dimwise_global_mapping) {
-            return new type(grid_provider.leaf_view(), order, dimwise_global_mapping); // Otherwise we get an error
-                                                                                       // here!
+            return std::make_unique<type>(grid_provider.leaf_view(), order, dimwise_global_mapping); // Otherwise we get
+                                                                                                     // an error here!
           }),
           // A space holds the grid *view*, which points into the grid the provider owns: without this, a space
           // built from a temporary provider outlives its grid and every later use is a use-after-free (#378).
@@ -95,7 +97,8 @@ public:
              const int order,
              const bool dimwise_global_mapping,
              const XT::Grid::bindings::Dimension<r>&) {
-            return new type(grid.leaf_view(), order, dimwise_global_mapping); // Otherwise we get an error here!
+            return std::make_unique<type>(grid.leaf_view(), order, dimwise_global_mapping); // Otherwise we get an error
+                                                                                            // here!
           },
           py::keep_alive<0, 1>(), // see the init above
           "grid"_a,
@@ -109,7 +112,8 @@ public:
              const int order,
              const bool dimwise_global_mapping,
              const XT::Grid::bindings::Dimension<r>&) {
-            return new type(grid.leaf_view(), order, dimwise_global_mapping); // Otherwise we get an error here!
+            return std::make_unique<type>(grid.leaf_view(), order, dimwise_global_mapping); // Otherwise we get an error
+                                                                                            // here!
           },
           py::keep_alive<0, 1>(), // see the init above
           "grid"_a,

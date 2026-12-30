@@ -12,6 +12,7 @@
 #ifndef DUNE_XT_LA_CONTAINER_MATRIX_INTERFACE_PBH
 #define DUNE_XT_LA_CONTAINER_MATRIX_INTERFACE_PBH
 
+#include <memory>
 #include <sstream>
 
 #include <pybind11/pybind11.h>
@@ -42,7 +43,7 @@ struct addbind_Matrix
     using namespace pybind11::literals;
 
     c.def(py::init([](const ssize_t rows, const ssize_t cols, const S& value) {
-            return new T(Common::numeric_cast<size_t>(rows), Common::numeric_cast<size_t>(cols), value);
+            return std::make_unique<T>(Common::numeric_cast<size_t>(rows), Common::numeric_cast<size_t>(cols), value);
           }),
           "rows"_a = 0,
           "cols"_a = 0,
@@ -99,7 +100,7 @@ auto bind_Matrix(pybind11::module& m)
 
   internal::addbind_Matrix<C, sparse>::template ctor<S>(c);
   c.def(py::init([](const ssize_t rows, const ssize_t cols, const SparsityPatternDefault& pattern) {
-          return new C(Common::numeric_cast<size_t>(rows), Common::numeric_cast<size_t>(cols), pattern);
+          return std::make_unique<C>(Common::numeric_cast<size_t>(rows), Common::numeric_cast<size_t>(cols), pattern);
         }),
         "rows"_a,
         "cols"_a,

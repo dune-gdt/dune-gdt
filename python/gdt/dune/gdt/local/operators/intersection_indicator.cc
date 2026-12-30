@@ -9,6 +9,8 @@
 
 #include "config.h"
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -63,13 +65,15 @@ public:
     m.def(
         XT::Common::to_camel_case(class_id).c_str(),
         [](const typename type::LocalBilinearFormType& local_intersection_bilinear_form,
-           const typename type::SourceType& source) { return new type(local_intersection_bilinear_form, source); },
+           const typename type::SourceType& source) {
+          return std::make_unique<type>(local_intersection_bilinear_form, source);
+        },
         "local_intersection_bilinear_form"_a,
         "source"_a);
     m.def(
         XT::Common::to_camel_case(class_id).c_str(),
         [](const typename type::LocalBilinearFormType& local_intersection_bilinear_form) {
-          return new type(local_intersection_bilinear_form);
+          return std::make_unique<type>(local_intersection_bilinear_form);
         },
         "local_intersection_bilinear_form"_a);
 

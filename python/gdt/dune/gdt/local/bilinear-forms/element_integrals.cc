@@ -9,6 +9,8 @@
 
 #include "config.h"
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/functional.h>
 #include <pybind11/numpy.h>
@@ -96,7 +98,7 @@ public:
         [](const typename type::IntegrandType& binary_element_integrand,
            const int over_integrate,
            const std::string& logging_prefix) {
-          return new type(binary_element_integrand, over_integrate, logging_prefix);
+          return std::make_unique<type>(binary_element_integrand, over_integrate, logging_prefix);
         },
         "binary_element_integrand"_a,
         "over_integrate"_a = 0,

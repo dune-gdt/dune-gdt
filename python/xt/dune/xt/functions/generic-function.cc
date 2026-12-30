@@ -7,6 +7,7 @@
 
 #include "config.h"
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -54,7 +55,7 @@ public:
     bound_type c(m, ClassName.c_str(), XT::Common::to_camel_case(class_id).c_str());
 
     c.def(py::init([](int order, typename type::GenericEvaluateFunctionType evaluate, const std::string& name) {
-            return new type(order, evaluate, name);
+            return std::make_unique<type>(order, evaluate, name);
           }),
           "order"_a,
           "evaluate"_a,
@@ -63,7 +64,7 @@ public:
                       typename type::GenericEvaluateFunctionType evaluate,
                       typename type::GenericJacobianFunctionType jacobian,
                       const std::string& name) {
-            return new type(order, evaluate, name, Common::ParameterType{}, jacobian);
+            return std::make_unique<type>(order, evaluate, name, Common::ParameterType{}, jacobian);
           }),
           "order"_a,
           "evaluate"_a,
@@ -80,7 +81,7 @@ public:
              Grid::bindings::Dimension<r> /*dim_range*/,
              int order,
              typename type::GenericEvaluateFunctionType evaluate,
-             const std::string& name) { return new type(order, evaluate, name); },
+             const std::string& name) { return std::make_unique<type>(order, evaluate, name); },
           "dim_domain"_a,
           "dim_range"_a,
           "order"_a,
@@ -93,7 +94,9 @@ public:
              int order,
              typename type::GenericEvaluateFunctionType evaluate,
              typename type::GenericJacobianFunctionType jacobian,
-             const std::string& name) { return new type(order, evaluate, name, Common::ParameterType{}, jacobian); },
+             const std::string& name) {
+            return std::make_unique<type>(order, evaluate, name, Common::ParameterType{}, jacobian);
+          },
           "dim_domain"_a,
           "dim_range"_a,
           "order"_a,
@@ -113,7 +116,7 @@ public:
              std::pair<Grid::bindings::Dimension<r>, Grid::bindings::Dimension<rC>> /*dim_range*/,
              int order,
              typename type::GenericEvaluateFunctionType evaluate,
-             const std::string& name) { return new type(order, evaluate, name); },
+             const std::string& name) { return std::make_unique<type>(order, evaluate, name); },
           "dim_domain"_a,
           "dim_range"_a,
           "order"_a,
@@ -126,7 +129,9 @@ public:
              int order,
              typename type::GenericEvaluateFunctionType evaluate,
              typename type::GenericJacobianFunctionType jacobian,
-             const std::string& name) { return new type(order, evaluate, name, Common::ParameterType{}, jacobian); },
+             const std::string& name) {
+            return std::make_unique<type>(order, evaluate, name, Common::ParameterType{}, jacobian);
+          },
           "dim_domain"_a,
           "dim_range"_a,
           "order"_a,

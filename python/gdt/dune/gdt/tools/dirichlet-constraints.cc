@@ -9,6 +9,8 @@
 
 #include "config.h"
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -136,7 +138,9 @@ public:
     const auto FactoryName = XT::Common::to_camel_case(class_id);
     m.def(
         FactoryName.c_str(),
-        [](const XT::Grid::BoundaryInfo<I>& boundary_info, const S& space) { return new type(boundary_info, space); },
+        [](const XT::Grid::BoundaryInfo<I>& boundary_info, const S& space) {
+          return std::make_unique<type>(boundary_info, space);
+        },
         "boundary_info"_a,
         "source_space"_a,
         py::keep_alive<0, 1>());
@@ -146,7 +150,7 @@ public:
       m.def(
           FactoryName.c_str(),
           [](const XT::Grid::MacroGridBasedBoundaryInfo<GV, GV>& boundary_info, const S& space) {
-            return new type(boundary_info, space);
+            return std::make_unique<type>(boundary_info, space);
           },
           "boundary_info"_a,
           "source_space"_a,

@@ -11,7 +11,9 @@
 
 #include "config.h"
 
+#include <memory>
 #include <string>
+#include <tuple>
 #include <vector>
 
 #include <dune/common/parallel/mpihelper.hh>
@@ -78,7 +80,9 @@ private:
           [](const GP&,
              const typename RangeTypeSelector<R, r, rC>::type& constant_matrix,
              const std::string& name,
-             const std::string& logging_prefix) { return new type(constant_matrix, name, logging_prefix); },
+             const std::string& logging_prefix) {
+            return std::make_unique<type>(constant_matrix, name, logging_prefix);
+          },
           "grid"_a,
           "constant_matrix"_a,
           "name"_a = "GridFunction",
@@ -86,7 +90,7 @@ private:
       m.def(
           FactoryName.c_str(),
           [](const GP&, const FunctionInterface<d, r, rC, R>& matrix_function, const std::string& logging_prefix) {
-            return new type(matrix_function, logging_prefix);
+            return std::make_unique<type>(matrix_function, logging_prefix);
           },
           "grid"_a,
           "matrix_function"_a,
@@ -95,14 +99,16 @@ private:
           FactoryName.c_str(),
           [](const GP&,
              const GridFunctionInterface<E, r, rC, R>& matrix_grid_function,
-             const std::string& logging_prefix) { return new type(matrix_grid_function, logging_prefix); },
+             const std::string& logging_prefix) {
+            return std::make_unique<type>(matrix_grid_function, logging_prefix);
+          },
           "grid"_a,
           "matrix_grid_function"_a,
           "logging_prefix"_a = "");
       m.def(
           FactoryName.c_str(),
           [](const GridFunctionInterface<E, r, rC, R>& matrix_grid_function, const std::string& logging_prefix) {
-            return new type(matrix_grid_function, logging_prefix);
+            return std::make_unique<type>(matrix_grid_function, logging_prefix);
           },
           "matrix_grid_function"_a,
           "logging_prefix"_a = "");
@@ -113,7 +119,9 @@ private:
              const typename RangeTypeSelector<R, r, rC>::type& constant_matrix,
              const std::pair<Grid::bindings::Dimension<r>, Grid::bindings::Dimension<rC>>&,
              const std::string& name,
-             const std::string& logging_prefix) { return new type(constant_matrix, name, logging_prefix); },
+             const std::string& logging_prefix) {
+            return std::make_unique<type>(constant_matrix, name, logging_prefix);
+          },
           "grid"_a,
           "constant_matrix"_a,
           "dim_range"_a,
@@ -124,7 +132,7 @@ private:
           [](const GP&,
              const FunctionInterface<d, r, rC, R>& matrix_function,
              const std::pair<Grid::bindings::Dimension<r>, Grid::bindings::Dimension<rC>>&,
-             const std::string& logging_prefix) { return new type(matrix_function, logging_prefix); },
+             const std::string& logging_prefix) { return std::make_unique<type>(matrix_function, logging_prefix); },
           "grid"_a,
           "matrix_function"_a,
           "dim_range"_a,
@@ -134,7 +142,9 @@ private:
           [](const GP&,
              const GridFunctionInterface<E, r, rC, R>& matrix_grid_function,
              const std::pair<Grid::bindings::Dimension<r>, Grid::bindings::Dimension<rC>>&,
-             const std::string& logging_prefix) { return new type(matrix_grid_function, logging_prefix); },
+             const std::string& logging_prefix) {
+            return std::make_unique<type>(matrix_grid_function, logging_prefix);
+          },
           "grid"_a,
           "matrix_grid_function"_a,
           "dim_range"_a,
@@ -174,7 +184,7 @@ private:
       m.def(
           FactoryName.c_str(),
           [](const GP&, const R& constant_scalar, const std::string& name, const std::string& logging_prefix) {
-            return new type(constant_scalar, name, logging_prefix);
+            return std::make_unique<type>(constant_scalar, name, logging_prefix);
           },
           "grid"_a,
           "constant_scalar"_a,
@@ -186,7 +196,7 @@ private:
              const FieldVector<R, 1>& constant_vector_of_length_one,
              const std::string& name,
              const std::string& logging_prefix) {
-            return new type(constant_vector_of_length_one, name, logging_prefix);
+            return std::make_unique<type>(constant_vector_of_length_one, name, logging_prefix);
           },
           "grid"_a,
           "constant_vector_of_length_one"_a,
@@ -195,7 +205,7 @@ private:
       m.def(
           FactoryName.c_str(),
           [](const GP&, const FunctionInterface<d, 1, 1, R>& scalar_function, const std::string& logging_prefix) {
-            return new type(scalar_function, logging_prefix);
+            return std::make_unique<type>(scalar_function, logging_prefix);
           },
           "grid"_a,
           "scalar_function"_a,
@@ -204,14 +214,16 @@ private:
           FactoryName.c_str(),
           [](const GP&,
              const GridFunctionInterface<E, 1, 1, R>& scalar_grid_function,
-             const std::string& logging_prefix) { return new type(scalar_grid_function, logging_prefix); },
+             const std::string& logging_prefix) {
+            return std::make_unique<type>(scalar_grid_function, logging_prefix);
+          },
           "grid"_a,
           "scalar_grid_function"_a,
           "logging_prefix"_a = "");
       m.def(
           FactoryName.c_str(),
           [](const GridFunctionInterface<E, 1, 1, R>& scalar_grid_function, const std::string& logging_prefix) {
-            return new type(scalar_grid_function, logging_prefix);
+            return std::make_unique<type>(scalar_grid_function, logging_prefix);
           },
           "scalar_grid_function"_a,
           "logging_prefix"_a = "");
@@ -222,7 +234,9 @@ private:
              const R& constant_scalar,
              const Grid::bindings::Dimension<1>&,
              const std::string& name,
-             const std::string& logging_prefix) { return new type(constant_scalar, name, logging_prefix); },
+             const std::string& logging_prefix) {
+            return std::make_unique<type>(constant_scalar, name, logging_prefix);
+          },
           "grid"_a,
           "constant_scalar"_a,
           "dim_range"_a,
@@ -235,7 +249,7 @@ private:
              const Grid::bindings::Dimension<1>&,
              const std::string& name,
              const std::string& logging_prefix) {
-            return new type(constant_vector_of_length_one, name, logging_prefix);
+            return std::make_unique<type>(constant_vector_of_length_one, name, logging_prefix);
           },
           "grid"_a,
           "constant_vector_of_length_one"_a,
@@ -247,7 +261,7 @@ private:
           [](const GP&,
              const FunctionInterface<d, 1, 1, R>& scalar_function,
              const Grid::bindings::Dimension<1>&,
-             const std::string& logging_prefix) { return new type(scalar_function, logging_prefix); },
+             const std::string& logging_prefix) { return std::make_unique<type>(scalar_function, logging_prefix); },
           "grid"_a,
           "scalar_function"_a,
           "dim_range"_a,
@@ -257,7 +271,9 @@ private:
           [](const GP&,
              const GridFunctionInterface<E, 1, 1, R>& scalar_grid_function,
              const Grid::bindings::Dimension<1>&,
-             const std::string& logging_prefix) { return new type(scalar_grid_function, logging_prefix); },
+             const std::string& logging_prefix) {
+            return std::make_unique<type>(scalar_grid_function, logging_prefix);
+          },
           "grid"_a,
           "scalar_grid_function"_a,
           "dim_range"_a,
@@ -269,7 +285,9 @@ private:
              const R& constant_scalar,
              const std::pair<Grid::bindings::Dimension<r>, Grid::bindings::Dimension<rC>>&,
              const std::string& name,
-             const std::string& logging_prefix) { return new type(constant_scalar, name, logging_prefix); },
+             const std::string& logging_prefix) {
+            return std::make_unique<type>(constant_scalar, name, logging_prefix);
+          },
           "grid"_a,
           "constant_scalar"_a,
           "dim_range"_a,
@@ -282,7 +300,7 @@ private:
              const std::pair<Grid::bindings::Dimension<r>, Grid::bindings::Dimension<rC>>&,
              const std::string& name,
              const std::string& logging_prefix) {
-            return new type(constant_vector_of_length_one, name, logging_prefix);
+            return std::make_unique<type>(constant_vector_of_length_one, name, logging_prefix);
           },
           "grid"_a,
           "constant_vector_of_length_one"_a,
@@ -294,7 +312,7 @@ private:
           [](const GP&,
              const FunctionInterface<d, 1, 1, R>& scalar_function,
              const std::pair<Grid::bindings::Dimension<r>, Grid::bindings::Dimension<rC>>&,
-             const std::string& logging_prefix) { return new type(scalar_function, logging_prefix); },
+             const std::string& logging_prefix) { return std::make_unique<type>(scalar_function, logging_prefix); },
           "grid"_a,
           "scalar_function"_a,
           "dim_range"_a,
@@ -304,7 +322,9 @@ private:
           [](const GP&,
              const GridFunctionInterface<E, 1, 1, R>& scalar_grid_function,
              const std::pair<Grid::bindings::Dimension<r>, Grid::bindings::Dimension<rC>>&,
-             const std::string& logging_prefix) { return new type(scalar_grid_function, logging_prefix); },
+             const std::string& logging_prefix) {
+            return std::make_unique<type>(scalar_grid_function, logging_prefix);
+          },
           "grid"_a,
           "scalar_grid_function"_a,
           "dim_range"_a,
@@ -342,7 +362,9 @@ private:
           [](const GP&,
              const typename RangeTypeSelector<R, r, rC>::type& constant_vector,
              const std::string& name,
-             const std::string& logging_prefix) { return new type(constant_vector, name, logging_prefix); },
+             const std::string& logging_prefix) {
+            return std::make_unique<type>(constant_vector, name, logging_prefix);
+          },
           "grid"_a,
           "constant_vector"_a,
           "name"_a = "GridFunction",
@@ -350,7 +372,7 @@ private:
       m.def(
           FactoryName.c_str(),
           [](const GP&, const FunctionInterface<d, r, rC, R>& vector_function, const std::string& logging_prefix) {
-            return new type(vector_function, logging_prefix);
+            return std::make_unique<type>(vector_function, logging_prefix);
           },
           "grid"_a,
           "vector_function"_a,
@@ -359,14 +381,16 @@ private:
           FactoryName.c_str(),
           [](const GP&,
              const GridFunctionInterface<E, r, rC, R>& vector_grid_function,
-             const std::string& logging_prefix) { return new type(vector_grid_function, logging_prefix); },
+             const std::string& logging_prefix) {
+            return std::make_unique<type>(vector_grid_function, logging_prefix);
+          },
           "grid"_a,
           "vector_grid_function"_a,
           "logging_prefix"_a = "");
       m.def(
           FactoryName.c_str(),
           [](const GridFunctionInterface<E, r, rC, R>& vector_grid_function, const std::string& logging_prefix) {
-            return new type(vector_grid_function, logging_prefix);
+            return std::make_unique<type>(vector_grid_function, logging_prefix);
           },
           "vector_grid_function"_a,
           "logging_prefix"_a = "");
@@ -377,7 +401,9 @@ private:
              const typename RangeTypeSelector<R, r, rC>::type& constant_vector,
              const Grid::bindings::Dimension<r>&,
              const std::string& name,
-             const std::string& logging_prefix) { return new type(constant_vector, name, logging_prefix); },
+             const std::string& logging_prefix) {
+            return std::make_unique<type>(constant_vector, name, logging_prefix);
+          },
           "grid"_a,
           "constant_vector"_a,
           "dim_range"_a,
@@ -388,7 +414,7 @@ private:
           [](const GP&,
              const FunctionInterface<d, r, rC, R>& vector_function,
              const Grid::bindings::Dimension<r>&,
-             const std::string& logging_prefix) { return new type(vector_function, logging_prefix); },
+             const std::string& logging_prefix) { return std::make_unique<type>(vector_function, logging_prefix); },
           "grid"_a,
           "vector_function"_a,
           "dim_range"_a,
@@ -398,7 +424,9 @@ private:
           [](const GP&,
              const GridFunctionInterface<E, r, rC, R>& vector_grid_function,
              const Grid::bindings::Dimension<r>&,
-             const std::string& logging_prefix) { return new type(vector_grid_function, logging_prefix); },
+             const std::string& logging_prefix) {
+            return std::make_unique<type>(vector_grid_function, logging_prefix);
+          },
           "grid"_a,
           "vector_grid_function"_a,
           "dim_range"_a,
@@ -410,7 +438,9 @@ private:
              const typename RangeTypeSelector<R, r, rC>::type& constant_vector,
              const std::pair<Grid::bindings::Dimension<r>, Grid::bindings::Dimension<1>>&,
              const std::string& name,
-             const std::string& logging_prefix) { return new type(constant_vector, name, logging_prefix); },
+             const std::string& logging_prefix) {
+            return std::make_unique<type>(constant_vector, name, logging_prefix);
+          },
           "grid"_a,
           "constant_vector"_a,
           "dim_range"_a,
@@ -421,7 +451,7 @@ private:
           [](const GP&,
              const FunctionInterface<d, r, rC, R>& vector_function,
              const std::pair<Grid::bindings::Dimension<r>, Grid::bindings::Dimension<1>>&,
-             const std::string& logging_prefix) { return new type(vector_function, logging_prefix); },
+             const std::string& logging_prefix) { return std::make_unique<type>(vector_function, logging_prefix); },
           "grid"_a,
           "vector_function"_a,
           "dim_range"_a,
@@ -431,7 +461,9 @@ private:
           [](const GP&,
              const GridFunctionInterface<E, r, rC, R>& vector_grid_function,
              const std::pair<Grid::bindings::Dimension<r>, Grid::bindings::Dimension<1>>&,
-             const std::string& logging_prefix) { return new type(vector_grid_function, logging_prefix); },
+             const std::string& logging_prefix) {
+            return std::make_unique<type>(vector_grid_function, logging_prefix);
+          },
           "grid"_a,
           "vector_grid_function"_a,
           "dim_range"_a,
@@ -476,7 +508,9 @@ private:
           [](const GP&,
              const FieldMatrix<R, r, rC>& constant_square_matrix,
              const std::string& name,
-             const std::string& logging_prefix) { return new type(constant_square_matrix, name, logging_prefix); },
+             const std::string& logging_prefix) {
+            return std::make_unique<type>(constant_square_matrix, name, logging_prefix);
+          },
           "grid"_a,
           "constant_square_matrix"_a,
           "name"_a = "GridFunction",
@@ -485,7 +519,9 @@ private:
           FactoryName.c_str(),
           [](const GP&,
              const FunctionInterface<d, r, rC, R>& square_matrix_function,
-             const std::string& logging_prefix) { return new type(square_matrix_function, logging_prefix); },
+             const std::string& logging_prefix) {
+            return std::make_unique<type>(square_matrix_function, logging_prefix);
+          },
           "grid"_a,
           "square_matrix_function"_a,
           "logging_prefix"_a = "");
@@ -493,14 +529,16 @@ private:
           FactoryName.c_str(),
           [](const GP&,
              const GridFunctionInterface<E, r, rC, R>& square_matrix_grid_function,
-             const std::string& logging_prefix) { return new type(square_matrix_grid_function, logging_prefix); },
+             const std::string& logging_prefix) {
+            return std::make_unique<type>(square_matrix_grid_function, logging_prefix);
+          },
           "grid"_a,
           "square_matrix_grid_function"_a,
           "logging_prefix"_a = "");
       m.def(
           FactoryName.c_str(),
           [](const GridFunctionInterface<E, r, rC, R>& square_matrix_grid_function, const std::string& logging_prefix) {
-            return new type(square_matrix_grid_function, logging_prefix);
+            return std::make_unique<type>(square_matrix_grid_function, logging_prefix);
           },
           "square_matrix_grid_function"_a,
           "logging_prefix"_a = "");
@@ -511,7 +549,9 @@ private:
              const FieldMatrix<R, r, rC>& constant_square_matrix,
              const std::pair<Grid::bindings::Dimension<r>, Grid::bindings::Dimension<rC>>&,
              const std::string& name,
-             const std::string& logging_prefix) { return new type(constant_square_matrix, name, logging_prefix); },
+             const std::string& logging_prefix) {
+            return std::make_unique<type>(constant_square_matrix, name, logging_prefix);
+          },
           "grid"_a,
           "constant_square_matrix"_a,
           "dim_range"_a,
@@ -522,7 +562,9 @@ private:
           [](const GP&,
              const FunctionInterface<d, r, rC, R>& square_matrix_function,
              const std::pair<Grid::bindings::Dimension<r>, Grid::bindings::Dimension<rC>>&,
-             const std::string& logging_prefix) { return new type(square_matrix_function, logging_prefix); },
+             const std::string& logging_prefix) {
+            return std::make_unique<type>(square_matrix_function, logging_prefix);
+          },
           "grid"_a,
           "square_matrix_function"_a,
           "dim_range"_a,
@@ -532,7 +574,9 @@ private:
           [](const GP&,
              const GridFunctionInterface<E, r, rC, R>& square_matrix_grid_function,
              const std::pair<Grid::bindings::Dimension<r>, Grid::bindings::Dimension<rC>>&,
-             const std::string& logging_prefix) { return new type(square_matrix_grid_function, logging_prefix); },
+             const std::string& logging_prefix) {
+            return std::make_unique<type>(square_matrix_grid_function, logging_prefix);
+          },
           "grid"_a,
           "square_matrix_grid_function"_a,
           "dim_range"_a,
@@ -562,7 +606,7 @@ public:
     const auto ClassName = Common::to_camel_case(class_name);
     bound_type c(m, ClassName.c_str(), Common::to_camel_case(class_id).c_str());
     c.def(py::init([](int order, typename GFT::GenericEvaluateFunctionType evaluate, const std::string& name) {
-            return new type({order, evaluate, name});
+            return std::make_unique<type>(std::forward_as_tuple(order, evaluate, name));
           }),
           "order"_a,
           "evaluate_lambda"_a,
@@ -570,7 +614,9 @@ public:
     c.def(py::init([](int order,
                       typename GFT::GenericEvaluateFunctionType evaluate,
                       typename GFT::GenericJacobianFunctionType jacobian,
-                      const std::string& name) { return new type({order, evaluate, jacobian, name}); }),
+                      const std::string& name) {
+            return std::make_unique<type>(std::forward_as_tuple(order, evaluate, jacobian, name));
+          }),
           "order"_a,
           "evaluate_lambda"_a,
           "jacobian_lambda"_a,
@@ -585,7 +631,7 @@ public:
              int order,
              typename GFT::GenericEvaluateFunctionType evaluate,
              const Grid::bindings::Dimension<r>&,
-             const std::string& name) { return new type({order, evaluate, name}); },
+             const std::string& name) { return std::make_unique<type>(std::forward_as_tuple(order, evaluate, name)); },
           "grid"_a,
           "order"_a,
           "evaluate_lambda"_a,
@@ -598,7 +644,9 @@ public:
              typename GFT::GenericEvaluateFunctionType evaluate,
              typename GFT::GenericJacobianFunctionType jacobian,
              const Grid::bindings::Dimension<r>&,
-             const std::string& name) { return new type({order, evaluate, jacobian, name}); },
+             const std::string& name) {
+            return std::make_unique<type>(std::forward_as_tuple(order, evaluate, jacobian, name));
+          },
           "grid"_a,
           "order"_a,
           "evaluate_lambda"_a,
@@ -612,7 +660,7 @@ public:
              int order,
              typename GFT::GenericEvaluateFunctionType evaluate,
              const std::pair<Grid::bindings::Dimension<r>, Grid::bindings::Dimension<rC>>&,
-             const std::string& name) { return new type({order, evaluate, name}); },
+             const std::string& name) { return std::make_unique<type>(std::forward_as_tuple(order, evaluate, name)); },
           "grid"_a,
           "order"_a,
           "evaluate_lambda"_a,
@@ -625,7 +673,9 @@ public:
              typename GFT::GenericEvaluateFunctionType evaluate,
              typename GFT::GenericJacobianFunctionType jacobian,
              const std::pair<Grid::bindings::Dimension<r>, Grid::bindings::Dimension<rC>>&,
-             const std::string& name) { return new type({order, evaluate, jacobian, name}); },
+             const std::string& name) {
+            return std::make_unique<type>(std::forward_as_tuple(order, evaluate, jacobian, name));
+          },
           "grid"_a,
           "order"_a,
           "evaluate_lambda"_a,
