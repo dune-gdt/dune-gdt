@@ -10,6 +10,7 @@
 #ifndef DUNE_GDT_TEST_OPERATORS_OSWALD_INTERPOLATION_HH
 #define DUNE_GDT_TEST_OPERATORS_OSWALD_INTERPOLATION_HH
 
+#include <memory>
 #include <string>
 
 #include <dune/xt/common/functional.hh>
@@ -101,7 +102,7 @@ struct OswaldInterpolationOperatorOnLeafViewTest : public ::testing::Test
     }
     boundary_info = std::make_shared<XT::Grid::NormalBasedBoundaryInfo<I>>();
     boundary_info->register_new_normal(XT::Common::from_string<FieldVector<double, d>>("[-1 0 0 0]"),
-                                       new XT::Grid::DirichletBoundary());
+                                       std::make_unique<XT::Grid::DirichletBoundary>());
   } // ... SetUp(...)
 
   /**
@@ -218,7 +219,8 @@ struct OswaldInterpolationOperatorOnLeafViewTest : public ::testing::Test
           }
         },
         XT::Common::do_nothing,
-        XT::Grid::ApplyOn::CustomBoundaryIntersections<GV>(*self.boundary_info, new XT::Grid::DirichletBoundary()));
+        XT::Grid::ApplyOn::CustomBoundaryIntersections<GV>(*self.boundary_info,
+                                                           std::make_unique<XT::Grid::DirichletBoundary>()));
     walker.walk();
     // collect jump norms to an element indicator
     auto l2_jump_indicators = make_discrete_function(fv_space);

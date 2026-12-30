@@ -15,6 +15,7 @@
 #ifndef DUNE_XT_GRID_BOUNDARYINFO_INTERFACE_HH
 #define DUNE_XT_GRID_BOUNDARYINFO_INTERFACE_HH
 
+#include <memory>
 #include <string>
 
 #include <dune/xt/common/fvector.hh>
@@ -41,7 +42,7 @@ public:
 
   virtual std::string id() const = 0;
 
-  virtual BoundaryType* copy() const = 0;
+  virtual std::unique_ptr<BoundaryType> copy() const = 0;
 
   bool operator==(const BoundaryType& other) const
   {

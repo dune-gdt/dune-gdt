@@ -43,7 +43,7 @@ public:
     ++num_destructions_;
   }
 
-  FunctorInterface* copy() override
+  std::unique_ptr<FunctorInterface> copy() override
   {
     throw std::runtime_error("copy() failed");
   }
@@ -209,7 +209,7 @@ struct GridWalkerTest : public ::testing::Test
     auto filter_counter = GenericIntersectionFunctor<GridLayerType>(
         do_nothing, [&](const IntersectionType&, const EntityType&, const EntityType&) { filter_count++; }, do_nothing);
     const auto info = make_alldirichlet_boundaryinfo(gv);
-    BoundaryDetectorFunctor<GridLayerType> detector(*info, new DirichletBoundary());
+    BoundaryDetectorFunctor<GridLayerType> detector(*info, std::make_unique<DirichletBoundary>());
 
     ApplyOn::BoundaryIntersections<GridLayerType> on_all_boundaries;
     walker.append(filter_counter, ApplyOn::BoundaryIntersections<GridLayerType>());

@@ -15,6 +15,8 @@
 #ifndef DUNE_XT_GRID_BOUNDARYINFO_TYPES_HH
 #define DUNE_XT_GRID_BOUNDARYINFO_TYPES_HH
 
+#include <memory>
+
 #include <dune/xt/grid/exceptions.hh>
 #include "interfaces.hh"
 
@@ -29,9 +31,9 @@ public:
     return "no_boundary";
   }
 
-  BoundaryType* copy() const final
+  std::unique_ptr<BoundaryType> copy() const final
   {
-    return new NoBoundary();
+    return std::make_unique<NoBoundary>();
   }
 };
 
@@ -45,9 +47,9 @@ public:
     return "unknown_boundary";
   }
 
-  BoundaryType* copy() const final
+  std::unique_ptr<BoundaryType> copy() const final
   {
-    return new UnknownBoundary();
+    return std::make_unique<UnknownBoundary>();
   }
 };
 
@@ -61,9 +63,9 @@ public:
     return "dirichlet_boundary";
   }
 
-  BoundaryType* copy() const final
+  std::unique_ptr<BoundaryType> copy() const final
   {
-    return new DirichletBoundary();
+    return std::make_unique<DirichletBoundary>();
   }
 };
 
@@ -77,9 +79,9 @@ public:
     return "neumann_boundary";
   }
 
-  BoundaryType* copy() const final
+  std::unique_ptr<BoundaryType> copy() const final
   {
-    return new NeumannBoundary();
+    return std::make_unique<NeumannBoundary>();
   }
 };
 
@@ -93,9 +95,9 @@ public:
     return "robin_boundary";
   }
 
-  BoundaryType* copy() const final
+  std::unique_ptr<BoundaryType> copy() const final
   {
-    return new RobinBoundary();
+    return std::make_unique<RobinBoundary>();
   }
 };
 
@@ -109,9 +111,9 @@ public:
     return "reflecting_boundary";
   }
 
-  BoundaryType* copy() const final
+  std::unique_ptr<BoundaryType> copy() const final
   {
-    return new ReflectingBoundary();
+    return std::make_unique<ReflectingBoundary>();
   }
 };
 
@@ -125,9 +127,9 @@ public:
     return "absorbing_boundary";
   }
 
-  BoundaryType* copy() const final
+  std::unique_ptr<BoundaryType> copy() const final
   {
-    return new AbsorbingBoundary();
+    return std::make_unique<AbsorbingBoundary>();
   }
 };
 
@@ -141,9 +143,9 @@ public:
     return "inflow_boundary";
   }
 
-  BoundaryType* copy() const final
+  std::unique_ptr<BoundaryType> copy() const final
   {
-    return new InflowBoundary();
+    return std::make_unique<InflowBoundary>();
   }
 };
 
@@ -157,9 +159,9 @@ public:
     return "outflow_boundary";
   }
 
-  BoundaryType* copy() const final
+  std::unique_ptr<BoundaryType> copy() const final
   {
-    return new OutflowBoundary();
+    return std::make_unique<OutflowBoundary>();
   }
 };
 
@@ -173,9 +175,9 @@ public:
     return "inflow_outflow_boundary";
   }
 
-  BoundaryType* copy() const final
+  std::unique_ptr<BoundaryType> copy() const final
   {
-    return new InflowOutflowBoundary();
+    return std::make_unique<InflowOutflowBoundary>();
   }
 };
 
@@ -189,41 +191,41 @@ public:
     return "impermeable_boundary";
   }
 
-  BoundaryType* copy() const final
+  std::unique_ptr<BoundaryType> copy() const final
   {
-    return new ImpermeableBoundary();
+    return std::make_unique<ImpermeableBoundary>();
   }
 };
 
 
 /// \brief Creates a new BoundaryType instance matching the given id string.
 // NOLINTNEXTLINE(clang-diagnostic-unused-function)
-static inline BoundaryType* make_boundary_type(const std::string& id)
+static inline std::unique_ptr<BoundaryType> make_boundary_type(const std::string& id)
 {
   if (id == NoBoundary().id())
-    return new NoBoundary();
+    return std::make_unique<NoBoundary>();
   if (id == UnknownBoundary().id())
-    return new UnknownBoundary();
+    return std::make_unique<UnknownBoundary>();
   if (id == DirichletBoundary().id())
-    return new DirichletBoundary();
+    return std::make_unique<DirichletBoundary>();
   if (id == NeumannBoundary().id())
-    return new NeumannBoundary();
+    return std::make_unique<NeumannBoundary>();
   if (id == RobinBoundary().id())
-    return new RobinBoundary();
+    return std::make_unique<RobinBoundary>();
   if (id == ReflectingBoundary().id())
-    return new ReflectingBoundary();
+    return std::make_unique<ReflectingBoundary>();
   if (id == InflowBoundary().id())
-    return new InflowBoundary();
+    return std::make_unique<InflowBoundary>();
   if (id == OutflowBoundary().id())
-    return new OutflowBoundary();
+    return std::make_unique<OutflowBoundary>();
   if (id == InflowBoundary().id())
-    return new InflowBoundary();
+    return std::make_unique<InflowBoundary>();
   if (id == InflowOutflowBoundary().id())
-    return new InflowOutflowBoundary();
+    return std::make_unique<InflowOutflowBoundary>();
   if (id == ImpermeableBoundary().id())
-    return new ImpermeableBoundary();
+    return std::make_unique<ImpermeableBoundary>();
   DUNE_THROW(Exceptions::boundary_type_error, "id: " << id);
-  return new UnknownBoundary();
+  return std::make_unique<UnknownBoundary>();
 
 } // ... make_boundary_type(...)
 

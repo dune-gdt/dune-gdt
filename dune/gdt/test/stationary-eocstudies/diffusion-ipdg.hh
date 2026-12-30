@@ -298,14 +298,14 @@ protected:
                               inner_penalty_, this->weight_function(), intersection_diameter_)),
                           XT::Grid::ApplyOn::InnerIntersectionsOnce<GV>()};
     //   - Dirichlet faces
-    lhs_bilinear_form +=
-        {LocalIntersectionIntegralBilinearForm<I>(
-             LocalLaplaceIPDGIntegrands::DirichletCoupling<I>(1., this->diffusion())),
-         XT::Grid::ApplyOn::CustomBoundaryIntersections<GV>(this->boundary_info(), new XT::Grid::DirichletBoundary())};
-    lhs_bilinear_form +=
-        {LocalIntersectionIntegralBilinearForm<I>(LocalIPDGIntegrands::BoundaryPenalty<I>(
-             dirichlet_penalty_, this->weight_function(), intersection_diameter_)),
-         XT::Grid::ApplyOn::CustomBoundaryIntersections<GV>(this->boundary_info(), new XT::Grid::DirichletBoundary())};
+    lhs_bilinear_form += {LocalIntersectionIntegralBilinearForm<I>(
+                              LocalLaplaceIPDGIntegrands::DirichletCoupling<I>(1., this->diffusion())),
+                          XT::Grid::ApplyOn::CustomBoundaryIntersections<GV>(
+                              this->boundary_info(), std::make_unique<XT::Grid::DirichletBoundary>())};
+    lhs_bilinear_form += {LocalIntersectionIntegralBilinearForm<I>(LocalIPDGIntegrands::BoundaryPenalty<I>(
+                              dirichlet_penalty_, this->weight_function(), intersection_diameter_)),
+                          XT::Grid::ApplyOn::CustomBoundaryIntersections<GV>(
+                              this->boundary_info(), std::make_unique<XT::Grid::DirichletBoundary>())};
     // * turn bilinear form into matrix operator
     //   note: usually, we would call `auto lhs_op = lhs_bilinear_form.template with<M>(space, space);`, but we require
     //         the pointer for residual_op to manage the memory

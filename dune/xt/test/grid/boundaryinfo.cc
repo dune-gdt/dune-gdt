@@ -122,10 +122,10 @@ GTEST_TEST(BoundaryTypes, make_and_compare)
                          OutflowBoundary().id(),
                          InflowOutflowBoundary().id(),
                          ImpermeableBoundary().id()}) {
-    std::unique_ptr<BoundaryType> created(make_boundary_type(id));
+    const auto created = make_boundary_type(id);
     EXPECT_EQ(created->id(), id);
     // a copy compares equal to its original ...
-    std::unique_ptr<BoundaryType> copied(created->copy());
+    const auto copied = created->copy();
     EXPECT_EQ(*created, *copied);
     EXPECT_FALSE(*created != *copied);
   }
@@ -162,9 +162,9 @@ public:
     return "destruction_counting_boundary";
   }
 
-  BoundaryType* copy() const final
+  std::unique_ptr<BoundaryType> copy() const final
   {
-    return new DestructionCountingBoundary(num_destructions_);
+    return std::make_unique<DestructionCountingBoundary>(num_destructions_);
   }
 
 private:
@@ -175,9 +175,32 @@ GTEST_TEST(BoundaryTypes, destroys_derived_type_through_base)
 {
   size_t num_destructions = 0;
   std::unique_ptr<BoundaryType> boundary_type = std::make_unique<DestructionCountingBoundary>(num_destructions);
-  std::unique_ptr<BoundaryType> copied(boundary_type->copy());
+  auto copied = boundary_type->copy();
   boundary_type.reset();
   EXPECT_EQ(1, num_destructions);
   copied.reset();
   EXPECT_EQ(2, num_destructions);
+}
+
+GTEST_TEST(NormalBasedBoundaryInfo, takes_ownership_of_boundary_types)
+{
+  using I = extract_intersection_t<typename YASP_2D_EQUIDISTANT_OFFSET::LeafGridView>;
+  size_t num_destructions = 0;
+  const auto make_type = [&] { return std::make_unique<DestructionCountingBoundary>(num_destructions); };
+  {
+    NormalBasedBoundaryInfo<I> info(1e-10, make_type());
+    info.register_new_normal({1., 0.}, make_type());
+    info.register_new_normal({0., 1.}, make_type().release());
+    EXPECT_EQ(0, num_destructions);
+    // rejected ones are released immediately
+    EXPECT_THROW(info.register_new_normal({1., 0.}, make_type()), Dune::InvalidStateException);
+    EXPECT_THROW(info.register_new_normal({0., 0.}, make_type().release()), Dune::InvalidStateException);
+    EXPECT_EQ(2, num_destructions);
+  }
+  EXPECT_EQ(5, num_destructions);
+  {
+    const NormalBasedBoundaryInfo<I> info(1e-10, make_type().release());
+    EXPECT_EQ(5, num_destructions);
+  }
+  EXPECT_EQ(6, num_destructions);
 }

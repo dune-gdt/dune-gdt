@@ -42,17 +42,14 @@ public:
   using typename BaseType::GridViewType;
   using typename BaseType::IntersectionType;
 
-  /**
-   * \attention Takes ownership of boundary_type_ptr, do not delete manually!
-   */
   BoundaryDetectorFunctor(const BoundaryInfo<IntersectionType>& boundary_info,
-                          BoundaryType*&& boundary_type_ptr,
+                          std::shared_ptr<BoundaryType> boundary_type_ptr,
                           const std::string& logging_prefix = "",
                           const std::array<bool, 3>& logging_state = Common::default_logger_state())
     : BaseType(logging_prefix.empty() ? "BoundaryDetectorFunctor" : logging_prefix, logging_state)
     , Propagator(this)
     , boundary_info_(boundary_info)
-    , boundary_type_(boundary_type_ptr)
+    , boundary_type_(std::move(boundary_type_ptr))
     , found_(0)
   {
     LOG_(debug) << "BoundaryDetectorFunctor(boundary_info=" << boundary_info_ << ", boundary_type=" << *boundary_type_
@@ -63,14 +60,20 @@ public:
                           const BoundaryType& boundary_type,
                           const std::string& logging_prefix = "",
                           const std::array<bool, 3>& logging_state = Common::default_logger_state())
-    : BaseType(logging_prefix.empty() ? "BoundaryDetectorFunctor" : logging_prefix, logging_state)
-    , Propagator(this)
-    , boundary_info_(boundary_info)
-    , boundary_type_(boundary_type.copy())
-    , found_(0)
+    : BoundaryDetectorFunctor(boundary_info, boundary_type.copy(), logging_prefix, logging_state)
   {
-    LOG_(debug) << "BoundaryDetectorFunctor(boundary_info=" << boundary_info_ << ", boundary_type=" << *boundary_type_
-                << ")" << std::endl;
+  }
+
+  /**
+   * \attention Takes ownership of boundary_type_ptr, do not delete manually!
+   */
+  BoundaryDetectorFunctor(const BoundaryInfo<IntersectionType>& boundary_info,
+                          BoundaryType*&& boundary_type_ptr,
+                          const std::string& logging_prefix = "",
+                          const std::array<bool, 3>& logging_state = Common::default_logger_state())
+    : BoundaryDetectorFunctor(
+          boundary_info, std::unique_ptr<BoundaryType>(std::move(boundary_type_ptr)), logging_prefix, logging_state)
+  {
   }
 
   BoundaryDetectorFunctor(const BoundaryDetectorFunctor& other) = default;
