@@ -1282,7 +1282,7 @@ private:
   {
     for (auto&& macro_entity : elements(glued_grid_.macro_grid_view())) {
       const size_t subdomain = glued_grid_.subdomain(macro_entity);
-      local_vtk_writers_.emplace_back(new LocalVTKWriter(
+      local_vtk_writers_.emplace_back(std::make_unique<LocalVTKWriter>(
           extract_local_view<layer>()(glued_grid_.local_grid(macro_entity), local_levels_[subdomain]),
           subdomain,
           glued_grid_.num_subdomains()));

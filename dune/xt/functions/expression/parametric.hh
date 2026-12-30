@@ -19,6 +19,7 @@
 #include <limits>
 
 #include <dune/xt/common/parameter.hh>
+#include <memory>
 #include <utility>
 #include "dune/xt/functions/interfaces/function.hh"
 
@@ -101,7 +102,7 @@ public:
     , order_(other.order_)
     , name_(other.name_)
     , num_parameter_variables_(other.num_parameter_variables_)
-    , function_(new ActualFunctionType(*other.function_))
+    , function_(std::make_unique<ActualFunctionType>(*other.function_))
   {
   }
 

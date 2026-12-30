@@ -17,6 +17,7 @@
 #define DUNE_XT_FUNCTIONS_BASE_VISUALIZATION_HH
 
 #include <algorithm>
+#include <memory>
 #include <utility>
 
 #include <dune/grid/io/file/vtk/function.hh>
@@ -230,7 +231,7 @@ public:
                        XT::Common::Parameter param = {})
     : function_(grid_function.copy_as_grid_function())
     , local_function_(function_->local_function())
-    , visualizer_(new DefaultVisualizer<range_dim, range_dim_cols, RangeField>())
+    , visualizer_(std::make_shared<const DefaultVisualizer<range_dim, range_dim_cols, RangeField>>())
     , name_(nm.empty() ? function_->name() : nm)
     , param_(std::move(param))
   {
@@ -298,7 +299,7 @@ public:
                                XT::Common::Parameter param = {})
     : function_(grid_function.copy_as_grid_function())
     , local_function_(function_->local_function())
-    , visualizer_(new DefaultVisualizer<d, 1, RangeField>())
+    , visualizer_(std::make_shared<const DefaultVisualizer<d, 1, RangeField>>())
     , name_(nm.empty() ? "grad_" + function_->name() : nm)
     , param_(std::move(param))
   {

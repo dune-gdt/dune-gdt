@@ -11,6 +11,7 @@
 
 #include <dune/xt/test/main.hxx>
 
+#include <memory>
 #include <string>
 
 #include <boost/filesystem.hpp>
@@ -81,6 +82,95 @@ TEST_F(ScopeTest, All)
 {
   this->check_shared();
   this->check_const();
+}
+
+
+namespace {
+
+
+//! Counts its living instances, to check that the storage providers release what they own.
+struct Counted
+{
+  explicit Counted(const int val)
+    : value(val)
+  {
+    ++alive;
+  }
+
+  Counted(const Counted& other)
+    : value(other.value)
+  {
+    ++alive;
+  }
+
+  Counted& operator=(const Counted&) = delete;
+
+  ~Counted()
+  {
+    --alive;
+  }
+
+  static inline int alive = 0;
+  int value;
+}; // struct Counted
+
+
+} // namespace
+
+
+GTEST_TEST(StorageProvider, owns_the_object_created_by_make)
+{
+  ASSERT_EQ(0, Counted::alive);
+  {
+    auto provider = StorageProvider<Counted>::make(17);
+    EXPECT_EQ(1, Counted::alive);
+    provider.access().value = 42;
+    auto copy = provider; // shares the object
+    EXPECT_EQ(1, Counted::alive);
+    EXPECT_EQ(42, copy.access().value);
+  }
+  EXPECT_EQ(0, Counted::alive);
+}
+
+
+GTEST_TEST(ConstStorageProvider, owns_the_object_created_by_make)
+{
+  ASSERT_EQ(0, Counted::alive);
+  {
+    const auto provider = ConstStorageProvider<Counted>::make(17);
+    const auto copy = provider; // shares the object
+    EXPECT_EQ(1, Counted::alive);
+    EXPECT_EQ(17, copy.access().value);
+  }
+  EXPECT_EQ(0, Counted::alive);
+}
+
+
+GTEST_TEST(ConstSharedStorageProvider, owns_the_object_created_by_make)
+{
+  ASSERT_EQ(0, Counted::alive);
+  {
+    const auto provider = ConstSharedStorageProvider<Counted>::make(17);
+    EXPECT_EQ(1, Counted::alive);
+    EXPECT_EQ(17, provider.access()->value);
+  }
+  EXPECT_EQ(0, Counted::alive);
+}
+
+
+GTEST_TEST(StorageProvider, takes_ownership_of_pointers)
+{
+  ASSERT_EQ(0, Counted::alive);
+  {
+    StorageProvider<Counted> from_raw(new Counted(1));
+    StorageProvider<Counted> from_unique(std::make_unique<Counted>(2));
+    ConstStorageProvider<Counted> const_from_raw(new Counted(3));
+    EXPECT_EQ(3, Counted::alive);
+    EXPECT_EQ(1, from_raw.access().value);
+    EXPECT_EQ(2, from_unique.access().value);
+    EXPECT_EQ(3, const_from_raw.access().value);
+  }
+  EXPECT_EQ(0, Counted::alive);
 }
 
 

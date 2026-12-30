@@ -17,6 +17,7 @@
 
 #include <bitset>
 #include <iterator>
+#include <memory>
 #include <tuple>
 #include <unordered_map>
 #include <unordered_set>
@@ -896,13 +897,13 @@ public:
 
   explicit PeriodicGridView(const BaseGridViewType& base_grid_view,
                             const std::bitset<dimension> periodic_directions = std::bitset<dimension>().set())
-    : ImplementationStorage(new Implementation(base_grid_view, periodic_directions))
+    : ImplementationStorage(ImplementationStorage::make(base_grid_view, periodic_directions))
     , BaseType(ImplementationStorage::access())
   {
   }
 
   PeriodicGridView(const PeriodicGridView& other)
-    : ImplementationStorage(new Implementation(other.access()))
+    : ImplementationStorage(ImplementationStorage::make(other.access()))
     , BaseType(ImplementationStorage::access())
   {
   }
