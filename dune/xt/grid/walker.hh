@@ -471,8 +471,8 @@ public:
   {
     return this->append(new GenericElementAndIntersectionFunctor<GV>(
                             prepare_func, element_apply_on, intersection_apply_on, finalize_func),
-                        element_filter,
-                        intersection_filter);
+                        intersection_filter,
+                        element_filter);
   }
 
   ThisType& append(const VoidFunctionType& prepare_func,
@@ -484,8 +484,8 @@ public:
   {
     return this->append(new GenericElementAndIntersectionFunctor<GV>(
                             prepare_func, element_apply_on, intersection_apply_on, finalize_func),
-                        ApplyOn::GenericFilteredElements<GV>(element_filter),
-                        ApplyOn::GenericFilteredIntersections<GV>(intersection_filter));
+                        ApplyOn::GenericFilteredIntersections<GV>(intersection_filter),
+                        ApplyOn::GenericFilteredElements<GV>(element_filter));
   }
 
   /**
