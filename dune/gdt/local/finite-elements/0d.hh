@@ -52,7 +52,7 @@ public:
 
   Local0dFiniteElementBasis(const ThisType& other) = default;
 
-  std::unique_ptr<BaseType> copy() const override final
+  std::unique_ptr<BaseType> copy() const final
   {
     return std::make_unique<ThisType>(*this);
   }
@@ -121,7 +121,7 @@ public:
 
   Local0dFiniteElementInterpolation(const ThisType& other) = default;
 
-  std::unique_ptr<BaseType> copy() const override final
+  std::unique_ptr<BaseType> copy() const final
   {
     return std::make_unique<ThisType>(*this);
   }
@@ -175,7 +175,7 @@ public:
 
   Local0dFiniteElementCoefficients(const ThisType& other) = default;
 
-  std::unique_ptr<BaseType> copy() const override final
+  std::unique_ptr<BaseType> copy() const final
   {
     return std::make_unique<ThisType>(*this);
   }

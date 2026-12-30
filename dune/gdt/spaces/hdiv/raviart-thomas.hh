@@ -154,7 +154,7 @@ public:
 
   ThisType& operator=(ThisType&&) = delete;
 
-  std::unique_ptr<BaseType> copy() const override final
+  std::unique_ptr<BaseType> copy() const final
   {
     return std::make_unique<ThisType>(*this);
   }

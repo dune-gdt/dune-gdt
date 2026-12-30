@@ -79,7 +79,7 @@ public:
 
   LocalElementFunctionalAssembler(ThisType&& source) noexcept = default;
 
-  std::unique_ptr<BaseType> copy() override final
+  std::unique_ptr<BaseType> copy() final
   {
     return std::make_unique<ThisType>(*this);
   }
@@ -159,7 +159,7 @@ public:
 
   LocalIntersectionFunctionalAssembler(ThisType&& source) noexcept = default;
 
-  std::unique_ptr<BaseType> copy() override final
+  std::unique_ptr<BaseType> copy() final
   {
     return std::make_unique<ThisType>(*this);
   }

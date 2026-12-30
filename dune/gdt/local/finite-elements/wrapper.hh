@@ -121,7 +121,7 @@ public:
 
   LocalFiniteElementBasisWrapper(const ThisType& other) = default;
 
-  std::unique_ptr<BaseType> copy() const override final
+  std::unique_ptr<BaseType> copy() const final
   {
     return std::make_unique<ThisType>(*this);
   }
@@ -221,7 +221,7 @@ public:
 
   LocalFiniteElementInterpolationWrapper(const ThisType& other) = default;
 
-  std::unique_ptr<BaseType> copy() const override final
+  std::unique_ptr<BaseType> copy() const final
   {
     return std::make_unique<ThisType>(*this);
   }
@@ -300,7 +300,7 @@ public:
 
   LocalFiniteElementCoefficientsWrapper(const ThisType& other) = default;
 
-  std::unique_ptr<BaseType> copy() const override final
+  std::unique_ptr<BaseType> copy() const final
   {
     return std::make_unique<ThisType>(*this);
   }

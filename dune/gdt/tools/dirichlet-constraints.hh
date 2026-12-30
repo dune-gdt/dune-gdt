@@ -199,7 +199,7 @@ public:
     this->finalize_imp();
   }
 
-  std::unique_ptr<BaseType> copy() override final
+  std::unique_ptr<BaseType> copy() final
   {
     return Propagator::copy_imp();
   }

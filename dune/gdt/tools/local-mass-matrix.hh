@@ -99,7 +99,7 @@ public:
     local_mass_matrices_.insert(std::make_pair(id, std::make_pair(std::move(matrix), std::move(inverse))));
   } // ... apply_local(...)
 
-  std::unique_ptr<BaseType> copy() override final
+  std::unique_ptr<BaseType> copy() final
   {
     return Propagator::copy_imp();
   }

@@ -79,7 +79,7 @@ public:
 
   DefaultInterpolationElementFunctor(ThisType&&) noexcept = default;
 
-  std::unique_ptr<XT::Grid::ElementFunctor<IGV>> copy() override final
+  std::unique_ptr<XT::Grid::ElementFunctor<IGV>> copy() final
   {
     return std::make_unique<DefaultInterpolationElementFunctor>(*this);
   }

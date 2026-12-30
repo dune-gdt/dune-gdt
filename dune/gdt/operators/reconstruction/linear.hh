@@ -89,7 +89,7 @@ public:
   {
   }
 
-  std::unique_ptr<XT::Grid::ElementFunctor<GV>> copy() override final
+  std::unique_ptr<XT::Grid::ElementFunctor<GV>> copy() final
   {
     return std::make_unique<ThisType>(*this);
   }
@@ -212,7 +212,7 @@ public:
   {
   }
 
-  std::unique_ptr<XT::Grid::ElementFunctor<GV>> copy() override final
+  std::unique_ptr<XT::Grid::ElementFunctor<GV>> copy() final
   {
     return std::make_unique<ThisType>(*this);
   }
@@ -293,7 +293,7 @@ public:
   {
   }
 
-  std::unique_ptr<XT::Grid::ElementFunctor<GV>> copy() override final
+  std::unique_ptr<XT::Grid::ElementFunctor<GV>> copy() final
   {
     return std::make_unique<LocalLinearReconstructionOperator>(*this);
   }

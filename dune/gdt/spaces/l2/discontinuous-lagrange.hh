@@ -100,7 +100,7 @@ public:
 
   ThisType& operator=(ThisType&&) = delete;
 
-  std::unique_ptr<SpaceInterface<GV, r, 1, R>> copy() const override final
+  std::unique_ptr<SpaceInterface<GV, r, 1, R>> copy() const final
   {
     return std::make_unique<ThisType>(*this);
   }

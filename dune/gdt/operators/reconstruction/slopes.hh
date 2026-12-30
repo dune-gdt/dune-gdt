@@ -83,7 +83,7 @@ public:
   using typename BaseType::StencilType;
   using typename BaseType::VectorType;
 
-  std::unique_ptr<BaseType> copy() const override final
+  std::unique_ptr<BaseType> copy() const final
   {
     return std::make_unique<ThisType>(*this);
   }
@@ -114,7 +114,7 @@ public:
   using typename BaseType::StencilType;
   using typename BaseType::VectorType;
 
-  std::unique_ptr<BaseType> copy() const override final
+  std::unique_ptr<BaseType> copy() const final
   {
     return std::make_unique<ThisType>();
   }
@@ -145,7 +145,7 @@ public:
   using typename BaseType::StencilType;
   using typename BaseType::VectorType;
 
-  std::unique_ptr<BaseType> copy() const override final
+  std::unique_ptr<BaseType> copy() const final
   {
     return std::make_unique<ThisType>(*this);
   }
@@ -176,7 +176,7 @@ class NoSlope : public SlopeBase<E, EigenVectorWrapperType, stencil_size>
 public:
   using typename BaseType::StencilType;
 
-  std::unique_ptr<BaseType> copy() const override final
+  std::unique_ptr<BaseType> copy() const final
   {
     return std::make_unique<ThisType>(*this);
   }
@@ -204,7 +204,7 @@ class MinmodSlope : public SlopeBase<E, EigenVectorWrapperType, 3>
 public:
   using typename BaseType::StencilType;
 
-  std::unique_ptr<BaseType> copy() const override final
+  std::unique_ptr<BaseType> copy() const final
   {
     return std::make_unique<ThisType>(*this);
   }
@@ -246,7 +246,7 @@ public:
   using typename BaseType::StencilType;
   using typename BaseType::VectorType;
 
-  std::unique_ptr<BaseType> copy() const override final
+  std::unique_ptr<BaseType> copy() const final
   {
     return std::make_unique<ThisType>(*this);
   }
@@ -286,7 +286,7 @@ public:
   using typename BaseType::StencilType;
   using typename BaseType::VectorType;
 
-  std::unique_ptr<BaseType> copy() const override final
+  std::unique_ptr<BaseType> copy() const final
   {
     return std::make_unique<ThisType>(*this);
   }
