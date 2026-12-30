@@ -18,6 +18,7 @@
 #define DUNE_XT_LA_CONTAINER_ISTL_HH
 
 #include <utility>
+#include <memory>
 #include <vector>
 #include <initializer_list>
 #include <complex>
@@ -111,14 +112,14 @@ private:
 
 public:
   explicit IstlDenseVector(const size_t ss = 0, const ScalarType value = ScalarType(0), const size_t num_mutexes = 1)
-    : backend_(new BackendType(ss))
+    : backend_(std::make_shared<BackendType>(ss))
     , mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
     backend_->operator=(value);
   }
 
   explicit IstlDenseVector(const std::vector<ScalarType>& other, const size_t num_mutexes = 1)
-    : backend_(new BackendType(other.size()))
+    : backend_(std::make_shared<BackendType>(other.size()))
     , mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
     for (size_t ii = 0; ii < other.size(); ++ii)
@@ -126,7 +127,7 @@ public:
   }
 
   explicit IstlDenseVector(const std::initializer_list<ScalarType>& other, const size_t num_mutexes = 1)
-    : backend_(new BackendType(other.size()))
+    : backend_(std::make_shared<BackendType>(other.size()))
     , mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
     size_t ii = 0;
@@ -146,7 +147,7 @@ public:
                            const bool /*prune*/ = false,
                            const ScalarType /*eps*/ = Common::FloatCmp::DefaultEpsilon<ScalarType>::value(),
                            const size_t num_mutexes = 1)
-    : backend_(new BackendType(other))
+    : backend_(std::make_shared<BackendType>(other))
     , mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
   }
@@ -413,7 +414,7 @@ public:
   } // ... IstlRowMajorSparseMatrix(...)
 
   explicit IstlRowMajorSparseMatrix(const size_t rr = 0, const size_t cc = 0, const size_t num_mutexes = 1)
-    : backend_(new BackendType(rr, cc, BackendType::row_wise))
+    : backend_(std::make_shared<BackendType>(rr, cc, BackendType::row_wise))
     , mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
   }
@@ -444,7 +445,7 @@ public:
           backend_row[jj][0][0] = mat_row[jj][0][0];
       }
     } else
-      backend_ = std::shared_ptr<BackendType>(new BackendType(mat));
+      backend_ = std::make_shared<BackendType>(mat);
   } // IstlRowMajorSparseMatrix(...)
 
   template <class OtherMatrixType>

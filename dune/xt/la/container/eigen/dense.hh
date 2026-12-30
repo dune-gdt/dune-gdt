@@ -407,7 +407,7 @@ public:
                             const size_t cc = 0,
                             const ScalarType value = ScalarType(0),
                             const size_t num_mutexes = 1)
-    : backend_(new BackendType(rr, cc))
+    : backend_(std::make_shared<BackendType>(rr, cc))
     , mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
     this->backend_->setOnes();
@@ -419,7 +419,8 @@ public:
                    const size_t cc,
                    const SparsityPatternDefault& /*pattern*/,
                    const size_t num_mutexes = 1)
-    : backend_(new BackendType(Common::numeric_cast<EIGEN_size_t>(rr), Common::numeric_cast<EIGEN_size_t>(cc)))
+    : backend_(
+          std::make_shared<BackendType>(Common::numeric_cast<EIGEN_size_t>(rr), Common::numeric_cast<EIGEN_size_t>(cc)))
     , mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
     backend_->setZero();
@@ -449,7 +450,7 @@ public:
 
   template <class M>
   explicit EigenDenseMatrix(const MatrixInterface<M, ScalarType>& other, const size_t num_mutexes = 1)
-    : backend_(new BackendType(other.rows(), other.cols()))
+    : backend_(std::make_shared<BackendType>(other.rows(), other.cols()))
     , mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
     for (size_t ii = 0; ii < other.rows(); ++ii)
@@ -459,7 +460,7 @@ public:
 
   template <class T>
   explicit EigenDenseMatrix(const DenseMatrix<T>& other, const size_t num_mutexes = 1)
-    : backend_(new BackendType(other.rows(), other.cols()))
+    : backend_(std::make_shared<BackendType>(other.rows(), other.cols()))
     , mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
     for (size_t ii = 0; ii < other.rows(); ++ii)

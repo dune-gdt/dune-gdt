@@ -88,16 +88,16 @@ private:
 public:
   explicit CommonSparseVector(const size_t sz = 0, const size_t num_mutexes = 1)
     : size_(sz)
-    , entries_(new EntriesVectorType())
-    , indices_(new IndicesVectorType())
+    , entries_(std::make_shared<EntriesVectorType>())
+    , indices_(std::make_shared<IndicesVectorType>())
     , mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
   }
 
   explicit CommonSparseVector(const size_t sz, const ScalarType value, const size_t num_mutexes = 1)
     : size_(sz)
-    , entries_(new EntriesVectorType(size_, value))
-    , indices_(new IndicesVectorType(size_))
+    , entries_(std::make_shared<EntriesVectorType>(size_, value))
+    , indices_(std::make_shared<IndicesVectorType>(size_))
     , mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
     for (size_t ii = 0; ii < size_; ++ii)
@@ -106,8 +106,8 @@ public:
 
   explicit CommonSparseVector(const std::vector<ScalarType>& other, const size_t num_mutexes = 1)
     : size_(other.size())
-    , entries_(new EntriesVectorType(size_))
-    , indices_(new IndicesVectorType(size_))
+    , entries_(std::make_shared<EntriesVectorType>(size_))
+    , indices_(std::make_shared<IndicesVectorType>(size_))
     , mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
     for (size_t ii = 0; ii < size_; ++ii) {
@@ -123,8 +123,8 @@ public:
       const IndicesVectorType& indices,
       const size_t num_mutexes = 1)
     : size_(sz)
-    , entries_(new EntriesVectorType(entries.size()))
-    , indices_(new IndicesVectorType(indices.size()))
+    , entries_(std::make_shared<EntriesVectorType>(entries.size()))
+    , indices_(std::make_shared<IndicesVectorType>(indices.size()))
     , mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
     assert(entries.size() == indices.size());
@@ -136,8 +136,8 @@ public:
 
   explicit CommonSparseVector(const std::initializer_list<ScalarType>& other, const size_t num_mutexes = 1)
     : size_(other.size())
-    , entries_(new EntriesVectorType(size_))
-    , indices_(new IndicesVectorType(size_))
+    , entries_(std::make_shared<EntriesVectorType>(size_))
+    , indices_(std::make_shared<IndicesVectorType>(size_))
     , mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
     size_t ii = 0;
@@ -163,8 +163,8 @@ public:
       const ScalarType eps = Common::FloatCmp::DefaultEpsilon<ScalarType>::value(),
       const size_t num_mutexes = 1)
     : size_(other.size())
-    , entries_(new EntriesVectorType())
-    , indices_(new IndicesVectorType())
+    , entries_(std::make_shared<EntriesVectorType>())
+    , indices_(std::make_shared<IndicesVectorType>())
     , mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
     for (size_t ii = 0; ii < size_; ++ii) {
