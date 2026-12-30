@@ -1,0 +1,66 @@
+{
+ "meta": {
+  "date": "2026-12-30T18:16:12Z",
+  "git_revision": "aafe7f8a235e25bcd17267cf0a30cfae04de573f"
+ },
+    "results": [
+        {
+            "title": "burgers__1d__explicit__fv",
+            "name": "explicit_euler__upwind",
+            "unit": "op",
+            "batch": 1,
+            "complexityN": -1,
+            "epochs": 3,
+            "clockResolution": 2e-08,
+            "clockResolutionMultiple": 1000,
+            "maxEpochTime": 0.1,
+            "minEpochTime": 0.001,
+            "minEpochIterations": 1,
+            "epochIterations": 0,
+            "warmup": 0,
+            "relative": 0,
+            "median(elapsed)": 4.379188363,
+            "medianAbsolutePercentError(elapsed)": 0.00184925786097344,
+            "median(instructions)": 0,
+            "medianAbsolutePercentError(instructions)": 0,
+            "median(cpucycles)": 0,
+            "median(contextswitches)": 0,
+            "median(pagefaults)": 0,
+            "median(branchinstructions)": 0,
+            "median(branchmisses)": 0,
+            "totalTime": 13.113365011,
+            "measurements": [
+                {
+                    "iterations": 1,
+                    "elapsed": 4.346875033,
+                    "pagefaults": 0,
+                    "cpucycles": 0,
+                    "contextswitches": 0,
+                    "instructions": 0,
+                    "branchinstructions": 0,
+                    "branchmisses": 0
+                },
+                {
+                    "iterations": 1,
+                    "elapsed": 4.387301615,
+                    "pagefaults": 0,
+                    "cpucycles": 0,
+                    "contextswitches": 0,
+                    "instructions": 0,
+                    "branchinstructions": 0,
+                    "branchmisses": 0
+                },
+                {
+                    "iterations": 1,
+                    "elapsed": 4.379188363,
+                    "pagefaults": 0,
+                    "cpucycles": 0,
+                    "contextswitches": 0,
+                    "instructions": 0,
+                    "branchinstructions": 0,
+                    "branchmisses": 0
+                }
+            ]
+        }
+    ]
+}
