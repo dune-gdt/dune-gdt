@@ -36,13 +36,6 @@ static inline Common::Configuration boundarysegment_boundaryinfo_default_config(
 }
 
 
-// We do not want to add a virtual destructor (to be able to use this as constexpr),
-// so just silence the warning.
-#if (defined(BOOST_CLANG) && BOOST_CLANG) || (defined(BOOST_GCC) && BOOST_GCC)
-#  pragma GCC diagnostic push
-#  pragma GCC diagnostic ignored "-Wnon-virtual-dtor"
-#  pragma GCC diagnostic ignored "-Wdelete-non-virtual-dtor"
-#endif
 /// \brief Boundary info assigning boundary types according to boundary segment index ranges.
 template <class IntersectionImp>
 class BoundarySegmentIndexBasedBoundaryInfo : public BoundaryInfo<IntersectionImp>
@@ -114,9 +107,6 @@ private:
   const std::string default_;
   const std::map<std::string, std::pair<size_t, size_t>> id_map_;
 }; // class BoundarySegmentIndexBasedBoundaryInfo
-#if (defined(BOOST_CLANG) && BOOST_CLANG) || (defined(BOOST_GCC) && BOOST_GCC)
-#  pragma GCC diagnostic pop
-#endif
 
 /// \brief Creates a BoundarySegmentIndexBasedBoundaryInfo from the given configuration.
 template <class I>

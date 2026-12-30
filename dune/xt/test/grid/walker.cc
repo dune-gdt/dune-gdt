@@ -11,6 +11,9 @@
 
 #include <dune/xt/test/main.hxx>
 
+#include <memory>
+#include <stdexcept>
+
 #include <dune/xt/common/functional.hh>
 #include <dune/xt/common/logstreams.hh>
 
@@ -24,6 +27,30 @@
 using namespace Dune::XT::Common;
 using namespace Dune::XT::Grid;
 using namespace std;
+
+// Functor which cannot be copied, to check what happens to the original if Walker::append throws.
+template <class FunctorInterface>
+class ThrowOnCopyFunctor : public FunctorInterface
+{
+public:
+  explicit ThrowOnCopyFunctor(size_t& num_destructions)
+    : num_destructions_(num_destructions)
+  {
+  }
+
+  ~ThrowOnCopyFunctor() override
+  {
+    ++num_destructions_;
+  }
+
+  FunctorInterface* copy() override
+  {
+    throw std::runtime_error("copy() failed");
+  }
+
+private:
+  size_t& num_destructions_;
+}; // class ThrowOnCopyFunctor
 
 using GridDims = testing::Types<Int<1>, Int<2>, Int<3>>;
 
@@ -222,6 +249,48 @@ struct GridWalkerTest : public ::testing::Test
     // its original filter.
     EXPECT_EQ(num_elements_applied, num_half_elements);
   }
+
+  // The overloads of append which take a pointer own the functor, also if they throw.
+  template <class FunctorInterface, class... Filters>
+  void check_append_deletes_functor_on_throw(const Filters&... filters)
+  {
+    Walker<GridLayerType> walker(grid_prv.grid().leafGridView());
+    size_t num_destructions = 0;
+    EXPECT_THROW(walker.append(new ThrowOnCopyFunctor<FunctorInterface>(num_destructions), filters...),
+                 std::runtime_error);
+    EXPECT_EQ(1, num_destructions);
+  }
+
+  void check_append_throws()
+  {
+    const function<bool(const GridLayerType&, const EntityType&)> element_filter = [](const auto&, const auto&) {
+      return true;
+    };
+    const function<bool(const GridLayerType&, const IntersectionType&)> intersection_filter =
+        [](const auto&, const auto&) { return true; };
+    check_append_deletes_functor_on_throw<ElementFunctor<GridLayerType>>();
+    check_append_deletes_functor_on_throw<ElementFunctor<GridLayerType>>(element_filter);
+    check_append_deletes_functor_on_throw<IntersectionFunctor<GridLayerType>>();
+    check_append_deletes_functor_on_throw<IntersectionFunctor<GridLayerType>>(intersection_filter);
+    check_append_deletes_functor_on_throw<ElementAndIntersectionFunctor<GridLayerType>>();
+    check_append_deletes_functor_on_throw<ElementAndIntersectionFunctor<GridLayerType>>(element_filter,
+                                                                                        intersection_filter);
+  }
+
+  void check_append_to_itself()
+  {
+    // A walker which is appended to itself must not be deleted, it is still in use (and owned by walker here).
+    const auto gv = grid_prv.grid().leafGridView();
+    const auto walker = std::make_unique<Walker<GridLayerType>>(gv);
+    EXPECT_THROW(walker->append(static_cast<ElementAndIntersectionFunctor<GridLayerType>*>(walker.get())),
+                 Dune::XT::Common::Exceptions::you_are_using_this_wrong);
+    size_t num_elements_applied = 0;
+    auto functor = GenericElementFunctor<GridLayerType>(
+        do_nothing, [&](const auto& /*element*/) { ++num_elements_applied; }, do_nothing);
+    walker->append(functor);
+    walker->walk();
+    EXPECT_EQ(gv.size(0), num_elements_applied);
+  }
 };
 
 TYPED_TEST_SUITE(GridWalkerTest, GridDims);
@@ -242,6 +311,14 @@ TYPED_TEST(GridWalkerTest, boundaries)
 TYPED_TEST(GridWalkerTest, walker_to_walker)
 {
   this->check_walker_to_walker();
+}
+TYPED_TEST(GridWalkerTest, append_throws)
+{
+  this->check_append_throws();
+}
+TYPED_TEST(GridWalkerTest, append_to_itself)
+{
+  this->check_append_to_itself();
 }
 
 GTEST_TEST(MinMaxCoordinateFunctor, works_for_negative_coordinates)

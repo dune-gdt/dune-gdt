@@ -197,3 +197,21 @@ GTEST_TEST(StringTest, TimeString)
 {
   string ts = stringFromTime(-1);
 }
+
+GTEST_TEST(StringTest, MainArguments)
+{
+  const vector<string> args = {"program", "", "--some_long_option=which does not fit into a small string buffer"};
+  MainArguments main_args(args);
+  ASSERT_EQ(3, main_args.argc());
+  for (size_t ii = 0; ii < args.size(); ++ii)
+    EXPECT_STREQ(args[ii].c_str(), main_args.argv()[ii]);
+  EXPECT_EQ(nullptr, main_args.argv()[3]);
+}
+
+GTEST_TEST(StringTest, MainArgumentsEmpty)
+{
+  MainArguments main_args({});
+  EXPECT_EQ(0, main_args.argc());
+  ASSERT_NE(nullptr, main_args.argv());
+  EXPECT_EQ(nullptr, main_args.argv()[0]);
+}

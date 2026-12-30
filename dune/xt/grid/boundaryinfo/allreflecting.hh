@@ -30,13 +30,6 @@ static inline Common::Configuration allreflecting_boundaryinfo_default_config()
   return Common::Configuration({"type"}, {"xt.grid.boundaryinfo.allreflecting"});
 }
 
-// We do not want to add a virtual destructor (to be able to use this as constexpr),
-// so just silence the warning.
-#if (defined(BOOST_CLANG) && BOOST_CLANG) || (defined(BOOST_GCC) && BOOST_GCC)
-#  pragma GCC diagnostic push
-#  pragma GCC diagnostic ignored "-Wnon-virtual-dtor"
-#  pragma GCC diagnostic ignored "-Wdelete-non-virtual-dtor"
-#endif
 /// \brief Boundary info that marks every boundary intersection as reflecting boundary.
 template <class IntersectionImp>
 class AllReflectingBoundaryInfo : public BoundaryInfo<IntersectionImp>
@@ -58,9 +51,6 @@ public:
     return no_boundary;
   }
 }; // class AllReflectingBoundaryInfo
-#if (defined(BOOST_CLANG) && BOOST_CLANG) || (defined(BOOST_GCC) && BOOST_GCC)
-#  pragma GCC diagnostic pop
-#endif
 
 /// \brief Creates an AllReflectingBoundaryInfo for the given intersection type.
 template <class I>

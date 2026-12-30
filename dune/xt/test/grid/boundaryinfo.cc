@@ -10,6 +10,9 @@
 #include <dune/xt/test/main.hxx>
 
 #include <memory>
+#include <string>
+#include <type_traits>
+#include <utility>
 
 #include <dune/grid/common/rangegenerators.hh>
 
@@ -129,4 +132,52 @@ GTEST_TEST(BoundaryTypes, make_and_compare)
   // ... while distinct types compare unequal
   EXPECT_NE(DirichletBoundary(), NeumannBoundary());
   EXPECT_THROW(make_boundary_type("not_a_valid_boundary_type"), Exceptions::boundary_type_error);
+}
+
+// The boundary types are usable in constant expressions, despite the virtual destructor.
+static_assert(std::has_virtual_destructor_v<BoundaryType>);
+static_assert([] {
+  constexpr DirichletBoundary original{};
+  DirichletBoundary copied(original);
+  copied = original;
+  [[maybe_unused]] const DirichletBoundary moved(std::move(copied));
+  return true;
+}());
+
+class DestructionCountingBoundary : public BoundaryType
+{
+public:
+  explicit DestructionCountingBoundary(size_t& num_destructions)
+    : num_destructions_(num_destructions)
+  {
+  }
+
+  ~DestructionCountingBoundary() override
+  {
+    ++num_destructions_;
+  }
+
+  std::string id() const final
+  {
+    return "destruction_counting_boundary";
+  }
+
+  BoundaryType* copy() const final
+  {
+    return new DestructionCountingBoundary(num_destructions_);
+  }
+
+private:
+  size_t& num_destructions_;
+}; // class DestructionCountingBoundary
+
+GTEST_TEST(BoundaryTypes, destroys_derived_type_through_base)
+{
+  size_t num_destructions = 0;
+  std::unique_ptr<BoundaryType> boundary_type = std::make_unique<DestructionCountingBoundary>(num_destructions);
+  std::unique_ptr<BoundaryType> copied(boundary_type->copy());
+  boundary_type.reset();
+  EXPECT_EQ(1, num_destructions);
+  copied.reset();
+  EXPECT_EQ(2, num_destructions);
 }
