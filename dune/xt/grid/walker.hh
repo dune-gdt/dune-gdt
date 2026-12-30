@@ -282,8 +282,8 @@ public:
 
   ThisType& append(ElementFunctor<GV>*&& functor, const ElementFilter<GV>& filter = ApplyOn::AllElements<GV>())
   {
-    emplace_all(stored_element_functor_wrappers_, element_functor_wrappers_, *functor, filter);
-    delete functor;
+    const std::unique_ptr<ElementFunctor<GV>> owned_functor(functor);
+    emplace_all(stored_element_functor_wrappers_, element_functor_wrappers_, *owned_functor, filter);
     return *this;
   }
 
@@ -298,11 +298,11 @@ public:
 
   ThisType& append(ElementFunctor<GV>*&& functor, GenericElementFilterFunctionType filter)
   {
+    const std::unique_ptr<ElementFunctor<GV>> owned_functor(functor);
     emplace_all(stored_element_functor_wrappers_,
                 element_functor_wrappers_,
-                *functor,
+                *owned_functor,
                 ApplyOn::GenericFilteredElements<GV>(filter));
-    delete functor;
     return *this;
   }
 
@@ -345,8 +345,8 @@ public:
   ThisType& append(IntersectionFunctor<GV>*&& functor,
                    const IntersectionFilter<GV>& filter = ApplyOn::AllIntersections<GV>())
   {
-    emplace_all(stored_intersection_functor_wrappers_, intersection_functor_wrappers_, *functor, filter);
-    delete functor;
+    const std::unique_ptr<IntersectionFunctor<GV>> owned_functor(functor);
+    emplace_all(stored_intersection_functor_wrappers_, intersection_functor_wrappers_, *owned_functor, filter);
     return *this;
   }
 
@@ -361,11 +361,11 @@ public:
 
   ThisType& append(IntersectionFunctor<GV>*&& functor, GenericIntersectionFilterFunctionType filter)
   {
+    const std::unique_ptr<IntersectionFunctor<GV>> owned_functor(functor);
     emplace_all(stored_intersection_functor_wrappers_,
                 intersection_functor_wrappers_,
-                *functor,
+                *owned_functor,
                 ApplyOn::GenericFilteredIntersections<GV>(filter));
-    delete functor;
     return *this;
   }
 
@@ -418,12 +418,12 @@ public:
   {
     if (functor == this)
       DUNE_THROW(Common::Exceptions::you_are_using_this_wrong, "Do not append a Walker to itself!");
+    const std::unique_ptr<ElementAndIntersectionFunctor<GV>> owned_functor(functor);
     emplace_all(stored_element_and_intersection_functor_wrappers_,
                 element_and_intersection_functor_wrappers_,
-                *functor,
+                *owned_functor,
                 element_filter,
                 intersection_filter);
-    delete functor;
     return *this;
   }
 
@@ -447,12 +447,12 @@ public:
   {
     if (functor == this)
       DUNE_THROW(Common::Exceptions::you_are_using_this_wrong, "Do not append a Walker to itself!");
+    const std::unique_ptr<ElementAndIntersectionFunctor<GV>> owned_functor(functor);
     emplace_all(stored_element_and_intersection_functor_wrappers_,
                 element_and_intersection_functor_wrappers_,
-                *functor,
+                *owned_functor,
                 ApplyOn::GenericFilteredElements<GV>(element_filter),
                 ApplyOn::GenericFilteredIntersections<GV>(intersection_filter));
-    delete functor;
     return *this;
   }
 

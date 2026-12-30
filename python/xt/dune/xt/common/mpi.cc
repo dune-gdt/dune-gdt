@@ -30,7 +30,6 @@
 #include <dune/xt/common/parallel/mpi_comm_wrapper.hh>
 #include <dune/xt/common/parallel/helper.hh>
 #include <dune/xt/common/exceptions.hh>
-#include <dune/xt/common/numeric_cast.hh>
 #include <dune/xt/common/string.hh>
 
 
@@ -43,8 +42,11 @@ PYBIND11_MODULE(_common_mpi, m)
   m.def(
       "init_mpi",
       [](const std::vector<std::string>& args) {
-        int argc = XT::Common::numeric_cast<int>(args.size());
-        char** argv = XT::Common::vector_to_main_args(args);
+        // MPIHelper::instance only uses the arguments of the first call. Since the MPI implementation may hold on to
+        // argv, keep these until the end of the program (static, and thus destroyed after the MPIHelper singleton).
+        static XT::Common::MainArguments main_args(args);
+        int argc = main_args.argc();
+        char** argv = main_args.argv();
         MPIHelper::instance(argc, argv);
       },
       "args"_a = std::vector<std::string>());
