@@ -118,9 +118,9 @@ public:
     source_.dofs().vector() = source_vector_;
   }
 
-  BaseType* copy() override final
+  std::unique_ptr<BaseType> copy() override final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   void apply_local(const ElementType& element) override final
@@ -270,9 +270,9 @@ public:
     source_.dofs().vector() = source_vector_;
   }
 
-  BaseType* copy() override final
+  std::unique_ptr<BaseType> copy() override final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   void apply_local(const IntersectionType& intersection,

@@ -17,6 +17,7 @@
 #define DUNE_XT_GRID_FILTERS_INTERSECTION_HH
 
 #include <functional>
+#include <memory>
 
 #include <dune/grid/common/partitionset.hh>
 
@@ -51,9 +52,9 @@ public:
 
   explicit AllIntersections() = default;
 
-  IntersectionFilter<GridViewType>* copy() const final
+  std::unique_ptr<IntersectionFilter<GridViewType>> copy() const final
   {
-    return new AllIntersections<GridViewType>();
+    return std::make_unique<AllIntersections<GridViewType>>();
   }
 
   bool contains(const GridViewType& /*grid_layer*/, const IntersectionType& /*intersection*/) const final
@@ -82,9 +83,9 @@ public:
 
   explicit AllIntersectionsOnce() = default;
 
-  IntersectionFilter<GridViewType>* copy() const final
+  std::unique_ptr<IntersectionFilter<GridViewType>> copy() const final
   {
-    return new AllIntersectionsOnce<GridViewType>();
+    return std::make_unique<AllIntersectionsOnce<GridViewType>>();
   }
 
   bool contains(const GridViewType& grid_layer, const IntersectionType& intersection) const final
@@ -115,9 +116,9 @@ public:
 
   explicit NoIntersections() = default;
 
-  IntersectionFilter<GridViewType>* copy() const final
+  std::unique_ptr<IntersectionFilter<GridViewType>> copy() const final
   {
-    return new NoIntersections<GridViewType>();
+    return std::make_unique<NoIntersections<GridViewType>>();
   }
 
   bool contains(const GridViewType& /*grid_layer*/, const IntersectionType& /*intersection*/) const final
@@ -150,9 +151,9 @@ public:
 
   explicit InnerIntersections() = default;
 
-  IntersectionFilter<GridViewType>* copy() const final
+  std::unique_ptr<IntersectionFilter<GridViewType>> copy() const final
   {
-    return new InnerIntersections<GridViewType>();
+    return std::make_unique<InnerIntersections<GridViewType>>();
   }
 
   bool contains(const GridViewType& /*grid_layer*/, const IntersectionType& intersection) const final
@@ -188,9 +189,9 @@ public:
 
   explicit InnerIntersectionsOnce() = default;
 
-  IntersectionFilter<GridViewType>* copy() const final
+  std::unique_ptr<IntersectionFilter<GridViewType>> copy() const final
   {
-    return new InnerIntersectionsOnce<GridViewType>();
+    return std::make_unique<InnerIntersectionsOnce<GridViewType>>();
   }
 
   bool contains(const GridViewType& grid_layer, const IntersectionType& intersection) const final
@@ -253,9 +254,9 @@ public:
   {
   }
 
-  IntersectionFilter<GridViewType>* copy() const final
+  std::unique_ptr<IntersectionFilter<GridViewType>> copy() const final
   {
-    return new InnerIntersectionsOnceMap<GridViewType>(outside_indices_to_ignore_);
+    return std::make_unique<InnerIntersectionsOnceMap<GridViewType>>(outside_indices_to_ignore_);
   }
 
   bool contains(const GridViewType& grid_layer, const IntersectionType& intersection) const final
@@ -296,9 +297,9 @@ public:
 
   explicit PartitionSetInnerIntersectionsOnce() = default;
 
-  IntersectionFilter<GridViewType>* copy() const final
+  std::unique_ptr<IntersectionFilter<GridViewType>> copy() const final
   {
-    return new PartitionSetInnerIntersectionsOnce<GridViewType, PartitionSetType>();
+    return std::make_unique<PartitionSetInnerIntersectionsOnce<GridViewType, PartitionSetType>>();
   }
 
   bool contains(const GridViewType& grid_layer, const IntersectionType& intersection) const final
@@ -333,9 +334,9 @@ public:
 
   explicit BoundaryIntersections() = default;
 
-  IntersectionFilter<GridViewType>* copy() const final
+  std::unique_ptr<IntersectionFilter<GridViewType>> copy() const final
   {
-    return new BoundaryIntersections<GridViewType>();
+    return std::make_unique<BoundaryIntersections<GridViewType>>();
   }
 
   bool contains(const GridViewType& /*grid_layer*/, const IntersectionType& intersection) const final
@@ -362,9 +363,9 @@ public:
 
   explicit NonPeriodicBoundaryIntersections() = default;
 
-  IntersectionFilter<GridViewType>* copy() const final
+  std::unique_ptr<IntersectionFilter<GridViewType>> copy() const final
   {
-    return new NonPeriodicBoundaryIntersections<GridViewType>();
+    return std::make_unique<NonPeriodicBoundaryIntersections<GridViewType>>();
   }
 
   bool contains(const GridViewType& /*grid_layer*/, const IntersectionType& intersection) const final
@@ -397,9 +398,9 @@ public:
 
   explicit PeriodicBoundaryIntersections() = default;
 
-  IntersectionFilter<GridViewType>* copy() const final
+  std::unique_ptr<IntersectionFilter<GridViewType>> copy() const final
   {
-    return new PeriodicBoundaryIntersections<GridViewType>();
+    return std::make_unique<PeriodicBoundaryIntersections<GridViewType>>();
   }
 
   bool contains(const GridViewType& /*grid_layer*/, const IntersectionType& intersection) const final
@@ -435,9 +436,9 @@ public:
 
   explicit PeriodicBoundaryIntersectionsOnce() = default;
 
-  IntersectionFilter<GridViewType>* copy() const final
+  std::unique_ptr<IntersectionFilter<GridViewType>> copy() const final
   {
-    return new PeriodicBoundaryIntersectionsOnce<GridViewType>();
+    return std::make_unique<PeriodicBoundaryIntersectionsOnce<GridViewType>>();
   }
 
   bool contains(const GridViewType& grid_layer, const IntersectionType& intersection) const final
@@ -479,9 +480,9 @@ public:
   {
   }
 
-  IntersectionFilter<GridViewType>* copy() const final
+  std::unique_ptr<IntersectionFilter<GridViewType>> copy() const final
   {
-    return new PeriodicBoundaryIntersectionsOnceMap<GridViewType>(outside_indices_to_ignore_);
+    return std::make_unique<PeriodicBoundaryIntersectionsOnceMap<GridViewType>>(outside_indices_to_ignore_);
   }
 
   bool contains(const GridViewType& grid_layer, const IntersectionType& intersection) const final
@@ -522,9 +523,9 @@ public:
   {
   }
 
-  IntersectionFilter<GridViewType>* copy() const final
+  std::unique_ptr<IntersectionFilter<GridViewType>> copy() const final
   {
-    return new GenericFilteredIntersections<GridViewType>(filter_);
+    return std::make_unique<GenericFilteredIntersections<GridViewType>>(filter_);
   }
 
   bool contains(const GridViewType& grid_layer, const IntersectionType& intersection) const final
@@ -584,9 +585,9 @@ public:
   {
   }
 
-  IntersectionFilter<GridViewType>* copy() const final
+  std::unique_ptr<IntersectionFilter<GridViewType>> copy() const final
   {
-    return new CustomBoundaryIntersections<GridViewType>(*this);
+    return std::make_unique<CustomBoundaryIntersections<GridViewType>>(*this);
   }
 
   bool contains(const GridViewType& /*grid_layer*/, const IntersectionType& intersection) const final
@@ -636,9 +637,9 @@ public:
   {
   }
 
-  IntersectionFilter<GridViewType>* copy() const final
+  std::unique_ptr<IntersectionFilter<GridViewType>> copy() const final
   {
-    return new CustomBoundaryAndProcessIntersections<GridViewType>(boundary_info_, boundary_type_);
+    return std::make_unique<CustomBoundaryAndProcessIntersections<GridViewType>>(boundary_info_, boundary_type_);
   }
 
   bool contains(const GridViewType& /*grid_layer*/, const IntersectionType& intersection) const final
@@ -671,9 +672,9 @@ public:
 
   explicit ProcessIntersections() = default;
 
-  IntersectionFilter<GridViewType>* copy() const final
+  std::unique_ptr<IntersectionFilter<GridViewType>> copy() const final
   {
-    return new ProcessIntersections<GridViewType>();
+    return std::make_unique<ProcessIntersections<GridViewType>>();
   }
 
   bool contains(const GridViewType& /*grid_layer*/, const IntersectionType& intersection) const final

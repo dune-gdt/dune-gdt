@@ -15,6 +15,8 @@
 #ifndef DUNE_GDT_LOCAL_ASSEMBLER_FUNCTIONAL_ASSEMBLERS_HH
 #define DUNE_GDT_LOCAL_ASSEMBLER_FUNCTIONAL_ASSEMBLERS_HH
 
+#include <memory>
+
 #include <dune/xt/grid/functors/interfaces.hh>
 #include <dune/xt/la/container/vector-interface.hh>
 
@@ -77,9 +79,9 @@ public:
 
   LocalElementFunctionalAssembler(ThisType&& source) noexcept = default;
 
-  BaseType* copy() override final
+  std::unique_ptr<BaseType> copy() override final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   void apply_local(const ElementType& element) override final
@@ -157,9 +159,9 @@ public:
 
   LocalIntersectionFunctionalAssembler(ThisType&& source) noexcept = default;
 
-  BaseType* copy() override final
+  std::unique_ptr<BaseType> copy() override final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   void apply_local(const IntersectionType& intersection,

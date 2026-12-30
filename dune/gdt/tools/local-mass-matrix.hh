@@ -14,6 +14,7 @@
 #ifndef DUNE_GDT_TOOLS_local_mass_matrices_HH
 #define DUNE_GDT_TOOLS_local_mass_matrices_HH
 
+#include <memory>
 #include <mutex>
 #include <vector>
 
@@ -98,7 +99,7 @@ public:
     local_mass_matrices_.insert(std::make_pair(id, std::make_pair(std::move(matrix), std::move(inverse))));
   } // ... apply_local(...)
 
-  BaseType* copy() override final
+  std::unique_ptr<BaseType> copy() override final
   {
     return Propagator::copy_imp();
   }

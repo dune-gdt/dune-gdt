@@ -450,9 +450,9 @@ public:
   /// \name Required by ElementAndIntersectionFunctor.
   /// \{
 
-  BaseFunctorType* copy() override final
+  std::unique_ptr<BaseFunctorType> copy() override final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   void apply_local(const E& element) override final

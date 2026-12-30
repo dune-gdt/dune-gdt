@@ -19,6 +19,7 @@
 #include <array>
 #include <cstdio>
 #include <limits>
+#include <memory>
 #include <ostream>
 
 #include <dune/common/fvector.hh>
@@ -136,9 +137,9 @@ public:
     file_.flush();
   }
 
-  BaseType* copy() override
+  std::unique_ptr<BaseType> copy() override
   {
-    return new PgfEntityFunctorIntersections<GridViewType>(*this);
+    return std::make_unique<PgfEntityFunctorIntersections<GridViewType>>(*this);
   }
 
   void maybePrintEntityIndex(const typename BaseType::ElementType& entity, const int idx)
@@ -210,9 +211,9 @@ public:
     this->file_.flush();
   }
 
-  ElementAndIntersectionFunctor<GridViewType>* copy() override
+  std::unique_ptr<ElementAndIntersectionFunctor<GridViewType>> copy() override
   {
-    return new PgfEntityFunctorIntersectionsWithShift<GridViewType>(*this);
+    return std::make_unique<PgfEntityFunctorIntersectionsWithShift<GridViewType>>(*this);
   }
 
 

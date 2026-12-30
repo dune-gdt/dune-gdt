@@ -16,6 +16,7 @@
 #define DUNE_GDT_LOCAL_ASSEMBLER_TWO_FORM_ASSEMBLERS_HH
 
 #include <iterator>
+#include <memory>
 #include <tuple>
 #include <vector>
 
@@ -172,9 +173,9 @@ public:
 
   LocalElementBilinearFormAssembler(ThisType&& source) noexcept = default;
 
-  BaseType* copy() override final
+  std::unique_ptr<BaseType> copy() override final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   void apply_local(const ElementType& element) override final
@@ -312,9 +313,9 @@ public:
 
   LocalCouplingIntersectionBilinearFormAssembler(ThisType&& source) noexcept = default;
 
-  BaseType* copy() override final
+  std::unique_ptr<BaseType> copy() override final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   void apply_local(const IntersectionType& intersection,
@@ -474,9 +475,9 @@ public:
 
   LocalIntersectionBilinearFormAssembler(ThisType&& source) noexcept = default;
 
-  BaseType* copy() override final
+  std::unique_ptr<BaseType> copy() override final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   void apply_local(const IntersectionType& intersection,

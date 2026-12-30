@@ -17,6 +17,7 @@
 #define DUNE_XT_GRID_FILTERS_BASE_HH
 
 #include <functional>
+#include <memory>
 
 #include <dune/xt/common/memory.hh>
 #include <dune/xt/common/timedlogging.hh>
@@ -65,7 +66,7 @@ public:
 
   virtual ~ElementFilter() = default;
 
-  virtual ElementFilter<GridViewType>* copy() const = 0;
+  virtual std::unique_ptr<ElementFilter<GridViewType>> copy() const = 0;
 
   virtual bool contains(const GridViewType& /*grid_layer*/, const ElementType& /*element*/) const = 0;
 
@@ -144,7 +145,7 @@ public:
 
   virtual ~IntersectionFilter() = default;
 
-  virtual IntersectionFilter<GridViewType>* copy() const = 0;
+  virtual std::unique_ptr<IntersectionFilter<GridViewType>> copy() const = 0;
 
   virtual bool contains(const GridViewType& /*grid_layer*/, const IntersectionType& /*intersection*/) const = 0;
 
@@ -232,9 +233,9 @@ public:
   {
   }
 
-  IntersectionFilter<GridViewType>* copy() const final
+  std::unique_ptr<IntersectionFilter<GridViewType>> copy() const final
   {
-    return new CombinedIntersectionFilter<GridViewType>(*left_, *right_, combine_lambda_);
+    return std::make_unique<CombinedIntersectionFilter<GridViewType>>(*left_, *right_, combine_lambda_);
   }
 
   bool contains(const GridViewType& grid_layer, const IntersectionType& intersection) const final
@@ -285,9 +286,9 @@ public:
   {
   }
 
-  ElementFilter<GridViewType>* copy() const final
+  std::unique_ptr<ElementFilter<GridViewType>> copy() const final
   {
-    return new CombinedElementFilter<GridViewType>(*left_, *right_, combine_lambda_);
+    return std::make_unique<CombinedElementFilter<GridViewType>>(*left_, *right_, combine_lambda_);
   }
 
   bool contains(const GridViewType& grid_layer, const ElementType& element) const final
@@ -321,9 +322,9 @@ public:
   {
   }
 
-  IntersectionFilter<GridViewType>* copy() const final
+  std::unique_ptr<IntersectionFilter<GridViewType>> copy() const final
   {
-    return new NegatedIntersectionFilter<GridViewType>(*filter_);
+    return std::make_unique<NegatedIntersectionFilter<GridViewType>>(*filter_);
   }
 
   bool contains(const GridViewType& grid_layer, const IntersectionType& intersection) const final
@@ -355,9 +356,9 @@ public:
   {
   }
 
-  ElementFilter<GridViewType>* copy() const final
+  std::unique_ptr<ElementFilter<GridViewType>> copy() const final
   {
-    return new NegatedElementFilter<GridViewType>(*filter_);
+    return std::make_unique<NegatedElementFilter<GridViewType>>(*filter_);
   }
 
   bool contains(const GridViewType& grid_layer, const ElementType& element) const final

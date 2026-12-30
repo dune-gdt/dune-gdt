@@ -16,6 +16,7 @@
 #define DUNE_XT_GRID_FUNCTORS_GENERIC_HH
 
 #include <functional>
+#include <memory>
 #include <utility>
 
 #include "interfaces.hh"
@@ -46,9 +47,9 @@ public:
   {
   }
 
-  BaseType* copy() final
+  std::unique_ptr<BaseType> copy() final
   {
-    return new GenericElementFunctor<GL>(*this);
+    return std::make_unique<GenericElementFunctor<GL>>(*this);
   }
 
   void prepare() final
@@ -98,9 +99,9 @@ public:
   {
   }
 
-  BaseType* copy() final
+  std::unique_ptr<BaseType> copy() final
   {
-    return new GenericIntersectionFunctor(*this);
+    return std::make_unique<GenericIntersectionFunctor>(*this);
   }
 
   void prepare() final
@@ -177,9 +178,9 @@ public:
     finalize_func_();
   }
 
-  BaseType* copy() override
+  std::unique_ptr<BaseType> copy() override
   {
-    return new GenericElementAndIntersectionFunctor<GL>(*this);
+    return std::make_unique<GenericElementAndIntersectionFunctor<GL>>(*this);
   }
 
 private:

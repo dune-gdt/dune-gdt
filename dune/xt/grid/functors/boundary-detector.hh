@@ -15,6 +15,8 @@
 #ifndef DUNE_XT_GRID_FUNCTORS_BOUNDARY_DETECTOR_HH
 #define DUNE_XT_GRID_FUNCTORS_BOUNDARY_DETECTOR_HH
 
+#include <memory>
+
 #include <dune/xt/common/parallel/threadstorage.hh>
 
 #include <dune/xt/grid/boundaryinfo/interfaces.hh>
@@ -106,7 +108,7 @@ public:
     Propagator::finalize_imp();
   }
 
-  BaseType* copy() final
+  std::unique_ptr<BaseType> copy() final
   {
     return Propagator::copy_imp();
   }

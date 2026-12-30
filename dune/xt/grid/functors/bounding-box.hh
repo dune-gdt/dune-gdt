@@ -15,6 +15,8 @@
 #ifndef DUNE_XT_GRID_FUNCTORS_BOUNDING_BOX_HH
 #define DUNE_XT_GRID_FUNCTORS_BOUNDING_BOX_HH
 
+#include <memory>
+
 #include <dune/xt/common/ranges.hh>
 #include <dune/xt/grid/information.hh>
 
@@ -104,7 +106,7 @@ public:
     Propagator::finalize_imp();
   }
 
-  BaseType* copy() final
+  std::unique_ptr<BaseType> copy() final
   {
     return Propagator::copy_imp();
   }

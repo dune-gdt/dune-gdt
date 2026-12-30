@@ -295,9 +295,9 @@ public:
   /// \name Required by ElementAndIntersectionFunctor.
   /// \{
 
-  BaseType* copy() override
+  std::unique_ptr<BaseType> copy() override
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   void prepare() override

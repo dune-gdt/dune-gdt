@@ -361,7 +361,7 @@ public:
   /// \name Required by ElementAndIntersectionFunctor.
   /// \{
 
-  BaseType* copy() override final
+  std::unique_ptr<BaseType> copy() override final
   {
     return Propagator::copy_imp();
   }

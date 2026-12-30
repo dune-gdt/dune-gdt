@@ -17,6 +17,8 @@
 #ifndef DUNE_GDT_FUNCTIONALS_VECTOR_BASED_HH
 #define DUNE_GDT_FUNCTIONALS_VECTOR_BASED_HH
 
+#include <memory>
+
 #include <dune/xt/common/memory.hh>
 #include <dune/xt/la/container/vector-interface.hh>
 #include <dune/xt/grid/functors/interfaces.hh>
@@ -203,9 +205,9 @@ public:
 
   VectorBasedFunctional(ThisType&&) noexcept = default;
 
-  typename BaseWalkerType::BaseType* copy() override
+  std::unique_ptr<typename BaseWalkerType::BaseType> copy() override
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   using BaseFunctionalType::vector;

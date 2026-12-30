@@ -75,7 +75,7 @@ struct FilterTest : public ::testing::Test
     EXPECT_EQ(num_elements / 2, count_elements(half, gv, Dune::elements(gv)));
 
     // copy() must yield an equivalent filter
-    std::unique_ptr<ElementFilter<GridViewType>> copied(ApplyOn::AllElements<GridViewType>().copy());
+    std::unique_ptr<ElementFilter<GridViewType>> copied = ApplyOn::AllElements<GridViewType>().copy();
     EXPECT_EQ(num_elements, count_elements(*copied, gv, Dune::elements(gv)));
   }
 
@@ -127,7 +127,7 @@ struct FilterTest : public ::testing::Test
     EXPECT_EQ(boundary, count_intersections(custom, gv));
 
     // copy() must yield an equivalent filter
-    std::unique_ptr<IntersectionFilter<GridViewType>> copied(ApplyOn::BoundaryIntersections<GridViewType>().copy());
+    std::unique_ptr<IntersectionFilter<GridViewType>> copied = ApplyOn::BoundaryIntersections<GridViewType>().copy();
     EXPECT_EQ(boundary, count_intersections(*copied, gv));
   }
 
