@@ -51,7 +51,7 @@ struct VectorLockGuard
   ~VectorLockGuard()
   {
     for (auto& mutex : mutexes_)
-      mutex.unlock();
+      mutex.unlock(); // NOSONAR(cpp:S5506,cpp:S8473): this class is the RAII wrapper, locked in the constructor
   }
 
   std::vector<std::mutex>& mutexes_;
@@ -65,7 +65,7 @@ struct LockGuard
   {
     if (!mutexes_.empty()) {
       index_ = ii * mutexes_.size() / container_size;
-      mutexes_[index_].lock();
+      mutexes_[index_].lock(); // NOSONAR(cpp:S5506): this class is the RAII wrapper
     }
   }
 
@@ -78,7 +78,7 @@ struct LockGuard
   ~LockGuard()
   {
     if (!mutexes_.empty())
-      mutexes_[index_].unlock();
+      mutexes_[index_].unlock(); // NOSONAR(cpp:S5506): this class is the RAII wrapper
   }
 
   std::vector<std::mutex>& mutexes_;

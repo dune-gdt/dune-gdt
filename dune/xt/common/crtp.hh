@@ -96,14 +96,14 @@ protected:
   // re-entering the interface method while the lock is still held by the same thread. With a recursive_mutex that
   // re-entrant lock succeeds and the (already set) call flag triggers a clean CRTP_check_failed exception; a plain
   // std::mutex would instead deadlock (re-locking a non-recursive mutex on the same thread is undefined behaviour).
-  static std::recursive_mutex crtp_mutex_;
+  static std::recursive_mutex crtp_mutex_; // NOSONAR(cpp:S8462): see above
 #endif
 }; // CRTPInterface
 
 
 #ifndef NDEBUG
 template <class I, class T>
-std::recursive_mutex CRTPInterface<I, T>::crtp_mutex_;
+std::recursive_mutex CRTPInterface<I, T>::crtp_mutex_; // NOSONAR(cpp:S8462): see the declaration
 #endif
 
 
