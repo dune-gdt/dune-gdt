@@ -15,6 +15,8 @@
 #ifndef DUNE_GDT_OPERATORS_RECONSTRUCTION_LINEAR_HH
 #define DUNE_GDT_OPERATORS_RECONSTRUCTION_LINEAR_HH
 
+#include <memory>
+
 #include <dune/geometry/quadraturerules.hh>
 
 #include <dune/xt/common/fvector.hh>
@@ -92,9 +94,9 @@ public:
     return new ThisType(*this);
   }
 
-  ThisType* copy_derived()
+  std::unique_ptr<ThisType> copy_derived()
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   void apply_local(const E& entity) override final

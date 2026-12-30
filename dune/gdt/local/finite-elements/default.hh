@@ -15,6 +15,7 @@
 #ifndef DUNE_GDT_LOCAL_FINITE_ELEMENTS_DEFAULT_HH
 #define DUNE_GDT_LOCAL_FINITE_ELEMENTS_DEFAULT_HH
 
+#include <memory>
 #include <mutex>
 #include <shared_mutex>
 
@@ -269,9 +270,9 @@ public:
 
   LocalL2FiniteElementInterpolation(ThisType& source) = default;
 
-  ThisType* copy() const override final
+  std::unique_ptr<BaseType> copy() const override final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   const GeometryType& geometry_type() const override final

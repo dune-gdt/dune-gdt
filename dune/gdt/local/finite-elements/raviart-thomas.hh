@@ -75,9 +75,9 @@ public:
   {
   }
 
-  BaseType* copy() const override final
+  std::unique_ptr<BaseType> copy() const override final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   const GeometryType& geometry_type() const override final
@@ -348,7 +348,7 @@ public:
         order,
         fe->basis().copy(),
         fe->coefficients().copy(),
-        new LocalRaviartThomasInterpolation<D, d, R>(order, fe->basis(), fe->coefficients()));
+        std::make_unique<LocalRaviartThomasInterpolation<D, d, R>>(order, fe->basis(), fe->coefficients()));
   }
 }; // class LocalRaviartThomasFiniteElementFactory
 

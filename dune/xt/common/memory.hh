@@ -49,7 +49,7 @@ public:
 
   virtual const T& access() const = 0;
 
-  virtual ConstAccessInterface<T>* copy() const = 0;
+  virtual std::unique_ptr<ConstAccessInterface<T>> copy() const = 0;
 }; // class ConstAccessInterface
 
 
@@ -67,9 +67,9 @@ public:
     return tt_;
   }
 
-  ConstAccessInterface<T>* copy() const final
+  std::unique_ptr<ConstAccessInterface<T>> copy() const final
   {
-    return new ConstAccessByReference<T>(tt_);
+    return std::make_unique<ConstAccessByReference<T>>(tt_);
   }
 
 private:
@@ -104,9 +104,9 @@ public:
     return *tt_;
   }
 
-  ConstAccessInterface<T>* copy() const final
+  std::unique_ptr<ConstAccessInterface<T>> copy() const final
   {
-    return new ConstAccessByPointer<T>(tt_);
+    return std::make_unique<ConstAccessByPointer<T>>(tt_);
   }
 
 private:
@@ -132,9 +132,9 @@ public:
     return tt_;
   }
 
-  ConstAccessInterface<T>* copy() const final
+  std::unique_ptr<ConstAccessInterface<T>> copy() const final
   {
-    return new ConstAccessByValue<T>(T(tt_));
+    return std::make_unique<ConstAccessByValue<T>>(T(tt_));
   }
 
 private:
@@ -154,7 +154,7 @@ public:
 
   virtual const T& access() const = 0;
 
-  virtual AccessInterface<T>* copy() = 0;
+  virtual std::unique_ptr<AccessInterface<T>> copy() = 0;
 }; // class AccessInterface
 
 
@@ -177,9 +177,9 @@ public:
     return tt_;
   }
 
-  AccessInterface<T>* copy() final
+  std::unique_ptr<AccessInterface<T>> copy() final
   {
-    return new AccessByReference<T>(tt_);
+    return std::make_unique<AccessByReference<T>>(tt_);
   }
 
 private:
@@ -219,9 +219,9 @@ public:
     return *tt_;
   }
 
-  AccessInterface<T>* copy() final
+  std::unique_ptr<AccessInterface<T>> copy() final
   {
-    return new AccessByPointer<T>(tt_);
+    return std::make_unique<AccessByPointer<T>>(tt_);
   }
 
 private:
@@ -247,9 +247,9 @@ public:
     return tt_;
   }
 
-  AccessInterface<T>* copy() final
+  std::unique_ptr<AccessInterface<T>> copy() final
   {
-    return new AccessByValue<T>(T(tt_));
+    return std::make_unique<AccessByValue<T>>(T(tt_));
   }
 
 private:
@@ -364,7 +364,7 @@ public:
   ConstStorageProvider<T>& operator=(const ConstStorageProvider<T>& other)
   {
     if (&other != this)
-      storage_ = std::unique_ptr<internal::ConstAccessInterface<T>>(other.storage_->copy());
+      storage_ = other.storage_ ? other.storage_->copy() : nullptr;
     return *this;
   }
 
@@ -450,7 +450,7 @@ public:
   StorageProvider<T>& operator=(StorageProvider<T>& other)
   {
     if (&other != this)
-      storage_ = std::unique_ptr<internal::AccessInterface<T>>(other.storage_->copy());
+      storage_ = other.storage_ ? other.storage_->copy() : nullptr;
     return *this;
   }
 

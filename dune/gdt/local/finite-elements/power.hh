@@ -22,6 +22,7 @@
 #ifndef DUNE_GDT_LOCAL_FINITE_ELEMENTS_POWER_HH
 #define DUNE_GDT_LOCAL_FINITE_ELEMENTS_POWER_HH
 
+#include <memory>
 #include <type_traits>
 
 #include <dune/common/typetraits.hh>
@@ -73,9 +74,9 @@ public:
   {
   }
 
-  BaseType* copy() const override final
+  std::unique_ptr<BaseType> copy() const override final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   const GeometryType& geometry_type() const override final
@@ -175,9 +176,9 @@ public:
   {
   }
 
-  BaseType* copy() const override final
+  std::unique_ptr<BaseType> copy() const override final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   const GeometryType& geometry_type() const override final
@@ -277,9 +278,9 @@ public:
   {
   }
 
-  BaseType* copy() const override final
+  std::unique_ptr<BaseType> copy() const override final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   const GeometryType& geometry_type() const override final

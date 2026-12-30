@@ -18,6 +18,7 @@
 
 #include <algorithm>
 #include <functional>
+#include <memory>
 #include <set>
 #include <vector>
 
@@ -63,7 +64,7 @@ public:
 
   virtual ~LocalFiniteElementBasisInterface() = default;
 
-  virtual ThisType* copy() const = 0;
+  virtual std::unique_ptr<ThisType> copy() const = 0;
 
   virtual const GeometryType& geometry_type() const = 0;
 
@@ -120,7 +121,7 @@ public:
 
   virtual ~LocalFiniteElementInterpolationInterface() = default;
 
-  virtual ThisType* copy() const = 0;
+  virtual std::unique_ptr<ThisType> copy() const = 0;
 
   virtual const GeometryType& geometry_type() const = 0;
 
@@ -174,7 +175,7 @@ public:
 
   virtual ~LocalFiniteElementCoefficientsInterface() = default;
 
-  virtual ThisType* copy() const = 0;
+  virtual std::unique_ptr<ThisType> copy() const = 0;
 
   virtual const GeometryType& geometry_type() const = 0;
 

@@ -15,6 +15,8 @@
 #ifndef DUNE_GDT_OPERATORS_FV_SLOPES_HH
 #define DUNE_GDT_OPERATORS_FV_SLOPES_HH
 
+#include <memory>
+
 #include <dune/geometry/quadraturerules.hh>
 
 #include <dune/xt/common/float_cmp.hh>
@@ -39,7 +41,7 @@ public:
   using MatrixType = typename EigenVectorWrapperType::MatrixType;
   using StencilType = FieldVector<VectorType, stencil_size>;
 
-  virtual SlopeBase* copy() const = 0;
+  virtual std::unique_ptr<SlopeBase> copy() const = 0;
 
   // at least one of the following two methods has to be implemented
   // returns (limited) slope in ordinary coordinates
@@ -81,9 +83,9 @@ public:
   using typename BaseType::StencilType;
   using typename BaseType::VectorType;
 
-  BaseType* copy() const override final
+  std::unique_ptr<BaseType> copy() const override final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   VectorType get(const E& /*entity*/,
@@ -112,9 +114,9 @@ public:
   using typename BaseType::StencilType;
   using typename BaseType::VectorType;
 
-  BaseType* copy() const override final
+  std::unique_ptr<BaseType> copy() const override final
   {
-    return new ThisType();
+    return std::make_unique<ThisType>();
   }
 
   VectorType get(const E& /*entity*/,
@@ -143,9 +145,9 @@ public:
   using typename BaseType::StencilType;
   using typename BaseType::VectorType;
 
-  BaseType* copy() const override final
+  std::unique_ptr<BaseType> copy() const override final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   VectorType get(const E& /*entity*/,
@@ -174,9 +176,9 @@ class NoSlope : public SlopeBase<E, EigenVectorWrapperType, stencil_size>
 public:
   using typename BaseType::StencilType;
 
-  BaseType* copy() const override final
+  std::unique_ptr<BaseType> copy() const override final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   VectorType get(const E& /*entity*/,
@@ -202,9 +204,9 @@ class MinmodSlope : public SlopeBase<E, EigenVectorWrapperType, 3>
 public:
   using typename BaseType::StencilType;
 
-  BaseType* copy() const override final
+  std::unique_ptr<BaseType> copy() const override final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   VectorType get_char(const E& /*entity*/,
@@ -244,9 +246,9 @@ public:
   using typename BaseType::StencilType;
   using typename BaseType::VectorType;
 
-  BaseType* copy() const override final
+  std::unique_ptr<BaseType> copy() const override final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   VectorType get_char(const E& /*entity*/,
@@ -284,9 +286,9 @@ public:
   using typename BaseType::StencilType;
   using typename BaseType::VectorType;
 
-  BaseType* copy() const override final
+  std::unique_ptr<BaseType> copy() const override final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   VectorType get_char(const E& /*entity*/,

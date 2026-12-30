@@ -93,9 +93,9 @@ public:
   LocalFlatTop2dCubeFiniteElementBasis(const ThisType& other) = default;
   LocalFlatTop2dCubeFiniteElementBasis(ThisType&& source) = default;
 
-  ThisType* copy() const override final
+  std::unique_ptr<BaseType> copy() const override final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   const GeometryType& geometry_type() const override final

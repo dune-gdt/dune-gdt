@@ -158,6 +158,22 @@ GTEST_TEST(ConstSharedStorageProvider, owns_the_object_created_by_make)
 }
 
 
+GTEST_TEST(StorageProvider, can_be_assigned_from_an_empty_one)
+{
+  ASSERT_EQ(0, Counted::alive);
+  auto provider = StorageProvider<Counted>::make(17);
+  auto const_provider = ConstStorageProvider<Counted>::make(17);
+  EXPECT_EQ(2, Counted::alive);
+  StorageProvider<Counted> empty;
+  const ConstStorageProvider<Counted> const_empty;
+  provider = empty;
+  const_provider = const_empty;
+  EXPECT_FALSE(provider.valid());
+  EXPECT_FALSE(const_provider.valid());
+  EXPECT_EQ(0, Counted::alive);
+}
+
+
 GTEST_TEST(StorageProvider, takes_ownership_of_pointers)
 {
   ASSERT_EQ(0, Counted::alive);

@@ -101,7 +101,7 @@ public:
 
   SpaceInterface(ThisType&& source) noexcept = default;
 
-  virtual ThisType* copy() const = 0;
+  virtual std::unique_ptr<ThisType> copy() const = 0;
 
   virtual ~SpaceInterface() = default;
 
