@@ -18,6 +18,7 @@
 #define DUNE_GDT_OPERATORS_INTERFACES_HH
 
 #include <cmath>
+#include <memory>
 #include <type_traits>
 
 #include <dune/xt/common/parameter.hh>
@@ -1031,9 +1032,10 @@ public:
         this->assembly_grid_view(),
         this->source_space(),
         this->range_space(),
-        new MatrixType(this->range_space().mapper().size(),
-                       this->source_space().mapper().size(),
-                       make_sparsity_pattern(this->range_space(), this->source_space(), this->assembly_grid_view())),
+        std::make_unique<MatrixType>(
+            this->range_space().mapper().size(),
+            this->source_space().mapper().size(),
+            make_sparsity_pattern(this->range_space(), this->source_space(), this->assembly_grid_view())),
         prefix,
         this->logger.state);
   } // ... empty_jacobian_op(...)
@@ -1160,7 +1162,7 @@ protected:
                    self.logger.prefix + " " + (add ? "+" : "-") + " " + id,
                    self.logger.state);
     ret.add(self, 1.);
-    ret.add(new ConstantOperator<AGV, s_r, s_rC, r_r, r_rC, F, M, SGV, RGV>(
+    ret.add(std::make_unique<ConstantOperator<AGV, s_r, s_rC, r_r, r_rC, F, M, SGV, RGV>>(
                 self.assembly_grid_view(), self.source_space(), self.range_space(), vector, id, self.logger.state),
             add ? 1. : -1.);
     return ret;

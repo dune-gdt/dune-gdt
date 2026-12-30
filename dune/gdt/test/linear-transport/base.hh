@@ -13,6 +13,7 @@
 #define DUNE_GDT_TEST_LINEAR_TRANSPORT_BASE_HH
 
 #include <cmath>
+#include <memory>
 
 #include <dune/xt/common/float_cmp.hh>
 #include <dune/xt/common/fvector.hh>
@@ -96,7 +97,7 @@ protected:
 
 public:
   explicit LinearTransportTest(const std::string timestepping)
-    : Problem(new LinearTransportProblem<G>())
+    : Problem(Problem::make())
     , BaseType(Problem::access().T_end,
                timestepping,
                [this](const auto& solution, const auto& prefix) {

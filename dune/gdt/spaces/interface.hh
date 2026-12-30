@@ -18,6 +18,8 @@
 #ifndef DUNE_GDT_SPACES_INTERFACE_HH
 #define DUNE_GDT_SPACES_INTERFACE_HH
 
+#include <memory>
+
 #include <dune/geometry/type.hh>
 
 #include <dune/grid/utility/persistentcontainer.hh>
@@ -400,8 +402,7 @@ protected:
   void create_communicator()
   {
     if (!dof_communicator_) {
-      dof_communicator_ =
-          std::shared_ptr<DofCommunicatorType>(DofCommunicationChooser<GridViewType>::create(grid_view()));
+      dof_communicator_ = DofCommunicationChooser<GridViewType>::create(grid_view());
       DofCommunicationChooser<GridViewType>::prepare(*this, *dof_communicator_);
     }
   }

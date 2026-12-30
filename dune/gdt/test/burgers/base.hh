@@ -51,7 +51,7 @@ protected:
 
 public:
   explicit BurgersTest(const std::string timestepping)
-    : Problem(new BurgersProblem<G>())
+    : Problem(Problem::make())
     , BaseType(Problem::access().T_end,
                timestepping,
                [this](const auto& solution, const auto& prefix) {

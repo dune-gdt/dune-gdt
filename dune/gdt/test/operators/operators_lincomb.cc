@@ -13,6 +13,9 @@
 
 #include <dune/xt/test/main.hxx> // <- this one has to come first (includes the config.h)!
 
+#include <memory>
+#include <type_traits>
+
 #include <dune/xt/common/configuration.hh>
 #include <dune/xt/common/string.hh>
 #include <dune/xt/grid/grids.hh>
@@ -128,6 +131,41 @@ GTEST_TEST(operators_lincomb, operator_algebra_scaling_and_sum)
       const double expected = 2. * (range_a.get_entry(ii) + range_b.get_entry(ii));
       EXPECT_DOUBLE_EQ(expected, range.get_entry(ii));
     }
+  });
+}
+
+
+GTEST_TEST(operators_lincomb, takes_ownership_of_operators_and_lincombs)
+{
+  with_two_diagonal_operators([](const auto& space,
+                                 const auto n,
+                                 const auto& matrix_a,
+                                 const auto& matrix_b,
+                                 auto& op_a,
+                                 auto& op_b,
+                                 const auto& source) {
+    using MatrixOperatorType = std::decay_t<decltype(op_a)>;
+    using LincombType = std::decay_t<decltype(make_lincomb_operator(space))>;
+    const auto make_owning_op = [&](const auto& matrix) {
+      return std::make_unique<MatrixOperatorType>(space.grid_view(), space, space, std::make_unique<M>(matrix));
+    };
+
+    // The inner lincombs are gone after adding them, the operators they owned have to stay alive.
+    auto lincomb = make_lincomb_operator(space);
+    auto inner_a = std::make_unique<LincombType>(make_lincomb_operator(space));
+    inner_a->add(make_owning_op(matrix_a), 2.);
+    lincomb.add(std::move(inner_a), 3.);
+    auto inner_b = std::make_unique<LincombType>(make_lincomb_operator(space));
+    inner_b->add(make_owning_op(matrix_b).release(), 5.);
+    lincomb.add(inner_b.release(), 7.);
+    ASSERT_EQ(2u, lincomb.num_ops());
+
+    lincomb.assemble();
+    const auto range = lincomb.apply(source);
+    const auto range_a = op_a.apply(source);
+    const auto range_b = op_b.apply(source);
+    for (size_t ii = 0; ii < n; ++ii)
+      EXPECT_DOUBLE_EQ(6. * range_a.get_entry(ii) + 35. * range_b.get_entry(ii), range.get_entry(ii));
   });
 }
 

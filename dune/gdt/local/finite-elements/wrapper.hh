@@ -16,6 +16,7 @@
 #ifndef DUNE_GDT_LOCAL_FINITE_ELEMENTS_WRAPPER_HH
 #define DUNE_GDT_LOCAL_FINITE_ELEMENTS_WRAPPER_HH
 
+#include <memory>
 #include <type_traits>
 
 #include <dune/xt/common/memory.hh>
@@ -100,7 +101,7 @@ public:
   }
 
   explicit LocalFiniteElementBasisWrapper(Implementation*&& imp_ptr)
-    : LocalFiniteElementBasisWrapper(std::shared_ptr<Implementation>(std::move(imp_ptr)))
+    : LocalFiniteElementBasisWrapper(std::shared_ptr<const Implementation>(std::move(imp_ptr)))
   {
   }
 
@@ -108,13 +109,13 @@ public:
             typename = typename std::enable_if<std::is_same<ImpType, Implementation>::value
                                                && std::is_copy_constructible<ImpType>::value>::type>
   explicit LocalFiniteElementBasisWrapper(const ImpType& imp)
-    : LocalFiniteElementBasisWrapper(new ImpType(imp))
+    : LocalFiniteElementBasisWrapper(std::make_shared<const Implementation>(imp))
   {
   }
 
   template <class... Args, typename = XT::Common::require_not_self_t<LocalFiniteElementBasisWrapper, Args...>>
   explicit LocalFiniteElementBasisWrapper(Args&&... args)
-    : LocalFiniteElementBasisWrapper(new Implementation(std::forward<Args>(args)...))
+    : LocalFiniteElementBasisWrapper(std::make_shared<const Implementation>(std::forward<Args>(args)...))
   {
   }
 
@@ -200,7 +201,7 @@ public:
   }
 
   explicit LocalFiniteElementInterpolationWrapper(Implementation*&& imp_ptr)
-    : LocalFiniteElementInterpolationWrapper(std::shared_ptr<Implementation>(std::move(imp_ptr)))
+    : LocalFiniteElementInterpolationWrapper(std::shared_ptr<const Implementation>(std::move(imp_ptr)))
   {
   }
 
@@ -208,13 +209,13 @@ public:
             typename = typename std::enable_if<std::is_same<ImpType, Implementation>::value
                                                && std::is_copy_constructible<ImpType>::value>::type>
   explicit LocalFiniteElementInterpolationWrapper(const ImpType& imp)
-    : LocalFiniteElementInterpolationWrapper(new ImpType(imp))
+    : LocalFiniteElementInterpolationWrapper(std::make_shared<const Implementation>(imp))
   {
   }
 
   template <class... Args, typename = XT::Common::require_not_self_t<LocalFiniteElementInterpolationWrapper, Args...>>
   explicit LocalFiniteElementInterpolationWrapper(Args&&... args)
-    : LocalFiniteElementInterpolationWrapper(new Implementation(std::forward<Args>(args)...))
+    : LocalFiniteElementInterpolationWrapper(std::make_shared<const Implementation>(std::forward<Args>(args)...))
   {
   }
 
@@ -279,7 +280,7 @@ public:
   }
 
   explicit LocalFiniteElementCoefficientsWrapper(Implementation*&& imp_ptr)
-    : LocalFiniteElementCoefficientsWrapper(std::shared_ptr<Implementation>(std::move(imp_ptr)))
+    : LocalFiniteElementCoefficientsWrapper(std::shared_ptr<const Implementation>(std::move(imp_ptr)))
   {
   }
 
@@ -287,13 +288,13 @@ public:
             typename = typename std::enable_if<std::is_same<ImpType, Implementation>::value
                                                && std::is_copy_constructible<ImpType>::value>::type>
   explicit LocalFiniteElementCoefficientsWrapper(const ImpType& imp)
-    : LocalFiniteElementCoefficientsWrapper(new ImpType(imp))
+    : LocalFiniteElementCoefficientsWrapper(std::make_shared<const Implementation>(imp))
   {
   }
 
   template <class... Args, typename = XT::Common::require_not_self_t<LocalFiniteElementCoefficientsWrapper, Args...>>
   explicit LocalFiniteElementCoefficientsWrapper(Args&&... args)
-    : LocalFiniteElementCoefficientsWrapper(new Implementation(std::forward<Args>(args)...))
+    : LocalFiniteElementCoefficientsWrapper(std::make_shared<const Implementation>(std::forward<Args>(args)...))
   {
   }
 
@@ -361,7 +362,7 @@ private:
       DomainType>;
 
 public:
-  LocalFiniteElementWrapper(const int ord, Implementation*&& imp_ptr)
+  LocalFiniteElementWrapper(const int ord, std::shared_ptr<const Implementation> imp_ptr)
     : ImplementationProvider(std::move(imp_ptr))
     , BaseType(ord,
                std::make_unique<LocalFiniteElementBasisWrapper<Implementation, D, d, R, r, rC>>(
@@ -374,17 +375,25 @@ public:
   {
   }
 
+  /**
+   * \attention This ctor transfers ownership, do not delete imp_ptr manually!
+   */
+  LocalFiniteElementWrapper(const int ord, Implementation*&& imp_ptr)
+    : LocalFiniteElementWrapper(ord, std::shared_ptr<const Implementation>(std::move(imp_ptr)))
+  {
+  }
+
   template <class ImpType,
             typename = typename std::enable_if<std::is_same<ImpType, Implementation>::value
                                                && std::is_copy_constructible<ImpType>::value>::type>
   LocalFiniteElementWrapper(const int ord, const ImpType& imp)
-    : LocalFiniteElementWrapper(ord, new ImpType(imp))
+    : LocalFiniteElementWrapper(ord, std::make_shared<const Implementation>(imp))
   {
   }
 
   template <class... Args>
   explicit LocalFiniteElementWrapper(const int ord, Args&&... args)
-    : LocalFiniteElementWrapper(ord, new Implementation(std::forward<Args>(args)...))
+    : LocalFiniteElementWrapper(ord, std::make_shared<const Implementation>(std::forward<Args>(args)...))
   {
   }
 }; // class LocalFiniteElementWrapper

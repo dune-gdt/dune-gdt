@@ -15,6 +15,7 @@
 #define DUNE_GDT_OPERATORS_OSWALD_INTERPOLATION_HH
 
 #include <map>
+#include <memory>
 #include <set>
 #include <vector>
 
@@ -93,7 +94,7 @@ public:
     : BaseType({}, logging_prefix.empty() ? "OswaldInterpolationOperator" : logging_prefix, logging_state)
     , assembly_grid_view_(assembly_grid_view)
     , range_space_(rng_spc)
-    , boundary_info_(new XT::Grid::AllNeumannBoundaryInfo<I>()) // Anything without Dirichlet
+    , boundary_info_(std::make_shared<const XT::Grid::AllNeumannBoundaryInfo<I>>()) // Anything without Dirichlet
     , assembled_(false)
   {
     DUNE_THROW_IF(!range_space_.is_lagrangian(), Exceptions::operator_error, "This does not make any sense!");

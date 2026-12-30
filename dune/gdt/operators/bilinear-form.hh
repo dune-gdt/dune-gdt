@@ -14,6 +14,8 @@
 #ifndef DUNE_GDT_OPERATORS_BILINEAR_FORM_HH
 #define DUNE_GDT_OPERATORS_BILINEAR_FORM_HH
 
+#include <memory>
+
 #include <dune/xt/common/parallel/threadstorage.hh>
 #include <dune/xt/common/timedlogging.hh>
 #include <dune/xt/la/type_traits.hh>
@@ -146,9 +148,9 @@ public:
         assembly_grid_view_,
         source_space,
         range_space,
-        new MatrixType(range_space.mapper().size(),
-                       source_space.mapper().size(),
-                       make_sparsity_pattern(range_space, source_space, assembly_grid_view_)),
+        std::make_unique<MatrixType>(range_space.mapper().size(),
+                                     source_space.mapper().size(),
+                                     make_sparsity_pattern(range_space, source_space, assembly_grid_view_)),
         this->logger.prefix + "_mat",
         this->logger.state);
     op.append(*this, param);
@@ -183,7 +185,7 @@ public:
   {
     LOG_(info) << "+=(local_element_bilinear_form=" << &local_bilinear_form << ")" << std::endl;
     this->extend_parameter_type(local_bilinear_form.parameter_type());
-    element_data_.emplace_back(local_bilinear_form.copy(), new ApplyOnAllElements());
+    element_data_.emplace_back(local_bilinear_form.copy(), std::make_unique<ApplyOnAllElements>());
     return *this;
   }
 
@@ -207,7 +209,7 @@ public:
   {
     LOG_(info) << "+=(local_coupling_intersection_bilinear_form=" << &local_bilinear_form << ")" << std::endl;
     this->extend_parameter_type(local_bilinear_form.parameter_type());
-    coupling_intersection_data_.emplace_back(local_bilinear_form.copy(), new ApplyOnAllIntersections());
+    coupling_intersection_data_.emplace_back(local_bilinear_form.copy(), std::make_unique<ApplyOnAllIntersections>());
     return *this;
   }
 
@@ -231,7 +233,7 @@ public:
   {
     LOG_(info) << "+=(local_intersection_bilinear_form=" << &local_bilinear_form << ")" << std::endl;
     this->extend_parameter_type(local_bilinear_form.parameter_type());
-    intersection_data_.emplace_back(local_bilinear_form.copy(), new ApplyOnAllIntersections());
+    intersection_data_.emplace_back(local_bilinear_form.copy(), std::make_unique<ApplyOnAllIntersections>());
     return *this;
   }
 

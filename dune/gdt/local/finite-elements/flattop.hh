@@ -15,6 +15,7 @@
 #define DUNE_GDT_LOCAL_FINITE_ELEMENTS_FLATTOP_HH
 
 #include <functional>
+#include <memory>
 
 #include <dune/gdt/exceptions.hh>
 
@@ -235,8 +236,7 @@ private:
       } else
         DUNE_THROW(Exceptions::finite_element_error, geometry_error(geometry_type, order));
       // the actual finite element
-      return std::unique_ptr<LocalFiniteElementInterface<D, d, R, 1>>(
-          new LocalFlatTop2dCubeFiniteElement<D, R>(overlap));
+      return std::make_unique<LocalFlatTop2dCubeFiniteElement<D, R>>(overlap);
     }
   }; // helper<...>
 

@@ -14,6 +14,8 @@
 #ifndef DUNE_GDT_OPERATORS_FORWARD_OPERATOR_HH
 #define DUNE_GDT_OPERATORS_FORWARD_OPERATOR_HH
 
+#include <memory>
+
 #include <dune/gdt/print.hh>
 
 #include "interfaces.hh"
@@ -164,7 +166,7 @@ public:
     LOG_(info) << "+=(local_element_operator=" << &local_operator << ")" << std::endl;
     this->extend_parameter_type(local_operator.parameter_type());
     linear_ = linear_ && local_operator.linear();
-    element_data_.emplace_back(local_operator.copy(), new ApplyOnAllElements());
+    element_data_.emplace_back(local_operator.copy(), std::make_unique<ApplyOnAllElements>());
     return *this;
   }
 
@@ -185,7 +187,7 @@ public:
     LOG_(info) << "+=(local_intersection_operator=" << &local_operator << ")" << std::endl;
     this->extend_parameter_type(local_operator.parameter_type());
     linear_ = linear_ && local_operator.linear();
-    intersection_data_.emplace_back(local_operator.copy(), new ApplyOnAllIntersections());
+    intersection_data_.emplace_back(local_operator.copy(), std::make_unique<ApplyOnAllIntersections>());
     return *this;
   }
 

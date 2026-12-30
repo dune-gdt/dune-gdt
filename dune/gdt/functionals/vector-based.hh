@@ -181,7 +181,7 @@ public:
    */
 
   VectorBasedFunctional(AssemblyGridViewType assembly_grid_view, const SourceSpaceType& source_spc)
-    : VectorStorage(new SourceVectorType(source_spc.mapper().size(), 0))
+    : VectorStorage(VectorStorage::make(source_spc.mapper().size(), 0))
     , BaseFunctionalType(source_spc, VectorStorage::access())
     , BaseWalkerType(assembly_grid_view)
   {

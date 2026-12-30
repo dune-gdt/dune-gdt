@@ -15,6 +15,8 @@
 #ifndef DUNE_GDT_DISCRETEFUNCTION_BOCHNER_HH
 #define DUNE_GDT_DISCRETEFUNCTION_BOCHNER_HH
 
+#include <memory>
+
 #include <dune/xt/common/memory.hh>
 #include <dune/xt/common/math.hh>
 #include <dune/xt/la/container/vector-array/list.hh>
@@ -76,8 +78,8 @@ public:
 
   explicit DiscreteBochnerFunction(const BochnerSpace<GV, r, rC, R>& bochner_space, const std::string nm = "")
     : bochner_space_(bochner_space)
-    , dof_vectors_(new XT::LA::ListVectorArray<V>(bochner_space_.spatial_space().mapper().size(),
-                                                  bochner_space_.temporal_space().mapper().size()))
+    , dof_vectors_(std::make_shared<XT::LA::ListVectorArray<V>>(bochner_space_.spatial_space().mapper().size(),
+                                                                bochner_space_.temporal_space().mapper().size()))
     , name_(nm.empty() ? "DiscreteBochnerFunction" : nm)
   {
   }

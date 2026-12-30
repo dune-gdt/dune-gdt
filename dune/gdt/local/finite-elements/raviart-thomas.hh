@@ -16,6 +16,7 @@
 #ifndef DUNE_GDT_LOCAL_FINITE_ELEMENTS_RAVIART_THOMAS_HH
 #define DUNE_GDT_LOCAL_FINITE_ELEMENTS_RAVIART_THOMAS_HH
 
+#include <memory>
 #include <sstream>
 
 #include <dune/geometry/quadraturerules.hh>
@@ -270,7 +271,7 @@ private:
     {
       // everything is a simplex in 1d
       using FE = RaviartThomasSimplexLocalFiniteElement<d, D, R>;
-      return std::make_unique<LocalFiniteElementWrapper<FE, D, d, R, d>>(order, new FE(geometry_type, order));
+      return std::make_unique<LocalFiniteElementWrapper<FE, D, d, R, d>>(order, geometry_type, order);
     }
   };
 
@@ -281,23 +282,23 @@ private:
     {
       if (geometry_type.isSimplex()) {
         using FE = RaviartThomasSimplexLocalFiniteElement<d, D, R>;
-        return std::make_unique<LocalFiniteElementWrapper<FE, D, d, R, d>>(order, new FE(geometry_type, order));
+        return std::make_unique<LocalFiniteElementWrapper<FE, D, d, R, d>>(order, geometry_type, order);
       } else if (geometry_type.isCube()) {
         if (order == 0) {
           using FE = RaviartThomasCubeLocalFiniteElement<D, R, d, 0>;
-          return std::make_unique<LocalFiniteElementWrapper<FE, D, d, R, d>>(0, new FE());
+          return std::make_unique<LocalFiniteElementWrapper<FE, D, d, R, d>>(0);
         } else if (order == 1) {
           using FE = RaviartThomasCubeLocalFiniteElement<D, R, d, 1>;
-          return std::make_unique<LocalFiniteElementWrapper<FE, D, d, R, d>>(1, new FE());
+          return std::make_unique<LocalFiniteElementWrapper<FE, D, d, R, d>>(1);
         } else if (order == 2) {
           using FE = RaviartThomasCubeLocalFiniteElement<D, R, d, 2>;
-          return std::make_unique<LocalFiniteElementWrapper<FE, D, d, R, d>>(2, new FE());
+          return std::make_unique<LocalFiniteElementWrapper<FE, D, d, R, d>>(2);
         } else if (order == 3) {
           using FE = RaviartThomasCubeLocalFiniteElement<D, R, d, 3>;
-          return std::make_unique<LocalFiniteElementWrapper<FE, D, d, R, d>>(3, new FE());
+          return std::make_unique<LocalFiniteElementWrapper<FE, D, d, R, d>>(3);
         } else if (order == 4) {
           using FE = RaviartThomasCubeLocalFiniteElement<D, R, d, 4>;
-          return std::make_unique<LocalFiniteElementWrapper<FE, D, d, R, d>>(4, new FE());
+          return std::make_unique<LocalFiniteElementWrapper<FE, D, d, R, d>>(4);
         } else
           DUNE_THROW(Exceptions::finite_element_error,
                      "when creating a local Raviart-Thomas finite element: there is none available on cubes for order "
@@ -317,14 +318,14 @@ private:
     {
       if (geometry_type.isSimplex()) {
         using FE = RaviartThomasSimplexLocalFiniteElement<d, D, R>;
-        return std::make_unique<LocalFiniteElementWrapper<FE, D, d, R, d>>(order, new FE(geometry_type, order));
+        return std::make_unique<LocalFiniteElementWrapper<FE, D, d, R, d>>(order, geometry_type, order);
       } else if (geometry_type.isCube()) {
         if (order == 0) {
           using FE = RaviartThomasCubeLocalFiniteElement<D, R, d, 0>;
-          return std::make_unique<LocalFiniteElementWrapper<FE, D, d, R, d>>(0, new FE());
+          return std::make_unique<LocalFiniteElementWrapper<FE, D, d, R, d>>(0);
         } else if (order == 1) {
           using FE = RaviartThomasCubeLocalFiniteElement<D, R, d, 1>;
-          return std::make_unique<LocalFiniteElementWrapper<FE, D, d, R, d>>(1, new FE());
+          return std::make_unique<LocalFiniteElementWrapper<FE, D, d, R, d>>(1);
         } else
           DUNE_THROW(Exceptions::finite_element_error,
                      "when creating a local Raviart-Thomas finite element: there is none available on cubes for order "

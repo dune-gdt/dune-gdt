@@ -12,6 +12,7 @@
 
 #include <atomic>
 #include <cmath>
+#include <memory>
 
 #include <dune/xt/common/functional.hh>
 #include <dune/xt/la/container.hh>
@@ -324,11 +325,11 @@ protected:
     walker.walk(DXTC_TEST_CONFIG_GET("setup.use_tbb", true));
     // build residual operator (need pointers for residual_op to manage the memory)
     auto residual_op = std::make_unique<typename O::LincombOperatorType>(make_lincomb_operator<M>(space));
-    residual_op->add(lhs_op.release(), 1.);
+    residual_op->add(std::move(lhs_op), 1.);
     auto rhs_vector = std::make_unique<V>(std::move(rhs_func.vector()));
     auto constant_op =
         std::make_unique<ConstantOperator<GV, 1, 1, 1, 1, R, M>>(space.grid_view(), space, space, rhs_vector.release());
-    residual_op->add(constant_op.release(), -1);
+    residual_op->add(std::move(constant_op), -1);
     return residual_op;
   } // ... make_residual_operator(...)
 

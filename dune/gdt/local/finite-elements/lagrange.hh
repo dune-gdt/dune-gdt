@@ -53,7 +53,7 @@ class LocalZeroOrderLagrangeFiniteElement
 
 public:
   explicit LocalZeroOrderLagrangeFiniteElement(const GeometryType& geometry_type)
-    : Storage(new Wrapper(0, geometry_type))
+    : Storage(Storage::make(0, geometry_type))
     , BaseType(0,
                Storage::access().basis().copy(),
                Storage::access().coefficients().copy(),
@@ -107,8 +107,7 @@ private:
                     "geometry_type = " << geometry_type << "\nd = " << d);
       // special case
       if (order == 0)
-        return std::unique_ptr<LocalFiniteElementInterface<D, d, R, 1>>(
-            new LocalZeroOrderLagrangeFiniteElement<D, d, R>(geometry_type));
+        return std::make_unique<LocalZeroOrderLagrangeFiniteElement<D, d, R>>(geometry_type);
       // checks
       if constexpr (d == 1)
         DUNE_THROW_IF(order > 18, Exceptions::finite_element_error, order_error(geometry_type, order));
@@ -143,9 +142,9 @@ private:
       } else
         DUNE_THROW(Exceptions::finite_element_error, geometry_error(geometry_type, order));
       // the actual finite element
-      return std::unique_ptr<LocalFiniteElementInterface<D, d, R, 1>>(
-          new LocalFiniteElementWrapper<LagrangeLocalFiniteElement<EquidistantPointSet, d, D, R>, D, d, R, 1>(
-              order, geometry_type, order));
+      return std::make_unique<
+          LocalFiniteElementWrapper<LagrangeLocalFiniteElement<EquidistantPointSet, d, D, R>, D, d, R, 1>>(
+          order, geometry_type, order);
     }
   }; // helper<...>
 
