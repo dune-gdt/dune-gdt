@@ -291,6 +291,43 @@ struct GridWalkerTest : public ::testing::Test
     walker->walk();
     EXPECT_EQ(gv.size(0), num_elements_applied);
   }
+
+  // Appends an element and an intersection lambda with the given filters and checks how often each of them is applied.
+  template <class... Filters>
+  void
+  check_append_lambdas(const size_t expected_elements, const size_t expected_intersections, const Filters&... filters)
+  {
+    Walker<GridLayerType> walker(grid_prv.grid().leafGridView());
+    size_t num_elements = 0;
+    size_t num_intersections = 0;
+    walker.append(
+        do_nothing,
+        [&num_elements](const EntityType&) { ++num_elements; },
+        [&num_intersections](const IntersectionType&, const EntityType&, const EntityType&) { ++num_intersections; },
+        do_nothing,
+        filters...);
+    walker.walk();
+    EXPECT_EQ(expected_elements, num_elements);
+    EXPECT_EQ(expected_intersections, num_intersections);
+  }
+
+  void check_append_element_and_intersection_lambdas()
+  {
+    const auto gv = grid_prv.grid().leafGridView();
+    const size_t num_elements = gv.size(0);
+    const size_t num_intersections = 2 * griddim * num_elements; // only for cube grids
+    const size_t num_boundary_intersections = num_intersections / level;
+    const function<bool(const GridLayerType&, const EntityType&)> is_first_element =
+        [](const auto& grid_view, const auto& element) { return grid_view.indexSet().index(element) == 0; };
+    const function<bool(const GridLayerType&, const IntersectionType&)> is_on_boundary =
+        [](const auto&, const auto& intersection) { return intersection.boundary(); };
+    const ApplyOn::GenericFilteredElements<GridLayerType> on_first_element(is_first_element);
+    const ApplyOn::BoundaryIntersections<GridLayerType> on_boundary;
+    check_append_lambdas(num_elements, num_intersections);
+    check_append_lambdas(1, num_intersections, on_first_element);
+    check_append_lambdas(1, num_boundary_intersections, on_first_element, on_boundary);
+    check_append_lambdas(1, num_boundary_intersections, is_first_element, is_on_boundary);
+  }
 };
 
 TYPED_TEST_SUITE(GridWalkerTest, GridDims);
@@ -319,6 +356,10 @@ TYPED_TEST(GridWalkerTest, append_throws)
 TYPED_TEST(GridWalkerTest, append_to_itself)
 {
   this->check_append_to_itself();
+}
+TYPED_TEST(GridWalkerTest, append_element_and_intersection_lambdas)
+{
+  this->check_append_element_and_intersection_lambdas();
 }
 
 GTEST_TEST(MinMaxCoordinateFunctor, works_for_negative_coordinates)
