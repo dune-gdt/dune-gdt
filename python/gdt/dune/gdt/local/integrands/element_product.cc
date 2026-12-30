@@ -58,7 +58,7 @@ public:
     const auto ClassName = XT::Common::to_camel_case(class_name);
     bound_type c(m, ClassName.c_str(), ClassName.c_str());
     c.def(py::init([](const XT::Functions::GridFunctionInterface<E, r, r, F>& weight,
-                      const std::string logging_prefix) { return std::make_unique<type>(weight, logging_prefix); }),
+                      const std::string& logging_prefix) { return std::make_unique<type>(weight, logging_prefix); }),
           "weight"_a,
           "logging_prefix"_a = "");
 

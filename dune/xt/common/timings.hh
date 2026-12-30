@@ -53,7 +53,7 @@ Timings& timings();
 struct TimingData
 {
 private:
-  std::shared_ptr<boost::timer::cpu_timer> timer_;
+  std::shared_ptr<boost::timer::cpu_timer> timer_ = std::make_shared<boost::timer::cpu_timer>();
 
 public:
   std::string name;

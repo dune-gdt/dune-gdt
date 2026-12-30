@@ -34,15 +34,13 @@
 #include <dune/xt/common/disable_warnings.hh>
 #include <boost/format.hpp>
 #include <dune/xt/common/reenable_warnings.hh>
-#include <memory>
 #include <utility>
 
 namespace Dune::XT::Common {
 
 
 TimingData::TimingData(std::string _name)
-  : timer_(std::make_shared<boost::timer::cpu_timer>())
-  , name(std::move(_name))
+  : name(std::move(_name))
 {
   timer_->start();
 }

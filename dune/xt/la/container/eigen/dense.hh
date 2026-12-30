@@ -370,19 +370,19 @@ public:
 private:
   using BaseType::backend_;
 
-  /// \brief Creates a map to newly allocated (uninitialized) memory, which is released along with the returned map.
+  /// \brief Creates a map to newly allocated memory, which is released along with the returned map.
   static std::shared_ptr<BackendType> make_owning_backend(const size_t size)
   {
     // an Eigen::Map does not own the memory it refers to
     struct OwningBackend
     {
       explicit OwningBackend(const size_t sz)
-        : data(std::make_unique_for_overwrite<ScalarType[]>(sz))
-        , map(data.get(), Common::numeric_cast<EIGEN_size_t>(sz))
+        : data(sz)
+        , map(data.data(), Common::numeric_cast<EIGEN_size_t>(sz))
       {
       }
 
-      std::unique_ptr<ScalarType[]> data;
+      std::vector<ScalarType> data;
       BackendType map;
     };
 

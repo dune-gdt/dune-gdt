@@ -9,6 +9,7 @@
 
 #include <dune/xt/test/main.hxx> // <- has to come first, includes the config.h!
 
+#include <array>
 #include <memory>
 
 #include <dune/xt/la/container/eigen/dense.hh>
@@ -27,9 +28,9 @@ GTEST_TEST(EigenMappedDenseVector, copy_owns_its_memory)
 
 GTEST_TEST(EigenMappedDenseVector, wraps_existing_array_without_taking_ownership)
 {
-  double data[] = {1., 2., 3.};
+  std::array<double, 3> data{1., 2., 3.};
   {
-    VectorType vector(data, 3);
+    VectorType vector(data.data(), data.size());
     vector.set_entry(1, 5.);
   }
   EXPECT_DOUBLE_EQ(5., data[1]);
