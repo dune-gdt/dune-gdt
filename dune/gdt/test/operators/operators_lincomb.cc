@@ -13,6 +13,7 @@
 
 #include <dune/xt/test/main.hxx> // <- this one has to come first (includes the config.h)!
 
+#include <array>
 #include <memory>
 #include <type_traits>
 
@@ -173,6 +174,57 @@ GTEST_TEST(operators_lincomb, takes_ownership_of_operators_and_lincombs)
     const auto range_b = op_b.apply(source);
     for (size_t ii = 0; ii < n; ++ii)
       EXPECT_DOUBLE_EQ(6. * range_a.get_entry(ii) + 35. * range_b.get_entry(ii), range.get_entry(ii));
+  });
+}
+
+
+template <class LincombType>
+class DerivedLincombOperator : public LincombType
+{
+public:
+  explicit DerivedLincombOperator(LincombType&& lincomb)
+    : LincombType(std::move(lincomb))
+  {
+  }
+}; // class DerivedLincombOperator
+
+
+// Hands over inner lincombs of 2 * A + 3 * B as smart and as raw pointer, expects that these are decomposed.
+template <class InnerType, class OuterType, class OperatorType>
+static void check_adding_owned_derived_lincombs(OuterType outer, OperatorType& op_a, OperatorType& op_b)
+{
+  const auto make_inner = [&op_a, &op_b] {
+    auto inner = std::make_unique<InnerType>(make_lincomb_operator(op_a.source_space()));
+    inner->add(op_a, 2.);
+    inner->add(op_b, 3.);
+    return inner;
+  };
+  outer.add(make_inner(), 5.);
+  outer.add(make_inner().release(), 7.);
+  ASSERT_EQ(4u, outer.num_ops());
+  const std::array<double, 4> expected_coeffs{10., 15., 14., 21.};
+  for (size_t ii = 0; ii < 4; ++ii) {
+    EXPECT_DOUBLE_EQ(expected_coeffs[ii], outer.coeff(ii));
+    EXPECT_EQ(ii % 2 == 0 ? &op_a : &op_b, &outer.op(ii));
+  }
+} // ... check_adding_owned_derived_lincombs(...)
+
+
+GTEST_TEST(operators_lincomb, decomposes_owned_derived_lincombs)
+{
+  with_two_diagonal_operators([](const auto& space,
+                                 const auto /*n*/,
+                                 const auto& /*matrix_a*/,
+                                 const auto& /*matrix_b*/,
+                                 auto& op_a,
+                                 auto& op_b,
+                                 const auto& /*source*/) {
+    using LincombType = std::decay_t<decltype(make_lincomb_operator(space))>;
+    check_adding_owned_derived_lincombs<LincombType>(
+        make_const_lincomb_operator(space.grid_view(), space, space), op_a, op_b);
+    check_adding_owned_derived_lincombs<DerivedLincombOperator<LincombType>>(
+        make_const_lincomb_operator(space.grid_view(), space, space), op_a, op_b);
+    check_adding_owned_derived_lincombs<DerivedLincombOperator<LincombType>>(make_lincomb_operator(space), op_a, op_b);
   });
 }
 

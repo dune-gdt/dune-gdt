@@ -16,6 +16,7 @@
 #define DUNE_GDT_OPERATORS_LINCOMB_HH
 
 #include <memory>
+#include <type_traits>
 #include <vector>
 
 #include <dune/xt/common/memory.hh>
@@ -276,10 +277,14 @@ public:
     }
   } // ... add(...)
 
-  // we need this, otherwise add(std::unique_ptr<OperatorType>) would be used
-  void add(std::unique_ptr<ThisType> op, const FieldType& coeff = 1.)
+  /// \note Linear combinations (and derived classes) are decomposed, as in add(const ThisType&).
+  template <class Op>
+  void add(std::unique_ptr<Op> op, const FieldType& coeff = 1.)
   {
-    this->add(*op, coeff); // shares all operators owned by op, so op itself is not required any more
+    if constexpr (std::is_base_of_v<ThisType, Op>)
+      this->add(static_cast<const ThisType&>(*op), coeff); // shares all operators owned by op, so op is not required
+    else
+      this->add(std::unique_ptr<OperatorType>(std::move(op)), coeff);
   }
 
   /// \attention Takes ownership of op, do not delete it manually!
@@ -589,10 +594,16 @@ public:
     }
   } // ... add(...)
 
-  // we need this, otherwise add(std::unique_ptr<OperatorType>) would be used
-  void add(std::unique_ptr<ThisType> op, const FieldType& coeff = 1.)
+  /// \note Linear combinations (and derived classes) are decomposed, as in add(ThisType&).
+  template <class Op>
+  void add(std::unique_ptr<Op> op, const FieldType& coeff = 1.)
   {
-    this->add(*op, coeff); // shares all operators owned by op, so op itself is not required any more
+    if constexpr (std::is_base_of_v<ThisType, Op>)
+      this->add(static_cast<ThisType&>(*op), coeff); // shares all operators owned by op, so op is not required
+    else if constexpr (std::is_base_of_v<BaseType, Op>)
+      BaseType::add(std::move(op), coeff);
+    else
+      this->add(std::unique_ptr<OperatorType>(std::move(op)), coeff);
   }
 
   /// \attention Takes ownership of op, do not delete it manually!
