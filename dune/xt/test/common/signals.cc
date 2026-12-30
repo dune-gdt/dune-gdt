@@ -28,8 +28,8 @@ namespace {
 
 
 //! Set by the handler installed below, so that the test can tell whether it ran.
-volatile std::sig_atomic_t handler_invocations = 0;
-volatile std::sig_atomic_t last_signal = 0;
+volatile std::sig_atomic_t handler_invocations = 0; // NOSONAR(cpp:S5421): written by the handler
+volatile std::sig_atomic_t last_signal = 0; // NOSONAR(cpp:S5421): written by the handler
 
 void counting_handler(int signal)
 {

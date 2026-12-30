@@ -45,7 +45,7 @@
 
 // uncomment this for output
 // std::ostream& test_out = std::cout;
-std::ostream& test_out = DXTC_LOG.devnull();
+std::ostream& test_out = DXTC_LOG.devnull(); // NOSONAR(cpp:S5421): a writable stream
 
 using namespace Dune::XT::Common;
 using namespace Dune::XT::Common::FloatCmp;

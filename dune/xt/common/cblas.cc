@@ -262,10 +262,10 @@ void ztrsm(DXTC_CBLAS_ONLY const int layout,
            DXTC_CBLAS_ONLY const int diag,
            DXTC_CBLAS_ONLY const int m,
            DXTC_CBLAS_ONLY const int n,
-           DXTC_CBLAS_ONLY const void* alpha,
-           DXTC_CBLAS_ONLY const void* a,
+           DXTC_CBLAS_ONLY const void* alpha, // NOSONAR(cpp:S5008): CBLAS C ABI
+           DXTC_CBLAS_ONLY const void* a, // NOSONAR(cpp:S5008): CBLAS C ABI
            DXTC_CBLAS_ONLY const int lda,
-           DXTC_CBLAS_ONLY void* b,
+           DXTC_CBLAS_ONLY void* b, // NOSONAR(cpp:S5008): CBLAS C ABI
            DXTC_CBLAS_ONLY const int ldb)
 {
 #if HAVE_MKL
@@ -298,9 +298,9 @@ void ztrsv(DXTC_CBLAS_ONLY const int layout,
            DXTC_CBLAS_ONLY const int transa,
            DXTC_CBLAS_ONLY const int diag,
            DXTC_CBLAS_ONLY const int n,
-           DXTC_CBLAS_ONLY const void* a,
+           DXTC_CBLAS_ONLY const void* a, // NOSONAR(cpp:S5008): CBLAS C ABI
            DXTC_CBLAS_ONLY const int lda,
-           DXTC_CBLAS_ONLY void* x,
+           DXTC_CBLAS_ONLY void* x, // NOSONAR(cpp:S5008): CBLAS C ABI
            DXTC_CBLAS_ONLY const int incx)
 {
 #if HAVE_MKL

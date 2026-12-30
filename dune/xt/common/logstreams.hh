@@ -275,8 +275,8 @@ public:
 // These are inline (and not in an anonymous namespace) on purpose: every translation unit that
 // includes this header used to get its own dev_null, so two TUs handing out `std::ostream&` to
 // "the" null stream were handing out different objects, each with its own flush-on-destruction.
-inline int dev_null_logflag;
-inline EmptyLogStream dev_null(dev_null_logflag);
+inline int dev_null_logflag; // NOSONAR(cpp:S5421): bound to a non-const reference
+inline EmptyLogStream dev_null(dev_null_logflag); // NOSONAR(cpp:S5421): a writable stream
 
 
 } // namespace Dune::XT::Common
