@@ -347,8 +347,10 @@ public:
 
   ThisType& operator=(const BackendType& other)
   {
-    backend_ = make_owning_backend(other.size());
-    backend_->operator=(other);
+    // other may refer to our current memory, so only release it after copying
+    auto new_backend = make_owning_backend(other.size());
+    new_backend->operator=(other);
+    backend_ = std::move(new_backend);
     return *this;
   }
 
