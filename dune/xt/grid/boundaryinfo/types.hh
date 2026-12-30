@@ -20,14 +20,6 @@
 
 namespace Dune::XT::Grid {
 
-// We do not want to add a virtual destructor (to be able to use this as constexpr), so just silence the warning.
-#if (defined(BOOST_CLANG) && BOOST_CLANG) || (defined(BOOST_GCC) && BOOST_GCC)
-#  pragma GCC diagnostic push
-#  pragma GCC diagnostic ignored "-Wnon-virtual-dtor"
-#  pragma GCC diagnostic ignored "-Wdelete-non-virtual-dtor"
-#endif
-
-
 /// \brief Boundary type denoting an intersection that is not a boundary.
 class NoBoundary : public BoundaryType
 {
@@ -202,11 +194,6 @@ public:
     return new ImpermeableBoundary();
   }
 };
-
-
-#if (defined(BOOST_CLANG) && BOOST_CLANG) || (defined(BOOST_GCC) && BOOST_GCC)
-#  pragma GCC diagnostic pop
-#endif
 
 
 /// \brief Creates a new BoundaryType instance matching the given id string.

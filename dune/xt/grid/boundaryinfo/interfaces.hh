@@ -23,18 +23,22 @@
 
 namespace Dune::XT::Grid {
 
-// We do not want to add a virtual destructor (to be able to use this as constexpr), so just silence the warning.
-#if (defined(BOOST_CLANG) && BOOST_CLANG) || (defined(BOOST_GCC) && BOOST_GCC)
-#  pragma GCC diagnostic push
-#  pragma GCC diagnostic ignored "-Wnon-virtual-dtor"
-#  pragma GCC diagnostic ignored "-Wdelete-non-virtual-dtor"
-#endif
-
-
 /// \brief Interface for a boundary type, identified by a string id.
 class BoundaryType
 {
 public:
+  constexpr BoundaryType() = default;
+
+  constexpr BoundaryType(const BoundaryType&) = default;
+
+  constexpr BoundaryType(BoundaryType&&) noexcept = default;
+
+  constexpr virtual ~BoundaryType() = default;
+
+  constexpr BoundaryType& operator=(const BoundaryType&) = default;
+
+  constexpr BoundaryType& operator=(BoundaryType&&) noexcept = default;
+
   virtual std::string id() const = 0;
 
   virtual BoundaryType* copy() const = 0;
@@ -49,11 +53,6 @@ public:
     return !operator==(other);
   }
 }; // class BoundaryType
-
-
-#if (defined(BOOST_CLANG) && BOOST_CLANG) || (defined(BOOST_GCC) && BOOST_GCC)
-#  pragma GCC diagnostic pop
-#endif
 
 
 /// \brief Streams the id of a BoundaryType.

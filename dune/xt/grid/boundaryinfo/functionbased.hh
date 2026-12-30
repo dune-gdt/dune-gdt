@@ -27,14 +27,6 @@
 namespace Dune::XT::Grid {
 
 
-// We do not want to add a virtual destructor (to be able to use this as constexpr),
-// so just silence the warning.
-#if (defined(BOOST_CLANG) && BOOST_CLANG) || (defined(BOOST_GCC) && BOOST_GCC)
-#  pragma GCC diagnostic push
-#  pragma GCC diagnostic ignored "-Wnon-virtual-dtor"
-#  pragma GCC diagnostic ignored "-Wdelete-non-virtual-dtor"
-#endif
-
 /// \brief Boundary info that assigns boundary types based on registered grid functions evaluated at the boundary.
 template <class I>
 class FunctionBasedBoundaryInfo : public BoundaryInfo<I>
@@ -119,10 +111,6 @@ private:
                        std::unique_ptr<typename FunctionType::LocalFunctionType>>>
       function_boundarytype_localfunction_list_;
 }; // class FunctionBasedBoundaryInfo
-
-#if (defined(BOOST_CLANG) && BOOST_CLANG) || (defined(BOOST_GCC) && BOOST_GCC)
-#  pragma GCC diagnostic pop
-#endif
 
 
 } // namespace Dune::XT::Grid
