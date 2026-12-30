@@ -283,7 +283,7 @@ public:
                                   const size_t num_mutexes = 1)
     : BaseType(num_mutexes)
   {
-    backend_ = std::make_shared<BackendType>(new ScalarType[ss], Common::numeric_cast<EIGEN_size_t>(ss));
+    backend_ = make_owning_backend(ss);
     backend_->setOnes();
     backend_->operator*=(value);
   }
@@ -291,8 +291,7 @@ public:
   explicit EigenMappedDenseVector(const std::vector<ScalarType>& other, const size_t num_mutexes = 1)
     : BaseType(num_mutexes)
   {
-    backend_ =
-        std::make_shared<BackendType>(new ScalarType[other.size()], Common::numeric_cast<EIGEN_size_t>(other.size()));
+    backend_ = make_owning_backend(other.size());
     for (size_t ii = 0; ii < other.size(); ++ii)
       (*backend_)[ii] = other[ii];
   }
@@ -300,8 +299,7 @@ public:
   explicit EigenMappedDenseVector(const std::initializer_list<ScalarType>& other, const size_t num_mutexes = 1)
     : BaseType(num_mutexes)
   {
-    backend_ =
-        std::make_shared<BackendType>(new ScalarType[other.size()], Common::numeric_cast<EIGEN_size_t>(other.size()));
+    backend_ = make_owning_backend(other.size());
     size_t ii = 0;
     for (auto element : other)
       (*backend_)[ii++] = element;
@@ -310,8 +308,7 @@ public:
   EigenMappedDenseVector(const ThisType& other)
     : BaseType(other)
   {
-    backend_ =
-        std::make_shared<BackendType>(new ScalarType[other.size()], Common::numeric_cast<EIGEN_size_t>(other.size()));
+    backend_ = make_owning_backend(other.size());
     backend_->operator=(other.backend());
   }
 
@@ -321,8 +318,7 @@ public:
                                   const size_t num_mutexes = 1)
     : BaseType(num_mutexes)
   {
-    backend_ =
-        std::make_shared<BackendType>(new ScalarType[other.size()], Common::numeric_cast<EIGEN_size_t>(other.size()));
+    backend_ = make_owning_backend(other.size());
     backend_->operator=(other);
   }
 
@@ -351,7 +347,7 @@ public:
 
   ThisType& operator=(const BackendType& other)
   {
-    backend_ = std::make_shared<BackendType>(new ScalarType[other.size()], other.size());
+    backend_ = make_owning_backend(other.size());
     backend_->operator=(other);
     return *this;
   }
@@ -371,6 +367,26 @@ public:
 
 private:
   using BaseType::backend_;
+
+  /// \brief Creates a map to newly allocated (uninitialized) memory, which is released along with the returned map.
+  static std::shared_ptr<BackendType> make_owning_backend(const size_t size)
+  {
+    // an Eigen::Map does not own the memory it refers to
+    struct OwningBackend
+    {
+      explicit OwningBackend(const size_t sz)
+        : data(std::make_unique_for_overwrite<ScalarType[]>(sz))
+        , map(data.get(), Common::numeric_cast<EIGEN_size_t>(sz))
+      {
+      }
+
+      std::unique_ptr<ScalarType[]> data;
+      BackendType map;
+    };
+
+    auto owner = std::make_shared<OwningBackend>(size);
+    return std::shared_ptr<BackendType>(owner, &owner->map);
+  } // ... make_owning_backend(...)
 
   friend class VectorInterface<internal::EigenMappedDenseVectorTraits<ScalarType>, ScalarType>;
   friend class EigenBaseVector<internal::EigenMappedDenseVectorTraits<ScalarType>, ScalarType>;
