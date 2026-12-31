@@ -40,6 +40,13 @@ GTEST_TEST(Typename, Unknowns)
   EXPECT_NE(Typename<Dune::Exception>::value(), string());
 }
 
+GTEST_TEST(Typename, demangle_typename)
+{
+  EXPECT_EQ(demangle_typename(typeid(Dune::Exception).name()), "Dune::Exception");
+  // names which cannot be demangled are returned as they are
+  EXPECT_EQ(demangle_typename("not a mangled name"), "not a mangled name");
+}
+
 GTEST_TEST(Typename, Extended)
 {
   EXPECT_EQ(Typename<Dune::MPIHelper>::value(), string("Dune::MPIHelper"));

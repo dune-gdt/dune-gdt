@@ -111,6 +111,33 @@ GTEST_TEST(operators_lincomb, apply_and_jacobian_are_the_linear_combination)
 }
 
 
+GTEST_TEST(operators_lincomb, const_lincomb_on_a_single_space)
+{
+  with_two_diagonal_operators([](const auto& space,
+                                 const auto n,
+                                 const auto& /*matrix_a*/,
+                                 const auto& /*matrix_b*/,
+                                 const auto& op_a,
+                                 const auto& op_b,
+                                 const auto& source) {
+    const auto check = [&](auto lincomb) {
+      EXPECT_EQ(&space, &lincomb.source_space());
+      EXPECT_EQ(&space, &lincomb.range_space());
+      lincomb.add(op_a, 2.);
+      lincomb.add(op_b, 3.);
+      const auto range = lincomb.apply(source);
+      const auto range_a = op_a.apply(source);
+      const auto range_b = op_b.apply(source);
+      ASSERT_EQ(n, range.size());
+      for (size_t ii = 0; ii < n; ++ii)
+        EXPECT_DOUBLE_EQ(2. * range_a.get_entry(ii) + 3. * range_b.get_entry(ii), range.get_entry(ii));
+    };
+    check(make_const_lincomb_operator(space));
+    check(make_const_lincomb_operator<M>(space));
+  });
+}
+
+
 GTEST_TEST(operators_lincomb, operator_algebra_scaling_and_sum)
 {
   with_two_diagonal_operators([]([[maybe_unused]] const auto& space,

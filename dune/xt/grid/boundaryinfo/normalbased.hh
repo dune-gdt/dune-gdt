@@ -208,7 +208,7 @@ public:
     const auto two_norm = normal.two_norm();
     if (XT::Common::FloatCmp::eq(two_norm, 0., tol_))
       DUNE_THROW(InvalidStateException, "Given normal has norm 0 (up to tolerance '" << tol_ << "')!");
-    const auto normalized_normal = normal / two_norm;
+    const WorldType normalized_normal = normal / two_norm;
     LOG_(info) << "register_new_normal(normal=" << normal << ", boundary_type=" << *boundary_type << ")" << std::endl;
     for (const auto& normal_and_type_pair : normal_to_type_map_) {
       const auto& existing_normal = normal_and_type_pair.first;
@@ -216,7 +216,7 @@ public:
         DUNE_THROW(InvalidStateException, "Given normals are too close for given tolerance '" << tol_ << "'!");
     }
     LOG_(debug) << "  does not coincide with already registered normal, registering." << std::endl;
-    normal_to_type_map_.emplace(normal, std::move(boundary_type));
+    normal_to_type_map_.emplace(normalized_normal, std::move(boundary_type));
   } // ... void register_new_normal(...)
 
   const BoundaryType& type(const IntersectionType& intersection) const final
