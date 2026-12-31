@@ -105,15 +105,16 @@ struct RealQrEigenSolver
         // A[jj][jj].
         // If the eigenvalues are complex, we just use the eigenvalues of the symmetric matrix [a c; c d].
         // TODO: Use an appropiate shifting strategy if eigenvalues are complex
-        // The eigenvalues are (a+d)/2 +- sqrt((a+d)^2/4 - (ad-bc))
+        // The eigenvalues are (a+d)/2 +- sqrt((a-d)^2/4 + bc). Do not use the equivalent (a+d)^2/4 - (ad-bc) under the
+        // root: if a and d are nearly equal, bc is lost to cancellation, the shift becomes d and the iteration stalls.
         auto a = A[jj - 1][jj - 1];
         auto b = A[jj - 1][jj];
         auto c = A[jj][jj - 1];
         auto d = A[jj][jj];
-        auto inside_root = (a + d) * (a + d) / 4. - (a * d - b * c);
+        auto inside_root = (a - d) * (a - d) / 4. + b * c;
         if (inside_root < 0.) {
           b = c;
-          inside_root = (a + d) * (a + d) / 4. - (a * d - b * c);
+          inside_root = (a - d) * (a - d) / 4. + b * c;
         }
         auto eigval1 = (a + d) / 2. + std::sqrt(inside_root);
         auto eigval2 = (a + d) / 2. - std::sqrt(inside_root);

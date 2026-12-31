@@ -19,7 +19,7 @@ so this automatically covers whichever combination a given build actually bound.
 
 import numpy as np
 import pytest
-from hypothesis import given, settings
+from hypothesis import example, given, settings
 from hypothesis import strategies as st
 
 from dune.xt.test.hypothesis_strategies import (
@@ -30,6 +30,9 @@ from dune.xt.test.hypothesis_strategies import (
 scipy_linalg = pytest.importorskip("scipy.linalg")
 
 MATRIX_CLASSES = list(discover_eigen_solver_types())
+
+# Nearly equal eigenvalues, for which "shifted_qr" used to throw since it did not converge (#528).
+NEARLY_EQUAL_EIGENVALUES = np.array([[2.0, 1e-10], [1e-10, 2.0]])
 
 
 @st.composite
@@ -143,6 +146,7 @@ def real_matrix_as_numpy(mat):
 class TestEigenSolverAgainstScipy:
     @settings(deadline=None)
     @given(arr=spd_matrices())
+    @example(arr=NEARLY_EQUAL_EIGENVALUES)
     def test_eigenvalues_match_scipy(self, cls, arr):
         mat = make_matrix(cls, arr)
         solver = make_eigenvalues_only_solver(eigen_solver_for(cls), mat)
@@ -188,6 +192,7 @@ class TestEigenSolverAgainstScipy:
 
     @settings(deadline=None)
     @given(arr=spd_matrices())
+    @example(arr=NEARLY_EQUAL_EIGENVALUES)
     def test_eigenvectors_satisfy_the_eigenrelation(self, cls, arr):
         # Enabling eigenvector computation + the eigendecomposition post-check drives the branches
         # in base.hh that the eigenvalues-only property test skips. A*V == V*diag(lambda) is
