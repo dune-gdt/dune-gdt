@@ -15,6 +15,7 @@
 #ifndef DUNE_XT_LA_CONTAINER_VECTOR_ARRAY_LIST_HH
 #define DUNE_XT_LA_CONTAINER_VECTOR_ARRAY_LIST_HH
 
+#include <memory>
 #include <vector>
 
 #include <dune/xt/common/memory.hh>
@@ -106,7 +107,7 @@ public:
     notes_.reserve(resrv);
     pairs_.reserve(resrv);
     for (size_t ii = 0; ii < len_; ++ii) {
-      vectors_.emplace_back(new VectorType(dim_, 0.));
+      vectors_.emplace_back(std::make_shared<VectorType>(dim_, 0.));
       notes_.emplace_back();
       pairs_.emplace_back(vectors_, notes_, ii);
     }
@@ -123,7 +124,7 @@ public:
     pairs_.reserve(len_);
     vectors_.reserve(len_);
     for (auto&& storage_provider : other.vectors_)
-      vectors_.emplace_back(new VectorType(storage_provider.access()));
+      vectors_.emplace_back(std::make_shared<VectorType>(storage_provider.access()));
     for (size_t ii = 0; ii < len_; ++ii)
       pairs_.emplace_back(vectors_, notes_, ii);
   } // ListVectorArray(...)
@@ -170,7 +171,7 @@ public:
   // careful, makes a copy
   void append(const VectorType& vec, const Common::Parameter& note = {})
   {
-    vectors_.emplace_back(new VectorType(vec));
+    vectors_.emplace_back(std::make_shared<VectorType>(vec));
     notes_.emplace_back(note);
     pairs_.emplace_back(vectors_, notes_, len_);
     ++len_;

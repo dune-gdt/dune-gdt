@@ -67,7 +67,7 @@ struct RtSpace : public ::testing::Test
   void SetUp() override final
   {
     ASSERT_NE(grid_view(), nullptr);
-    space = std::shared_ptr<SpaceType>(new SpaceType(*grid_view(), p));
+    space = std::make_shared<SpaceType>(*grid_view(), p);
   }
 
   void TearDown() override final

@@ -83,7 +83,7 @@ public:
 
   LocalElementFunctionalAccumulator(ThisType&& other) noexcept = default;
 
-  BaseType* copy() override final
+  std::unique_ptr<BaseType> copy() final
   {
     return Propagator::copy_imp();
   }

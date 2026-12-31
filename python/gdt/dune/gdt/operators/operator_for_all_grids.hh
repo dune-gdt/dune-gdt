@@ -11,6 +11,8 @@
 #define PYTHON_DUNE_GDT_OPERATORS_OPERATOR_FOR_ALL_GRIDS_HH
 
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -72,7 +74,7 @@ public:
                 // NOTE: GDT::Operator stores the assembly grid view BY REFERENCE, so it must outlive
                 // the operator. grid.leaf_view() returns a temporary (-> dangling ref -> segfault on
                 // apply); use the source space's grid view instead (the space is kept alive below).
-                return new type(source_space.grid_view(), source_space, range_space, parallel);
+                return std::make_unique<type>(source_space.grid_view(), source_space, range_space, parallel);
               }),
           "grid"_a,
           "source_space"_a,
@@ -139,7 +141,7 @@ public:
             // NOTE: GDT::Operator stores the assembly grid view BY REFERENCE, so it must outlive
             // the operator. grid.leaf_view() returns a temporary (-> dangling ref -> segfault on
             // apply); use the source space's grid view instead (the space is kept alive below).
-            return new type(source_space.grid_view(), source_space, range_space, parallel);
+            return std::make_unique<type>(source_space.grid_view(), source_space, range_space, parallel);
           },
           "grid"_a,
           "source_space"_a,
@@ -160,7 +162,7 @@ public:
             // NOTE: GDT::Operator stores the assembly grid view BY REFERENCE, so it must outlive
             // the operator. grid.leaf_view() returns a temporary (-> dangling ref -> segfault on
             // apply); use the source space's grid view instead (the space is kept alive below).
-            return new type(source_space.grid_view(), source_space, range_space, parallel);
+            return std::make_unique<type>(source_space.grid_view(), source_space, range_space, parallel);
           },
           "grid"_a,
           "source_space"_a,

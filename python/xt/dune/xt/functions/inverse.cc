@@ -11,6 +11,7 @@
 
 #include "config.h"
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -73,14 +74,16 @@ public:
     m.def(
         "inverse",
         [](const GridFunctionInterface<E, r, rC>& grid_function, const int order, const std::string& name) {
-          return new type(grid_function, order, name);
+          return std::make_unique<type>(grid_function, order, name);
         },
         "grid_function"_a,
         "order"_a,
         "name"_a = "InverseGridFunction");
     m.def(
         "inverse",
-        [](GF grid_function, const int order, const std::string& name) { return new type(grid_function, order, name); },
+        [](GF grid_function, const int order, const std::string& name) {
+          return std::make_unique<type>(grid_function, order, name);
+        },
         "grid_function"_a,
         "order"_a,
         "name"_a = "InverseGridFunction");

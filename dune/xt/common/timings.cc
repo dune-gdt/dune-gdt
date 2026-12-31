@@ -40,8 +40,7 @@ namespace Dune::XT::Common {
 
 
 TimingData::TimingData(std::string _name)
-  : timer_(new boost::timer::cpu_timer)
-  , name(std::move(_name))
+  : name(std::move(_name))
 {
   timer_->start();
 }

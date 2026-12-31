@@ -16,6 +16,7 @@
 #ifndef DUNE_XT_GRID_INFORMATION_HH
 #define DUNE_XT_GRID_INFORMATION_HH
 
+#include <memory>
 #include <ostream>
 
 #include <boost/format.hpp>
@@ -134,9 +135,9 @@ struct Dimensions
       }
     } // ()
 
-    ElementFunctor<GridLayerType>* copy() override
+    std::unique_ptr<ElementFunctor<GridLayerType>> copy() override
     {
-      return new GridDimensionsFunctor(*this);
+      return std::make_unique<GridDimensionsFunctor>(*this);
     }
   };
 

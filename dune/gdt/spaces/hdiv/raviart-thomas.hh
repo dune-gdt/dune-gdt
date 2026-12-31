@@ -154,9 +154,9 @@ public:
 
   ThisType& operator=(ThisType&&) = delete;
 
-  BaseType* copy() const override final
+  std::unique_ptr<BaseType> copy() const final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   const GridViewType& grid_view() const override final

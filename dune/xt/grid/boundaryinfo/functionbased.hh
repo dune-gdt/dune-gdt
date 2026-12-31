@@ -13,6 +13,7 @@
 #ifndef DUNE_XT_GRID_BOUNDARYINFO_FUNCTIONBASED_HH
 #define DUNE_XT_GRID_BOUNDARYINFO_FUNCTIONBASED_HH
 
+#include <memory>
 #include <unordered_map>
 
 #include <dune/geometry/referenceelements.hh>
@@ -67,7 +68,7 @@ public:
   void register_new_function(const FunctionType& function, const BoundaryType& boundary_type)
   {
     auto fct_ptr = function.copy_as_grid_function();
-    auto bt_ptr = std::unique_ptr<BoundaryType>(boundary_type.copy());
+    auto bt_ptr = boundary_type.copy();
     auto local_fct_ptr = fct_ptr->local_function();
     function_boundarytype_localfunction_list_.push_back(
         {std::move(fct_ptr), std::move(bt_ptr), std::move(local_fct_ptr)});

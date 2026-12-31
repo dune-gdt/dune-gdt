@@ -81,7 +81,7 @@ void check_copy_taken_during_adaptation(const int order)
   // first cycle, a copy is taken before the original is done
   grid.globalRefine(1);
   space->adapt();
-  const std::unique_ptr<std::remove_pointer_t<decltype(space->copy())>> copy(space->copy());
+  const auto copy = space->copy();
   space->post_adapt();
   // second cycle, owned by the copy
   const auto old_size = copy->mapper().size();

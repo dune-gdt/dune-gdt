@@ -16,6 +16,7 @@
 #ifndef DUNE_XT_COMMON_LOGSTREAMS_HH
 #define DUNE_XT_COMMON_LOGSTREAMS_HH
 
+#include <memory>
 #include <ostream>
 #include <fstream>
 #include <sstream>
@@ -183,7 +184,7 @@ public:
   using PriorityType = SuspendableStrBuffer::PriorityType;
   static constexpr PriorityType default_suspend_priority = SuspendableStrBuffer::default_suspend_priority;
 
-  explicit LogStream(SuspendableStrBuffer*&& buffer)
+  explicit LogStream(std::unique_ptr<SuspendableStrBuffer> buffer)
     : StorageBaseType(std::move(buffer))
     , BaseType(&this->access())
   {

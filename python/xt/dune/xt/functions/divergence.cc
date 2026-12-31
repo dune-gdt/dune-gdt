@@ -11,6 +11,7 @@
 
 #include "config.h"
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -68,13 +69,13 @@ public:
     m.def(
         "divergence",
         [](const GridFunctionInterface<E, d>& grid_function, const std::string& name) {
-          return new type(grid_function, name);
+          return std::make_unique<type>(grid_function, name);
         },
         "grid_function"_a,
         "name"_a = "DivergenceGridFunction");
     m.def(
         "divergence",
-        [](GF grid_function, const std::string& name) { return new type(grid_function, name); },
+        [](GF grid_function, const std::string& name) { return std::make_unique<type>(grid_function, name); },
         "grid_function"_a,
         "name"_a = "DivergenceGridFunction");
 

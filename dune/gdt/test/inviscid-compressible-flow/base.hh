@@ -13,6 +13,7 @@
 #define DUNE_GDT_TEST_INVISCID_COMPRESSIBLE_FLOW_BASE_HH
 
 #include <cmath>
+#include <memory>
 
 #include <dune/xt/common/float_cmp.hh>
 #include <dune/xt/common/fvector.hh>
@@ -109,7 +110,7 @@ protected:
 
 public:
   explicit InviscidCompressibleFlowEulerTest(const std::string timestepping, const size_t num_refinements = 2)
-    : Problem(new InviscidCompressibleFlowEulerProblem<G>())
+    : Problem(Problem::make())
     , BaseType(
           this->access().T_end,
           timestepping,
@@ -190,10 +191,10 @@ protected:
     // for all non-periodic boundaries
     if (boundary_treatment == "impermeable_walls_by_direct_euler_treatment") {
       boundary_info = std::make_unique<XT::Grid::NormalBasedBoundaryInfo<XT::Grid::extract_intersection_t<GV>>>();
-      boundary_info->register_new_normal({-1}, new XT::Grid::ImpermeableBoundary());
-      boundary_info->register_new_normal({1}, new XT::Grid::ImpermeableBoundary());
+      boundary_info->register_new_normal({-1}, std::make_unique<XT::Grid::ImpermeableBoundary>());
+      boundary_info->register_new_normal({1}, std::make_unique<XT::Grid::ImpermeableBoundary>());
       const XT::Grid::ApplyOn::CustomBoundaryIntersections<GV> impermeable_wall_filter(
-          *boundary_info, new XT::Grid::ImpermeableBoundary());
+          *boundary_info, std::make_unique<XT::Grid::ImpermeableBoundary>());
       auto op = std::make_unique<AdvectionFvOperator<GV, m>>(space.grid_view(),
                                                              numerical_flux,
                                                              space,
@@ -214,10 +215,10 @@ protected:
       return op;
     } else if (boundary_treatment == "impermeable_walls_by_inviscid_mirror_treatment") {
       boundary_info = std::make_unique<XT::Grid::NormalBasedBoundaryInfo<XT::Grid::extract_intersection_t<GV>>>();
-      boundary_info->register_new_normal({-1}, new XT::Grid::ImpermeableBoundary());
-      boundary_info->register_new_normal({1}, new XT::Grid::ImpermeableBoundary());
+      boundary_info->register_new_normal({-1}, std::make_unique<XT::Grid::ImpermeableBoundary>());
+      boundary_info->register_new_normal({1}, std::make_unique<XT::Grid::ImpermeableBoundary>());
       const XT::Grid::ApplyOn::CustomBoundaryIntersections<GV> impermeable_wall_filter(
-          *boundary_info, new XT::Grid::ImpermeableBoundary());
+          *boundary_info, std::make_unique<XT::Grid::ImpermeableBoundary>());
       auto op = std::make_unique<AdvectionFvOperator<GV, m>>(space.grid_view(),
                                                              numerical_flux,
                                                              space,
@@ -244,27 +245,26 @@ protected:
           impermeable_wall_filter);
       return op;
     } else if (boundary_treatment == "inflow_from_the_left_by_heuristic_euler_treatment_impermeable_wall_right") {
-      periodic_density_variation_ =
-          std::unique_ptr<XT::Functions::GenericFunction<d, m>>(new XT::Functions::GenericFunction<d, m>(
-              /*order=*/0,
-              [&euler_tools](const auto& /*xx*/, const auto& param) {
-                const auto t = param.get("_t").at(0);
-                return euler_tools.conservative(/*density=*/1. + 0.5 * std::sin(2. * M_PI * (t - 0.25)),
-                                                /*velocity=*/0.25 + 0.25 * std::sin(2. * M_PI * (t - 0.25)),
-                                                /*pressure=*/0.4);
-              },
-              /*name=*/"periodic_density_variation",
-              /*parameter_type=*/{"_t", 1}));
+      periodic_density_variation_ = std::make_unique<XT::Functions::GenericFunction<d, m>>(
+          /*order=*/0,
+          [&euler_tools](const auto& /*xx*/, const auto& param) {
+            const auto t = param.get("_t").at(0);
+            return euler_tools.conservative(/*density=*/1. + 0.5 * std::sin(2. * M_PI * (t - 0.25)),
+                                            /*velocity=*/0.25 + 0.25 * std::sin(2. * M_PI * (t - 0.25)),
+                                            /*pressure=*/0.4);
+          },
+          /*name=*/"periodic_density_variation",
+          /*parameter_type=*/XT::Common::ParameterType{"_t", 1});
       local_periodic_density_variation_ =
           XT::Functions::make_grid_function<E>(*periodic_density_variation_).local_function();
       // inflow/outflow left, impermeable wall right
       boundary_info = std::make_unique<XT::Grid::NormalBasedBoundaryInfo<XT::Grid::extract_intersection_t<GV>>>();
-      boundary_info->register_new_normal({-1}, new XT::Grid::InflowOutflowBoundary());
-      boundary_info->register_new_normal({1}, new XT::Grid::ImpermeableBoundary());
+      boundary_info->register_new_normal({-1}, std::make_unique<XT::Grid::InflowOutflowBoundary>());
+      boundary_info->register_new_normal({1}, std::make_unique<XT::Grid::ImpermeableBoundary>());
       const XT::Grid::ApplyOn::CustomBoundaryIntersections<GV> impermeable_wall_filter(
-          *boundary_info, new XT::Grid::ImpermeableBoundary());
+          *boundary_info, std::make_unique<XT::Grid::ImpermeableBoundary>());
       const XT::Grid::ApplyOn::CustomBoundaryIntersections<GV> inflow_outflow_filter(
-          *boundary_info, new XT::Grid::InflowOutflowBoundary());
+          *boundary_info, std::make_unique<XT::Grid::InflowOutflowBoundary>());
       auto op = std::make_unique<AdvectionFvOperator<GV, m>>(
           space.grid_view(),
           numerical_flux,

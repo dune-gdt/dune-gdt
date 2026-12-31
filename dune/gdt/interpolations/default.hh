@@ -16,6 +16,7 @@
 #ifndef DUNE_GDT_INTERPOLATIONS_DEFAULT_HH
 #define DUNE_GDT_INTERPOLATIONS_DEFAULT_HH
 
+#include <memory>
 #include <vector>
 
 #include <dune/grid/common/rangegenerators.hh>
@@ -78,9 +79,9 @@ public:
 
   DefaultInterpolationElementFunctor(ThisType&&) noexcept = default;
 
-  XT::Grid::ElementFunctor<IGV>* copy() override final
+  std::unique_ptr<XT::Grid::ElementFunctor<IGV>> copy() final
   {
-    return new DefaultInterpolationElementFunctor(*this);
+    return std::make_unique<DefaultInterpolationElementFunctor>(*this);
   }
 
   void apply_local(const E& element) override final

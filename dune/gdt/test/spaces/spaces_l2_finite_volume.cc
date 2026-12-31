@@ -45,7 +45,7 @@ struct FiniteVolumeSpace : public ::testing::Test
   void SetUp() override final
   {
     ASSERT_NE(grid_view(), nullptr);
-    space = std::shared_ptr<SpaceType>(new SpaceType(*grid_view()));
+    space = std::make_shared<SpaceType>(*grid_view());
   }
 
   void TearDown() override final

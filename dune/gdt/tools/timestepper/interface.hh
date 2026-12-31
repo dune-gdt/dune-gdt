@@ -18,6 +18,7 @@
 
 #include <cstdio>
 #include <iterator>
+#include <memory>
 #include <utility>
 
 #include <dune/xt/common/memory.hh>
@@ -91,7 +92,7 @@ private:
 protected:
   TimeStepperInterface(const RangeFieldType t_0, DiscreteFunctionType& initial_values)
     : CurrentSolutionStorageProviderType(initial_values)
-    , SolutionStorageProviderType(new DiscreteSolutionType())
+    , SolutionStorageProviderType(SolutionStorageProviderType::make())
     , t_(t_0)
     , u_n_(&CurrentSolutionStorageProviderType::access())
     , solution_(&SolutionStorageProviderType::access())

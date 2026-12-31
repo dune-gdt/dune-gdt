@@ -11,6 +11,7 @@
 
 #include <dune/xt/test/main.hxx>
 
+#include <memory>
 #include <vector>
 
 #include <dune/xt/common/algorithm.hh>
@@ -34,7 +35,7 @@ GTEST_TEST(MoveIfTest, All)
   const auto size = 6;
   Vec values;
   for (int i : value_range(size)) {
-    values.emplace_back(new Moveable(i * 2));
+    values.emplace_back(std::make_unique<Moveable>(i * 2));
   }
   Vec out;
   const auto half_size = size / 2;

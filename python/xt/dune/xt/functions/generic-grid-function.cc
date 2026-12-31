@@ -7,6 +7,7 @@
 
 #include "config.h"
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -61,7 +62,8 @@ public:
     bound_type c(m, ClassName.c_str(), Common::to_camel_case(class_id).c_str());
 
     c.def(py::init([](int order, typename type::GenericEvaluateFunctionType evaluate, const std::string& name) {
-            return new type(order, type::default_post_bind_function(), evaluate, Common::ParameterType{}, name);
+            return std::make_unique<type>(
+                order, type::default_post_bind_function(), evaluate, Common::ParameterType{}, name);
           }),
           "order"_a,
           "evaluate"_a,
@@ -70,7 +72,7 @@ public:
                       typename type::GenericPostBindFunctionType post_bind,
                       typename type::GenericEvaluateFunctionType evaluate,
                       const std::string& name) {
-            return new type(order, post_bind, evaluate, Common::ParameterType{}, name);
+            return std::make_unique<type>(order, post_bind, evaluate, Common::ParameterType{}, name);
           }),
           "order"_a,
           "post_bind"_a,
@@ -80,7 +82,7 @@ public:
                       typename type::GenericEvaluateFunctionType evaluate,
                       typename type::GenericJacobianFunctionType jacobian,
                       const std::string& name) {
-            return new type(
+            return std::make_unique<type>(
                 order, type::default_post_bind_function(), evaluate, Common::ParameterType{}, name, jacobian);
           }),
           "order"_a,
@@ -104,7 +106,8 @@ public:
              typename type::GenericEvaluateFunctionType evaluate,
              const Grid::bindings::Dimension<r>& /*dim_range*/,
              const std::string& name) {
-            return new type(order, type::default_post_bind_function(), evaluate, Common::ParameterType{}, name);
+            return std::make_unique<type>(
+                order, type::default_post_bind_function(), evaluate, Common::ParameterType{}, name);
           },
           "grid"_a,
           "order"_a,
@@ -118,7 +121,9 @@ public:
              typename type::GenericPostBindFunctionType post_bind,
              typename type::GenericEvaluateFunctionType evaluate,
              const Grid::bindings::Dimension<r>& /*dim_range*/,
-             const std::string& name) { return new type(order, post_bind, evaluate, Common::ParameterType{}, name); },
+             const std::string& name) {
+            return std::make_unique<type>(order, post_bind, evaluate, Common::ParameterType{}, name);
+          },
           "grid"_a,
           "order"_a,
           "post_bind"_a,
@@ -133,7 +138,7 @@ public:
              typename type::GenericJacobianFunctionType jacobian,
              const Grid::bindings::Dimension<r>& /*dim_range*/,
              const std::string& name) {
-            return new type(
+            return std::make_unique<type>(
                 order, type::default_post_bind_function(), evaluate, Common::ParameterType{}, name, jacobian);
           },
           "grid"_a,
@@ -156,7 +161,8 @@ public:
              typename type::GenericEvaluateFunctionType evaluate,
              const std::pair<Grid::bindings::Dimension<r>, Grid::bindings::Dimension<rC>>& /*dim_range*/,
              const std::string& name) {
-            return new type(order, type::default_post_bind_function(), evaluate, Common::ParameterType{}, name);
+            return std::make_unique<type>(
+                order, type::default_post_bind_function(), evaluate, Common::ParameterType{}, name);
           },
           "grid"_a,
           "order"_a,
@@ -170,7 +176,9 @@ public:
              typename type::GenericPostBindFunctionType post_bind,
              typename type::GenericEvaluateFunctionType evaluate,
              const std::pair<Grid::bindings::Dimension<r>, Grid::bindings::Dimension<rC>>& /*dim_range*/,
-             const std::string& name) { return new type(order, post_bind, evaluate, Common::ParameterType{}, name); },
+             const std::string& name) {
+            return std::make_unique<type>(order, post_bind, evaluate, Common::ParameterType{}, name);
+          },
           "grid"_a,
           "order"_a,
           "post_bind"_a,
@@ -185,7 +193,7 @@ public:
              typename type::GenericJacobianFunctionType jacobian,
              const std::pair<Grid::bindings::Dimension<r>, Grid::bindings::Dimension<rC>>& /*dim_range*/,
              const std::string& name) {
-            return new type(
+            return std::make_unique<type>(
                 order, type::default_post_bind_function(), evaluate, Common::ParameterType{}, name, jacobian);
           },
           "grid"_a,

@@ -9,6 +9,8 @@
 
 #include "config.h"
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -54,7 +56,7 @@ public:
     const auto ClassName = XT::Common::to_camel_case(class_name);
     bound_type c(m, ClassName.c_str(), ClassName.c_str());
     c.def(py::init([](const SpatialSpaceType& spatial_space, const std::vector<double>& time_points) {
-            return new type(spatial_space, time_points);
+            return std::make_unique<type>(spatial_space, time_points);
           }),
           "spatial_space"_a,
           "time_points"_a,
@@ -69,7 +71,7 @@ public:
     m.def(
         XT::Common::to_camel_case(space_type_name).c_str(),
         [](const SpatialSpaceType& spatial_space, const std::vector<double>& time_points) {
-          return new type(spatial_space, time_points);
+          return std::make_unique<type>(spatial_space, time_points);
         },
         "spatial_space"_a,
         "time_points"_a,

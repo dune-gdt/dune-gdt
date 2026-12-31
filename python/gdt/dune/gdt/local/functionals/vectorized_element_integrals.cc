@@ -9,6 +9,8 @@
 
 #include "config.h"
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/functional.h>
 #include <pybind11/numpy.h>
@@ -96,7 +98,7 @@ public:
              const int integrand_order,
              XT::Grid::bindings::Dimension<1> /*dim_range*/,
              const XT::Common::ParameterType& integrand_parameters) {
-            return new ThisType(integrand, integrand_order, integrand_parameters);
+            return std::make_unique<ThisType>(integrand, integrand_order, integrand_parameters);
           },
           "grid"_a,
           "vectorized_unary_element_integrand"_a,
@@ -111,7 +113,7 @@ public:
              const int integrand_order,
              XT::Grid::bindings::Dimension<r> /*dim_range*/,
              const XT::Common::ParameterType& integrand_parameters) {
-            return new ThisType(integrand, integrand_order, integrand_parameters);
+            return std::make_unique<ThisType>(integrand, integrand_order, integrand_parameters);
           },
           "grid"_a,
           "vectorized_unary_element_integrand"_a,

@@ -100,9 +100,9 @@ public:
 
   ThisType& operator=(ThisType&&) = delete;
 
-  BaseType* copy() const override final
+  std::unique_ptr<SpaceInterface<GV, r, 1, R>> copy() const final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   SpaceType type() const override final

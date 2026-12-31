@@ -9,6 +9,8 @@
 
 #include "config.h"
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -62,12 +64,13 @@ public:
       class_name += "_" + XT::Common::Typename<F>::value(/*fail_wo_typeid=*/true);
     const auto ClassName = XT::Common::to_camel_case(class_name);
     bound_type c(m, ClassName.c_str(), ClassName.c_str());
-    c.def(py::init(
-              [](const double& symmetry_prefactor,
-                 const XT::Functions::GridFunctionInterface<E, d, d, F>& diffusion,
-                 const XT::Functions::GridFunctionInterface<E, d, d, F>& weight,
-                 const std::string& logging_prefix,
-                 const intersection_type&) { return new type(symmetry_prefactor, diffusion, weight, logging_prefix); }),
+    c.def(py::init([](const double& symmetry_prefactor,
+                      const XT::Functions::GridFunctionInterface<E, d, d, F>& diffusion,
+                      const XT::Functions::GridFunctionInterface<E, d, d, F>& weight,
+                      const std::string& logging_prefix,
+                      const intersection_type&) {
+            return std::make_unique<type>(symmetry_prefactor, diffusion, weight, logging_prefix);
+          }),
           "symmetry_prefactor"_a,
           "diffusion"_a,
           "weight"_a = F(1),
@@ -82,7 +85,9 @@ public:
            const XT::Functions::GridFunctionInterface<E, d, d, F>& diffusion,
            const XT::Functions::GridFunctionInterface<E, d, d, F>& weight,
            const std::string& logging_prefix,
-           const intersection_type&) { return new type(symmetry_prefactor, diffusion, weight, logging_prefix); },
+           const intersection_type&) {
+          return std::make_unique<type>(symmetry_prefactor, diffusion, weight, logging_prefix);
+        },
         "symmetry_prefactor"_a,
         "diffusion"_a,
         "weight"_a = F(1),

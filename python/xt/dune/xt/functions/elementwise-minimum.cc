@@ -11,6 +11,7 @@
 
 #include "config.h"
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -75,7 +76,7 @@ public:
     m.def(
         FactoryName.c_str(),
         [](GF grid_function, const int search_quadrature_order, const std::string& name) {
-          return new type(grid_function, search_quadrature_order, name);
+          return std::make_unique<type>(grid_function, search_quadrature_order, name);
         },
         "grid_function"_a,
         "search_quadrature_order"_a,
@@ -84,7 +85,7 @@ public:
         FactoryName.c_str(),
         [](const Functions::GridFunction<E, r, rC>& grid_function,
            const int search_quadrature_order,
-           const std::string& name) { return new type(grid_function, search_quadrature_order, name); },
+           const std::string& name) { return std::make_unique<type>(grid_function, search_quadrature_order, name); },
         "grid_function"_a,
         "search_quadrature_order"_a,
         "name"_a = "ElementwiseMinimumFunction");

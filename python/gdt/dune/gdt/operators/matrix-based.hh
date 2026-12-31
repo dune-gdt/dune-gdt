@@ -10,6 +10,8 @@
 #ifndef DUNE_GDT_PYTHON_OPERATORS_MATRIX_BASED_HH
 #define DUNE_GDT_PYTHON_OPERATORS_MATRIX_BASED_HH
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 
 #include <dune/xt/grid/type_traits.hh>
@@ -140,11 +142,12 @@ private:
              const MatrixTag&,
              const XT::LA::SparsityPatternDefault& pattern,
              const std::string& logging_prefix) {
-            return new type(grid.leaf_view(),
-                            source_space,
-                            range_space,
-                            new M(range_space.mapper().size(), source_space.mapper().size(), pattern),
-                            logging_prefix);
+            return std::make_unique<type>(
+                grid.leaf_view(),
+                source_space,
+                range_space,
+                std::make_unique<M>(range_space.mapper().size(), source_space.mapper().size(), pattern),
+                logging_prefix);
           },
           "grid"_a,
           "source_space"_a,
@@ -164,11 +167,12 @@ private:
                const XT::LA::SparsityPatternDefault& pattern,
                const MatrixTag&,
                const std::string& logging_prefix) {
-              return new type(grid.leaf_view(),
-                              source_space,
-                              range_space,
-                              new M(range_space.mapper().size(), source_space.mapper().size(), pattern),
-                              logging_prefix);
+              return std::make_unique<type>(
+                  grid.leaf_view(),
+                  source_space,
+                  range_space,
+                  std::make_unique<M>(range_space.mapper().size(), source_space.mapper().size(), pattern),
+                  logging_prefix);
             },
             "grid"_a,
             "source_space"_a,
@@ -186,14 +190,14 @@ private:
                const RS& range_space,
                const MatrixTag&,
                const std::string& logging_prefix) {
-              return new type(
-                  grid.leaf_view(),
-                  source_space,
-                  range_space,
-                  new M(range_space.mapper().size(),
-                        source_space.mapper().size(),
-                        make_element_and_intersection_sparsity_pattern(range_space, source_space, grid.leaf_view())),
-                  logging_prefix);
+              return std::make_unique<type>(grid.leaf_view(),
+                                            source_space,
+                                            range_space,
+                                            std::make_unique<M>(range_space.mapper().size(),
+                                                                source_space.mapper().size(),
+                                                                make_element_and_intersection_sparsity_pattern(
+                                                                    range_space, source_space, grid.leaf_view())),
+                                            logging_prefix);
             },
             "grid"_a,
             "source_space"_a,
@@ -219,11 +223,12 @@ private:
              const MatrixTag&,
              const XT::LA::SparsityPatternDefault& pattern,
              const std::string& logging_prefix) {
-            return new type(grid.coupling_view(),
-                            source_space,
-                            range_space,
-                            new M(range_space.mapper().size(), source_space.mapper().size(), pattern),
-                            logging_prefix);
+            return std::make_unique<type>(
+                grid.coupling_view(),
+                source_space,
+                range_space,
+                std::make_unique<M>(range_space.mapper().size(), source_space.mapper().size(), pattern),
+                logging_prefix);
           },
           "grid"_a,
           "source_space"_a,
@@ -242,11 +247,12 @@ private:
                const XT::LA::SparsityPatternDefault& pattern,
                const MatrixTag&,
                const std::string& logging_prefix) {
-              return new type(grid.coupling_view(),
-                              source_space,
-                              range_space,
-                              new M(range_space.mapper().size(), source_space.mapper().size(), pattern),
-                              logging_prefix);
+              return std::make_unique<type>(
+                  grid.coupling_view(),
+                  source_space,
+                  range_space,
+                  std::make_unique<M>(range_space.mapper().size(), source_space.mapper().size(), pattern),
+                  logging_prefix);
             },
             "grid"_a,
             "source_space"_a,
@@ -411,7 +417,7 @@ public:
     c.def(
         py::init(
             [](CGP& grid, const SS& source_space, const RS& range_space, M& matrix, const std::string& logging_prefix) {
-              return new type(grid.coupling_view(), source_space, range_space, matrix, logging_prefix);
+              return std::make_unique<type>(grid.coupling_view(), source_space, range_space, matrix, logging_prefix);
             }),
         "grid"_a,
         "source_space"_a,
@@ -444,14 +450,14 @@ public:
     //          py::keep_alive<1, 3>(),
     //          py::keep_alive<1, 4>());
     c.def(py::init([](CGP& grid, const SS& source_space, const RS& range_space, const std::string& logging_prefix) {
-            return new type(
-                grid.coupling_view(),
-                source_space,
-                range_space,
-                new M(range_space.mapper().size(),
-                      source_space.mapper().size(),
-                      make_element_and_intersection_sparsity_pattern(range_space, source_space, grid.coupling_view())),
-                logging_prefix);
+            return std::make_unique<type>(grid.coupling_view(),
+                                          source_space,
+                                          range_space,
+                                          std::make_unique<M>(range_space.mapper().size(),
+                                                              source_space.mapper().size(),
+                                                              make_element_and_intersection_sparsity_pattern(
+                                                                  range_space, source_space, grid.coupling_view())),
+                                          logging_prefix);
           }),
           "grid"_a,
           "source_space"_a,

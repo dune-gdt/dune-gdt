@@ -13,6 +13,8 @@
 #ifndef PYTHON_DUNE_XT_GRID_FILTERS_ELEMENT_HH
 #define PYTHON_DUNE_XT_GRID_FILTERS_ELEMENT_HH
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 
 #include <dune/xt/common/string.hh>
@@ -57,12 +59,14 @@ public:
 
   static void bind_leaf_factory(pybind11::module& m, const std::string& class_id)
   {
-    m.def(Common::to_camel_case(class_id).c_str(), [](const Grid::GridProvider<G>&) { return new type(); });
+    m.def(Common::to_camel_case(class_id).c_str(),
+          [](const Grid::GridProvider<G>&) { return std::make_unique<type>(); });
   } // ... bind_leaf_factory(...)
 
   static void bind_coupling_factory(pybind11::module& m, const std::string& class_id = "Walker")
   {
-    m.def(Common::to_camel_case(class_id).c_str(), [](const CouplingGridProvider<GV>&) { return new type(); });
+    m.def(Common::to_camel_case(class_id).c_str(),
+          [](const CouplingGridProvider<GV>&) { return std::make_unique<type>(); });
   }
 
 }; // class InitlessElementFilter

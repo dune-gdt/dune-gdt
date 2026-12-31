@@ -11,6 +11,7 @@
 
 #include "config.h"
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -83,7 +84,7 @@ public:
            const FieldVector<size_t, d>& num_elements,
            const std::vector<typename type::RangeType>& values,
            const std::string& name = "checkerboard") {
-          return new type(lower_left, upper_right, num_elements, values, name);
+          return std::make_unique<type>(lower_left, upper_right, num_elements, values, name);
         },
         "grid"_a,
         "lower_left"_a,

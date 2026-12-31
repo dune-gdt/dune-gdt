@@ -15,6 +15,8 @@
 #ifndef DUNE_GDT_LOCAL_FINITE_ELEMENTS_0D_HH
 #define DUNE_GDT_LOCAL_FINITE_ELEMENTS_0D_HH
 
+#include <memory>
+
 #include <dune/geometry/referenceelements.hh>
 
 #include "interfaces.hh"
@@ -50,9 +52,9 @@ public:
 
   Local0dFiniteElementBasis(const ThisType& other) = default;
 
-  BaseType* copy() const override final
+  std::unique_ptr<BaseType> copy() const final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   const GeometryType& geometry_type() const override final
@@ -119,9 +121,9 @@ public:
 
   Local0dFiniteElementInterpolation(const ThisType& other) = default;
 
-  BaseType* copy() const override final
+  std::unique_ptr<BaseType> copy() const final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   const GeometryType& geometry_type() const override final
@@ -173,9 +175,9 @@ public:
 
   Local0dFiniteElementCoefficients(const ThisType& other) = default;
 
-  BaseType* copy() const override final
+  std::unique_ptr<BaseType> copy() const final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   const GeometryType& geometry_type() const override final
@@ -220,9 +222,9 @@ class Local0dFiniteElement : public LocalFiniteElementDefault<D, 0, R, r>
 public:
   Local0dFiniteElement()
     : BaseType(0,
-               new Local0dFiniteElementBasis<D, R, r>(),
-               new Local0dFiniteElementCoefficients<D>(r),
-               new Local0dFiniteElementInterpolation<D, R, r>(),
+               std::make_unique<Local0dFiniteElementBasis<D, R, r>>(),
+               std::make_unique<Local0dFiniteElementCoefficients<D>>(r),
+               std::make_unique<Local0dFiniteElementInterpolation<D, R, r>>(),
                {ReferenceElements<D, 0>::simplex().position(0, 0)})
   {
   }

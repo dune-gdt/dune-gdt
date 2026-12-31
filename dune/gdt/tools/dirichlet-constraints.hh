@@ -17,6 +17,7 @@
 #ifndef DUNE_GDT_SPACES_TOOLS_DIRICHLET_CONSTRAINTS_HH
 #define DUNE_GDT_SPACES_TOOLS_DIRICHLET_CONSTRAINTS_HH
 
+#include <memory>
 #include <set>
 
 #include <dune/xt/common/numeric_cast.hh>
@@ -198,7 +199,7 @@ public:
     this->finalize_imp();
   }
 
-  BaseType* copy() override final
+  std::unique_ptr<BaseType> copy() final
   {
     return Propagator::copy_imp();
   }

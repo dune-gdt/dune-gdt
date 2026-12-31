@@ -9,6 +9,8 @@
 
 #include "config.h"
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -62,10 +64,10 @@ public:
     c.def(py::init([](const double& penalty,
                       const XT::Functions::GridFunctionInterface<E, d, d, F>& weight,
                       const std::string& logging_prefix) {
-            return new type(penalty,
-                            weight,
-                            GDT::LocalIPDGIntegrands::internal::default_intersection_diameter<I>(),
-                            logging_prefix);
+            return std::make_unique<type>(penalty,
+                                          weight,
+                                          GDT::LocalIPDGIntegrands::internal::default_intersection_diameter<I>(),
+                                          logging_prefix);
           }),
           "penalty"_a,
           "weight"_a,
@@ -78,7 +80,7 @@ public:
         [](const double& penalty,
            const XT::Functions::GridFunctionInterface<E, d, d, F>& weight,
            const std::string& logging_prefix) {
-          return new type(
+          return std::make_unique<type>(
               penalty, weight, GDT::LocalIPDGIntegrands::internal::default_intersection_diameter<I>(), logging_prefix);
         },
         "penalty"_a,

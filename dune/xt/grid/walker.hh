@@ -317,7 +317,8 @@ public:
                    const VoidFunctionType& finalize_func,
                    const ElementFilter<GV>& filter = ApplyOn::AllElements<GV>())
   {
-    return this->append(new GenericElementFunctor<GV>(prepare_func, apply_func, finalize_func), filter);
+    GenericElementFunctor<GV> functor(prepare_func, apply_func, finalize_func);
+    return this->append(functor, filter);
   }
 
   ThisType& append(const VoidFunctionType& prepare_func,
@@ -325,8 +326,8 @@ public:
                    const VoidFunctionType& finalize_func,
                    GenericElementFilterFunctionType filter)
   {
-    return this->append(new GenericElementFunctor<GV>(prepare_func, apply_func, finalize_func),
-                        ApplyOn::GenericFilteredElements<GV>(filter));
+    GenericElementFunctor<GV> functor(prepare_func, apply_func, finalize_func);
+    return this->append(functor, ApplyOn::GenericFilteredElements<GV>(filter));
   }
 
   /**
@@ -380,7 +381,8 @@ public:
                    const VoidFunctionType& finalize_func,
                    const IntersectionFilter<GV>& filter = ApplyOn::AllIntersections<GV>())
   {
-    return this->append(new GenericIntersectionFunctor<GV>(prepare_func, apply_func, finalize_func), filter);
+    GenericIntersectionFunctor<GV> functor(prepare_func, apply_func, finalize_func);
+    return this->append(functor, filter);
   }
 
   ThisType& append(const VoidFunctionType& prepare_func,
@@ -388,8 +390,8 @@ public:
                    const VoidFunctionType& finalize_func,
                    GenericIntersectionFilterFunctionType filter)
   {
-    return this->append(new GenericIntersectionFunctor<GV>(prepare_func, apply_func, finalize_func),
-                        ApplyOn::GenericFilteredIntersections<GV>(filter));
+    GenericIntersectionFunctor<GV> functor(prepare_func, apply_func, finalize_func);
+    return this->append(functor, ApplyOn::GenericFilteredIntersections<GV>(filter));
   }
 
   /**
@@ -469,10 +471,9 @@ public:
                    const ElementFilter<GV>& element_filter = ApplyOn::AllElements<GV>(),
                    const IntersectionFilter<GV>& intersection_filter = ApplyOn::AllIntersections<GV>())
   {
-    return this->append(new GenericElementAndIntersectionFunctor<GV>(
-                            prepare_func, element_apply_on, intersection_apply_on, finalize_func),
-                        intersection_filter,
-                        element_filter);
+    GenericElementAndIntersectionFunctor<GV> functor(
+        prepare_func, element_apply_on, intersection_apply_on, finalize_func);
+    return this->append(functor, intersection_filter, element_filter);
   }
 
   ThisType& append(const VoidFunctionType& prepare_func,
@@ -482,8 +483,9 @@ public:
                    GenericElementFilterFunctionType element_filter,
                    GenericIntersectionFilterFunctionType intersection_filter)
   {
-    return this->append(new GenericElementAndIntersectionFunctor<GV>(
-                            prepare_func, element_apply_on, intersection_apply_on, finalize_func),
+    GenericElementAndIntersectionFunctor<GV> functor(
+        prepare_func, element_apply_on, intersection_apply_on, finalize_func);
+    return this->append(functor,
                         ApplyOn::GenericFilteredIntersections<GV>(intersection_filter),
                         ApplyOn::GenericFilteredElements<GV>(element_filter));
   }
@@ -619,9 +621,9 @@ public:
     reinitialize_thread_storage();
   }
 
-  BaseType* copy() override
+  std::unique_ptr<BaseType> copy() override
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
 

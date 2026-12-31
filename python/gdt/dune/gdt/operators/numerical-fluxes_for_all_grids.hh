@@ -10,6 +10,8 @@
 #ifndef PYTHON_DUNE_GDT_OPERATORS_NUMERICAL_FLUXES_FOR_ALL_GRIDS_HH
 #define PYTHON_DUNE_GDT_OPERATORS_NUMERICAL_FLUXES_FOR_ALL_GRIDS_HH
 
+#include <memory>
+
 #include <pybind11/functional.h>
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
@@ -86,7 +88,9 @@ public:
 
     const auto ClassName = XT::Common::to_camel_case(class_id + "_" + grid_id);
     bound_type c(m, ClassName.c_str(), ClassName.c_str());
-    c.def(py::init([](const XIndependentFluxType& flux) { return new type(flux); }), "flux"_a, py::keep_alive<1, 2>());
+    c.def(py::init([](const XIndependentFluxType& flux) { return std::make_unique<type>(flux); }),
+          "flux"_a,
+          py::keep_alive<1, 2>());
 
     // NOTE: the factory is registered under class_id (snake_case) as-is -- __init__.py's dispatch
     // looks up this exact (grid-agnostic) attribute name on the submodule. The flux argument alone
@@ -97,7 +101,7 @@ public:
     // matching the pattern already used by e.g. Operator's "grid" factory argument.
     m.def(
         class_id.c_str(),
-        [](const GP& /*grid*/, const XIndependentFluxType& flux) { return new type(flux); },
+        [](const GP& /*grid*/, const XIndependentFluxType& flux) { return std::make_unique<type>(flux); },
         "grid"_a,
         "flux"_a,
         py::keep_alive<0, 2>());
@@ -129,7 +133,9 @@ public:
 
     const auto ClassName = XT::Common::to_camel_case(class_id + "_" + grid_id);
     bound_type c(m, ClassName.c_str(), ClassName.c_str());
-    c.def(py::init([](const XIndependentFluxType& flux, const double lambda) { return new type(flux, lambda); }),
+    c.def(py::init([](const XIndependentFluxType& flux, const double lambda) {
+            return std::make_unique<type>(flux, lambda);
+          }),
           "flux"_a,
           "lambda_"_a = 0.,
           py::keep_alive<1, 2>());
@@ -138,7 +144,7 @@ public:
     m.def(
         class_id.c_str(),
         [](const GP& /*grid*/, const XIndependentFluxType& flux, const double lambda) {
-          return new type(flux, lambda);
+          return std::make_unique<type>(flux, lambda);
         },
         "grid"_a,
         "flux"_a,

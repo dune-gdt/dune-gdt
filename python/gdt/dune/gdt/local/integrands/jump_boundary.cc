@@ -9,6 +9,8 @@
 
 #include "config.h"
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -57,9 +59,10 @@ public:
     bound_type c(m, ClassName.c_str(), ClassName.c_str());
     c.def(py::init([](const bool weighted_by_intersection_diameter, const std::string& logging_prefix) {
             if (weighted_by_intersection_diameter)
-              return new type(GDT::LocalIPDGIntegrands::internal::default_intersection_diameter<I>(), logging_prefix);
+              return std::make_unique<type>(GDT::LocalIPDGIntegrands::internal::default_intersection_diameter<I>(),
+                                            logging_prefix);
             else
-              return new type([](const auto&) { return 1.; }, logging_prefix);
+              return std::make_unique<type>([](const auto&) { return 1.; }, logging_prefix);
           }),
           "weighted_by_intersection_diameter"_a = true,
           "logging_prefix"_a = "");
@@ -74,9 +77,10 @@ public:
              const bool weighted_by_intersection_diameter,
              const std::string& logging_prefix) {
             if (weighted_by_intersection_diameter)
-              return new type(GDT::LocalIPDGIntegrands::internal::default_intersection_diameter<I>(), logging_prefix);
+              return std::make_unique<type>(GDT::LocalIPDGIntegrands::internal::default_intersection_diameter<I>(),
+                                            logging_prefix);
             else
-              return new type([](const auto&) { return 1.; }, logging_prefix);
+              return std::make_unique<type>([](const auto&) { return 1.; }, logging_prefix);
           },
           "grid"_a,
           "dim_range"_a = XT::Grid::bindings::Dimension<r>(),
@@ -90,9 +94,10 @@ public:
              const bool weighted_by_intersection_diameter,
              const std::string& logging_prefix) {
             if (weighted_by_intersection_diameter)
-              return new type(GDT::LocalIPDGIntegrands::internal::default_intersection_diameter<I>(), logging_prefix);
+              return std::make_unique<type>(GDT::LocalIPDGIntegrands::internal::default_intersection_diameter<I>(),
+                                            logging_prefix);
             else
-              return new type([](const auto&) { return 1.; }, logging_prefix);
+              return std::make_unique<type>([](const auto&) { return 1.; }, logging_prefix);
           },
           "grid"_a,
           "dim_range"_a,

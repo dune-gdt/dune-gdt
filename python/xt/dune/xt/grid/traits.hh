@@ -13,6 +13,8 @@
 #ifndef PYTHON_DUNE_XT_GRID_TRAITS_HH
 #define PYTHON_DUNE_XT_GRID_TRAITS_HH
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/cast.h>
 
@@ -80,12 +82,15 @@ public:
     class_name += "_" + macro_grid_id + "_" + micro_grid_id;
     const auto ClassName = XT::Common::to_camel_case(class_name);
     bound_type c(m, ClassName.c_str(), ClassName.c_str());
-    c.def(py::init(
-        [](XT::Grid::DD::Glued<MacroGridType, MicroGridType, XT::Grid::Layers::leaf>&) { return new type(); }));
+    c.def(py::init([](XT::Grid::DD::Glued<MacroGridType, MicroGridType, XT::Grid::Layers::leaf>&) {
+      return std::make_unique<type>();
+    }));
 
     // factory
     m.def(Common::to_camel_case(class_id).c_str(),
-          [](XT::Grid::DD::Glued<MacroGridType, MicroGridType, XT::Grid::Layers::leaf>&) { return new type(); });
+          [](XT::Grid::DD::Glued<MacroGridType, MicroGridType, XT::Grid::Layers::leaf>&) {
+            return std::make_unique<type>();
+          });
 
     return c;
   } // ... bind(...)

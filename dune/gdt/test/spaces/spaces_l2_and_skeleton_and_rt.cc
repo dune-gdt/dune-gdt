@@ -83,7 +83,7 @@ GTEST_TEST(spaces_l2_and_skeleton_and_rt, finite_volume_skeleton_space_copy_and_
   auto grid_view = grid.leaf_view();
   const auto space = make_finite_volume_skeleton_space(grid_view);
 
-  const std::unique_ptr<SpaceInterface<decltype(grid_view), 1, 1, double>> copied_space(space.copy());
+  const std::unique_ptr<SpaceInterface<decltype(grid_view), 1, 1, double>> copied_space = space.copy();
   EXPECT_EQ(space.mapper().size(), copied_space->mapper().size());
   EXPECT_EQ(SpaceType::finite_volume_skeleton, copied_space->type());
 

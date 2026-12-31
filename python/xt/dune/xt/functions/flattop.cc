@@ -7,6 +7,7 @@
 
 #include "config.h"
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -65,7 +66,9 @@ public:
            const typename type::DomainType& upper_right,
            const typename type::DomainType& boundary_layer,
            const typename type::RangeReturnType& value,
-           const std::string& name) { return new type(lower_left, upper_right, boundary_layer, value, name); },
+           const std::string& name) {
+          return std::make_unique<type>(lower_left, upper_right, boundary_layer, value, name);
+        },
         "lower_left"_a,
         "upper_right"_a,
         "boundary_layer"_a,

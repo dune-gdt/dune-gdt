@@ -12,6 +12,8 @@
 #ifndef DUNE_XT_LA_CONTAINER_PATTERN_PBH
 #define DUNE_XT_LA_CONTAINER_PATTERN_PBH
 
+#include <memory>
+
 #include <boost/numeric/conversion/cast.hpp>
 
 #include <pybind11/pybind11.h>
@@ -36,7 +38,7 @@ inline pybind11::class_<SparsityPatternDefault> bind_SparsityPatternDefault(pybi
 
   c.def(py::init([](const ssize_t size) {
           try {
-            return new C(boost::numeric_cast<size_t>(size));
+            return std::make_unique<C>(boost::numeric_cast<size_t>(size));
           } catch (boost::bad_numeric_cast& ee) {
             DUNE_THROW(Common::Exceptions::wrong_input_given,
                        "Given size has to be positive!\n\n The error in boost while converting '"

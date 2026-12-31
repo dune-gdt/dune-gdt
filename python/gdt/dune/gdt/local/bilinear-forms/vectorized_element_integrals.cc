@@ -9,6 +9,8 @@
 
 #include "config.h"
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/functional.h>
 #include <pybind11/numpy.h>
@@ -120,7 +122,7 @@ public:
              XT::Grid::bindings::Dimension<1> /*ansatz_dim_range*/,
              const XT::Common::ParameterType& integrand_parameters,
              const std::string& logging_prefix = "") {
-            return new ThisType(integrand, integrand_order, integrand_parameters, logging_prefix);
+            return std::make_unique<ThisType>(integrand, integrand_order, integrand_parameters, logging_prefix);
           },
           "grid"_a,
           "vectorized_binary_element_integrand"_a,
@@ -139,7 +141,7 @@ public:
              XT::Grid::bindings::Dimension<a_r> /*ansatz_dim_range*/,
              const XT::Common::ParameterType& integrand_parameters,
              const std::string& logging_prefix = "") {
-            return new ThisType(integrand, integrand_order, integrand_parameters, logging_prefix);
+            return std::make_unique<ThisType>(integrand, integrand_order, integrand_parameters, logging_prefix);
           },
           "grid"_a,
           "vectorized_element_integrand"_a,

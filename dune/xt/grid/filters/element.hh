@@ -17,6 +17,7 @@
 #define DUNE_XT_GRID_FILTERS_ELEMENT_HH
 
 #include <functional>
+#include <memory>
 
 #include <dune/xt/common/memory.hh>
 
@@ -47,9 +48,9 @@ public:
 
   explicit AllElements() = default;
 
-  ElementFilter<GridViewType>* copy() const final
+  std::unique_ptr<ElementFilter<GridViewType>> copy() const final
   {
-    return new AllElements<GridViewType>();
+    return std::make_unique<AllElements<GridViewType>>();
   }
 
   bool contains(const GridViewType& /*grid_layer*/, const ElementType& /*element*/) const final
@@ -76,9 +77,9 @@ public:
 
   explicit NoElements() = default;
 
-  ElementFilter<GridViewType>* copy() const final
+  std::unique_ptr<ElementFilter<GridViewType>> copy() const final
   {
-    return new NoElements<GridViewType>();
+    return std::make_unique<NoElements<GridViewType>>();
   }
 
   bool contains(const GridViewType& /*grid_layer*/, const ElementType& /*element*/) const final
@@ -105,9 +106,9 @@ public:
 
   explicit BoundaryElements() = default;
 
-  ElementFilter<GridViewType>* copy() const final
+  std::unique_ptr<ElementFilter<GridViewType>> copy() const final
   {
-    return new BoundaryElements<GridViewType>();
+    return std::make_unique<BoundaryElements<GridViewType>>();
   }
 
   bool contains(const GridViewType& /*grid_layer*/, const ElementType& element) const final
@@ -138,9 +139,9 @@ public:
   {
   }
 
-  ElementFilter<GridViewType>* copy() const final
+  std::unique_ptr<ElementFilter<GridViewType>> copy() const final
   {
-    return new GenericFilteredElements<GridViewType>(filter_);
+    return std::make_unique<GenericFilteredElements<GridViewType>>(filter_);
   }
 
   bool contains(const GridViewType& grid_layer, const ElementType& element) const final
@@ -170,9 +171,9 @@ public:
 
   explicit PartitionSetElements() = default;
 
-  ElementFilter<GridViewType>* copy() const final
+  std::unique_ptr<ElementFilter<GridViewType>> copy() const final
   {
-    return new PartitionSetElements<GridViewType, PartitionSetType>();
+    return std::make_unique<PartitionSetElements<GridViewType, PartitionSetType>>();
   }
 
   bool contains(const GridViewType& /*grid_layer*/, const ElementType& element) const final

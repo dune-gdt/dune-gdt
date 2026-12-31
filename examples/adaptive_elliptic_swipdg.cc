@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstdlib>
 #include <exception>
+#include <memory>
 #include <utility>
 
 #include <dune/common/dynvector.hh>
@@ -236,12 +237,12 @@ int main(int argc, char* argv[])
               + LocalIPDGIntegrands::InnerPenalty<I>(penalty_parameter, weight_function)),
           {},
           XT::Grid::ApplyOn::InnerIntersectionsOnce<GV>());
-      lhs_op.append(
-          LocalIntersectionIntegralBilinearForm<I>(
-              LocalIPDGIntegrands::BoundaryPenalty<I>(penalty_parameter, weight_function)
-              + LocalLaplaceIPDGIntegrands::DirichletCoupling<I>(symmetry_prefactor, problem.diffusion)),
-          {},
-          XT::Grid::ApplyOn::CustomBoundaryIntersections<GV>(problem.boundary_info, new XT::Grid::DirichletBoundary()));
+      lhs_op.append(LocalIntersectionIntegralBilinearForm<I>(
+                        LocalIPDGIntegrands::BoundaryPenalty<I>(penalty_parameter, weight_function)
+                        + LocalLaplaceIPDGIntegrands::DirichletCoupling<I>(symmetry_prefactor, problem.diffusion)),
+                    {},
+                    XT::Grid::ApplyOn::CustomBoundaryIntersections<GV>(
+                        problem.boundary_info, std::make_unique<XT::Grid::DirichletBoundary>()));
       auto rhs_func = make_vector_functional<V>(dg_space);
       rhs_func.append(LocalElementIntegralFunctional<E>(LocalProductIntegrand<E>().with_ansatz(problem.force)));
       // ... add Dirichlet here

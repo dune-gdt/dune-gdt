@@ -17,6 +17,8 @@
 #ifndef DUNE_GDT_SPACES_L2_FINITE_VOLUME_HH
 #define DUNE_GDT_SPACES_L2_FINITE_VOLUME_HH
 
+#include <memory>
+
 #include <dune/grid/common/rangegenerators.hh>
 
 #include <dune/xt/common/type_traits.hh>
@@ -100,9 +102,9 @@ public:
 
   ThisType& operator=(ThisType&&) = delete;
 
-  BaseType* copy() const override final
+  std::unique_ptr<BaseType> copy() const final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   const GridViewType& grid_view() const override final

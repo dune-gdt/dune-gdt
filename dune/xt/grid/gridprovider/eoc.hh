@@ -16,6 +16,8 @@
 #ifndef DUNE_XT_GRID_PROVIDER_EOC_HH
 #define DUNE_XT_GRID_PROVIDER_EOC_HH
 
+#include <memory>
+
 #include <dune/alugrid/grid.hh>
 
 #include <dune/xt/grid/gridprovider/provider.hh>
@@ -114,10 +116,10 @@ public:
 
   LeafBasedEOCGridProvider(const Common::Configuration& grid_cfg, const size_t num_refs)
   {
-    level_grids_.emplace_back(new GridProviderType(GridProviderFactory<GridType>::create(grid_cfg)));
+    level_grids_.emplace_back(std::make_unique<GridProviderType>(GridProviderFactory<GridType>::create(grid_cfg)));
     const auto refine_steps_for_half = DGFGridInfo<GridType>::refineStepsForHalf();
     for (size_t rr = 0; rr < num_refs; ++rr) {
-      level_grids_.emplace_back(new GridProviderType(GridProviderFactory<GridType>::create(grid_cfg)));
+      level_grids_.emplace_back(std::make_unique<GridProviderType>(GridProviderFactory<GridType>::create(grid_cfg)));
       level_grids_.back()->grid().globalRefine((rr + 1) * refine_steps_for_half);
     }
     reference_grid_ = std::make_unique<GridProviderType>(GridProviderFactory<GridType>::create(grid_cfg));

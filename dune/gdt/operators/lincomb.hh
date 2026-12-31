@@ -15,6 +15,8 @@
 #ifndef DUNE_GDT_OPERATORS_LINCOMB_HH
 #define DUNE_GDT_OPERATORS_LINCOMB_HH
 
+#include <memory>
+#include <type_traits>
 #include <vector>
 
 #include <dune/xt/common/memory.hh>
@@ -248,10 +250,10 @@ public:
     coeffs_.emplace_back(coeff);
   }
 
-  void add(OperatorType*&& op, const FieldType& coeff = 1.)
+  void add(std::unique_ptr<OperatorType> op, const FieldType& coeff = 1.)
   {
     this->logger.state_or(op->logger.state);
-    LOG_(debug) << "add(op_ptr=" << op << ", coeff=" << coeff << ")" << std::endl;
+    LOG_(debug) << "add(op_ptr=" << op.get() << ", coeff=" << coeff << ")" << std::endl;
     this->extend_parameter_type(op->parameter_type());
     keep_alive_.emplace_back(std::move(op));
     const_ops_.emplace_back(*keep_alive_.back());
@@ -275,10 +277,28 @@ public:
     }
   } // ... add(...)
 
-  // we need this, otherwise add(OperatorType*&&) would be used
+  /// \note Linear combinations (and derived classes) are decomposed, as in add(const ThisType&).
+  template <class Op>
+  void add(std::unique_ptr<Op> op, const FieldType& coeff = 1.)
+  {
+    if constexpr (std::is_base_of_v<ThisType, Op>) {
+      this->add(static_cast<const ThisType&>(*op), coeff);
+      this->keep_alive_.emplace_back(std::move(op)); // a derived class may own operators op only references
+    } else
+      this->add(std::unique_ptr<OperatorType>(std::move(op)), coeff);
+  }
+
+  // These are no templates, to also accept named pointers to derived classes.
+  /// \attention Takes ownership of op, do not delete it manually!
+  void add(OperatorType*&& op, const FieldType& coeff = 1.)
+  {
+    this->add(std::unique_ptr<OperatorType>(std::move(op)), coeff);
+  }
+
+  /// \attention Takes ownership of op, do not delete it manually!
   void add(ThisType*&& op, const FieldType& coeff = 1.)
   {
-    this->add(*op, coeff);
+    this->add(std::unique_ptr<ThisType>(std::move(op)), coeff);
   }
 
   /// \}
@@ -562,10 +582,10 @@ public:
     BaseType::add(ops_.back().access(), coeff); // extends parameter type
   }
 
-  void add(OperatorType*&& op, const FieldType& coeff = 1.)
+  void add(std::unique_ptr<OperatorType> op, const FieldType& coeff = 1.)
   {
     this->logger.state_or(op->logger.state);
-    LOG_(debug) << "add(op_ptr=" << op << ", coeff=" << coeff << ")" << std::endl;
+    LOG_(debug) << "add(op_ptr=" << op.get() << ", coeff=" << coeff << ")" << std::endl;
     BaseType::add(std::move(op), coeff); // extends parameter type
     ops_.emplace_back(*this->keep_alive_.back());
   }
@@ -581,10 +601,30 @@ public:
     }
   } // ... add(...)
 
-  // we need this, otherwise add(OperatorType*&&) would be used
+  /// \note Linear combinations (and derived classes) are decomposed, as in add(ThisType&).
+  template <class Op>
+  void add(std::unique_ptr<Op> op, const FieldType& coeff = 1.)
+  {
+    if constexpr (std::is_base_of_v<ThisType, Op>) {
+      this->add(static_cast<ThisType&>(*op), coeff);
+      this->keep_alive_.emplace_back(std::move(op)); // a derived class may own operators op only references
+    } else if constexpr (std::is_base_of_v<BaseType, Op>)
+      BaseType::add(std::move(op), coeff);
+    else
+      this->add(std::unique_ptr<OperatorType>(std::move(op)), coeff);
+  }
+
+  // These are no templates, to also accept named pointers to derived classes.
+  /// \attention Takes ownership of op, do not delete it manually!
+  void add(OperatorType*&& op, const FieldType& coeff = 1.)
+  {
+    this->add(std::unique_ptr<OperatorType>(std::move(op)), coeff);
+  }
+
+  /// \attention Takes ownership of op, do not delete it manually!
   void add(ThisType*&& op, const FieldType& coeff = 1.)
   {
-    this->add(*op, coeff);
+    this->add(std::unique_ptr<ThisType>(std::move(op)), coeff);
   }
 
   /// \}

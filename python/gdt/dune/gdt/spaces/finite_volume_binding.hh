@@ -10,6 +10,8 @@
 #ifndef PYTHON_DUNE_GDT_SPACES_FINITE_VOLUME_BINDING_HH
 #define PYTHON_DUNE_GDT_SPACES_FINITE_VOLUME_BINDING_HH
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -57,7 +59,7 @@ public:
     const auto ClassName = space_class_name<r, R>(class_id, grid_id);
     bound_type c(m, ClassName.c_str(), ClassName.c_str());
     c.def(py::init([](XT::Grid::GridProvider<G>& grid_provider) {
-            return new type(grid_provider.leaf_view()); // Otherwise we get an error here!
+            return std::make_unique<type>(grid_provider.leaf_view()); // Otherwise we get an error here!
           }),
           // A space holds the grid *view*, which points into the grid the provider owns: without this, a space
           // built from a temporary provider outlives its grid and every later use is a use-after-free (#378).
@@ -70,7 +72,7 @@ public:
       m.def(
           FactoryName.c_str(),
           [](XT::Grid::GridProvider<G>& grid, const XT::Grid::bindings::Dimension<r>&) {
-            return new type(grid.leaf_view()); // Otherwise we get an error here!
+            return std::make_unique<type>(grid.leaf_view()); // Otherwise we get an error here!
           },
           py::keep_alive<0, 1>(), // see the init above
           "grid"_a,
@@ -79,7 +81,7 @@ public:
       m.def(
           FactoryName.c_str(),
           [](XT::Grid::GridProvider<G>& grid, const XT::Grid::bindings::Dimension<r>&) {
-            return new type(grid.leaf_view()); // Otherwise we get an error here!
+            return std::make_unique<type>(grid.leaf_view()); // Otherwise we get an error here!
           },
           py::keep_alive<0, 1>(), // see the init above
           "grid"_a,

@@ -9,6 +9,8 @@
 
 #include "config.h"
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -61,24 +63,25 @@ public:
     const auto ClassName = XT::Common::to_camel_case(class_name);
     bound_type c(m, ClassName.c_str(), ClassName.c_str());
     c.def(py::init([](const XT::Functions::GridFunctionInterface<E, d>& direction, const std::string& logging_prefix) {
-            return new type(direction, /*dirichlet_data=*/0., logging_prefix);
+            return std::make_unique<type>(direction, /*dirichlet_data=*/0., logging_prefix);
           }),
           "direction"_a,
           "logging_prefix"_a = "");
-    c.def(
-        py::init([](const XT::Functions::GridFunctionInterface<E, d>& direction,
-                    const XT::Functions::GridFunctionInterface<E>& dirichlet_data,
-                    const std::string& logging_prefix) { return new type(direction, dirichlet_data, logging_prefix); }),
-        "direction"_a,
-        "dirichlet_data"_a,
-        "logging_prefix"_a = "");
+    c.def(py::init([](const XT::Functions::GridFunctionInterface<E, d>& direction,
+                      const XT::Functions::GridFunctionInterface<E>& dirichlet_data,
+                      const std::string& logging_prefix) {
+            return std::make_unique<type>(direction, dirichlet_data, logging_prefix);
+          }),
+          "direction"_a,
+          "dirichlet_data"_a,
+          "logging_prefix"_a = "");
 
     // factories
     const auto FactoryName = XT::Common::to_camel_case(class_id);
     m.def(
         FactoryName.c_str(),
         [](const XT::Functions::GridFunctionInterface<E, d>& direction, const std::string& logging_prefix) {
-          return new type(direction, /*dirichlet_data=*/0., logging_prefix);
+          return std::make_unique<type>(direction, /*dirichlet_data=*/0., logging_prefix);
         },
         "direction"_a,
         "logging_prefix"_a = "");
@@ -86,7 +89,9 @@ public:
         FactoryName.c_str(),
         [](const XT::Functions::GridFunctionInterface<E, d>& direction,
            const XT::Functions::GridFunctionInterface<E>& dirichlet_data,
-           const std::string& logging_prefix) { return new type(direction, dirichlet_data, logging_prefix); },
+           const std::string& logging_prefix) {
+          return std::make_unique<type>(direction, dirichlet_data, logging_prefix);
+        },
         "direction"_a,
         "dirichlet_data"_a,
         "logging_prefix"_a = "");

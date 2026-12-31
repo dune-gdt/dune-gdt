@@ -11,6 +11,7 @@
 
 #include "config.h"
 
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -173,7 +174,7 @@ class ExpressionFunction
                         const std::string& name) {
               Common::FieldMatrix<std::string, 1, d> gradient_expressions_mat;
               gradient_expressions_mat[0] = gradient_expressions;
-              return new type(
+              return std::make_unique<type>(
                   variable, Common::FieldVector<std::string, 1>(expression), gradient_expressions_mat, order, name);
             }),
             "variable"_a,
@@ -185,7 +186,7 @@ class ExpressionFunction
                         const std::string& expression,
                         const size_t order,
                         const std::string& name) {
-              return new type(variable, Common::FieldVector<std::string, 1>(expression), order, name);
+              return std::make_unique<type>(variable, Common::FieldVector<std::string, 1>(expression), order, name);
             }),
             "variable"_a,
             "expression"_a,
@@ -207,7 +208,7 @@ class ExpressionFunction
              const std::string& name) {
             Common::FieldMatrix<std::string, 1, d> gradient_expressions_mat;
             gradient_expressions_mat[0] = gradient_expressions;
-            return new type(
+            return std::make_unique<type>(
                 variable, Common::FieldVector<std::string, 1>(expression), gradient_expressions_mat, order, name);
           },
           "dim_domain"_a,
@@ -222,7 +223,7 @@ class ExpressionFunction
              const std::string& variable,
              const std::string& expression,
              const size_t order,
-             const std::string& name) { return new type(variable, expression, order, name); },
+             const std::string& name) { return std::make_unique<type>(variable, expression, order, name); },
           "dim_domain"_a,
           "variable"_a,
           "expression"_a,

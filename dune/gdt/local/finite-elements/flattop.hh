@@ -15,6 +15,7 @@
 #define DUNE_GDT_LOCAL_FINITE_ELEMENTS_FLATTOP_HH
 
 #include <functional>
+#include <memory>
 
 #include <dune/gdt/exceptions.hh>
 
@@ -92,9 +93,9 @@ public:
   LocalFlatTop2dCubeFiniteElementBasis(const ThisType& other) = default;
   LocalFlatTop2dCubeFiniteElementBasis(ThisType&& source) = default;
 
-  ThisType* copy() const override final
+  std::unique_ptr<BaseType> copy() const final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   const GeometryType& geometry_type() const override final
@@ -235,8 +236,7 @@ private:
       } else
         DUNE_THROW(Exceptions::finite_element_error, geometry_error(geometry_type, order));
       // the actual finite element
-      return std::unique_ptr<LocalFiniteElementInterface<D, d, R, 1>>(
-          new LocalFlatTop2dCubeFiniteElement<D, R>(overlap));
+      return std::make_unique<LocalFlatTop2dCubeFiniteElement<D, R>>(overlap);
     }
   }; // helper<...>
 

@@ -15,6 +15,7 @@
 
 #include <bitset>
 #include <iterator>
+#include <memory>
 #include <tuple>
 #include <unordered_map>
 #include <unordered_set>
@@ -435,13 +436,13 @@ public:
                    const MacroElementType& nn,
                    GridGlueType& dd_grid,
                    const MacroIntersectionType macro_intersection)
-    : ImplementationStorage(new Implementation(ss, nn, dd_grid, macro_intersection))
+    : ImplementationStorage(ImplementationStorage::make(ss, nn, dd_grid, macro_intersection))
     , BaseType(ImplementationStorage::access())
   {
   }
 
   CouplingGridView(const CouplingGridView& other)
-    : ImplementationStorage(new Implementation(other.access()))
+    : ImplementationStorage(ImplementationStorage::make(other.access()))
     , BaseType(ImplementationStorage::access())
   {
   }

@@ -144,7 +144,7 @@ LogStream& LogStream::flush()
 }
 
 TimedPrefixedLogStream::TimedPrefixedLogStream(const Timer& timer, const std::string& prefix, std::ostream& outstream)
-  : StorageBaseType(new TimedPrefixedStreamBuffer(timer, prefix, outstream))
+  : StorageBaseType(StorageBaseType::make(timer, prefix, outstream))
   , OstreamBaseType(&this->access())
 {
 }
@@ -199,14 +199,14 @@ namespace {
 // Builds a CombinedBuffer forwarding to one OstreamBuffer per stream. Each resource is allocated through a factory and
 // owned by a smart pointer before the next allocation, so a single statement never holds more than one unowned resource
 // (see cpp:S5502).
-SuspendableStrBuffer*
+std::unique_ptr<SuspendableStrBuffer>
 make_dual_combined_buffer(int loglevel, int& logflags, std::ostream& outstream, std::ofstream& file)
 {
   auto out_buffer = std::make_unique<OstreamBuffer>(loglevel, logflags, outstream);
   auto file_buffer = std::make_unique<OstreamBuffer>(loglevel, logflags, file);
   auto combined = std::make_unique<CombinedBuffer>(
       loglevel, logflags, std::initializer_list<SuspendableStrBuffer*>{out_buffer.release(), file_buffer.release()});
-  return combined.release();
+  return combined;
 }
 
 } // namespace
@@ -217,12 +217,12 @@ DualLogStream::DualLogStream(int loglevel, int& logflags, std::ostream& outstrea
 }
 
 OstreamLogStream::OstreamLogStream(int loglevel, int& logflags, std::ostream& outstream)
-  : LogStream(new OstreamBuffer(loglevel, logflags, outstream))
+  : LogStream(std::make_unique<OstreamBuffer>(loglevel, logflags, outstream))
 {
 }
 
 EmptyLogStream::EmptyLogStream(int& logflags)
-  : LogStream(new EmptyBuffer(int(LOG_NONE), logflags))
+  : LogStream(std::make_unique<EmptyBuffer>(int(LOG_NONE), logflags))
 {
 }
 

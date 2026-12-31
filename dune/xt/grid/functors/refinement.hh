@@ -15,6 +15,8 @@
 #ifndef DUNE_XT_GRID_FUNCTORS_REFINEMENT_HH
 #define DUNE_XT_GRID_FUNCTORS_REFINEMENT_HH
 
+#include <memory>
+
 #include <dune/xt/common/ranges.hh>
 #include <dune/xt/grid/information.hh>
 
@@ -45,9 +47,9 @@ struct MaximumEntityVolumeRefineFunctor : public ElementFunctor<GridViewType>
       grid_.mark(1, element);
   }
 
-  ElementFunctor<GridViewType>* copy() override
+  std::unique_ptr<ElementFunctor<GridViewType>> copy() override
   {
-    return new MaximumEntityVolumeRefineFunctor<GridViewType>(*this);
+    return std::make_unique<MaximumEntityVolumeRefineFunctor<GridViewType>>(*this);
   }
 
   const double threshold_volume_;

@@ -12,6 +12,7 @@
 #ifndef DUNE_XT_LA_CONTAINER_VECTOR_INTERFACE_PBH
 #define DUNE_XT_LA_CONTAINER_VECTOR_INTERFACE_PBH
 
+#include <memory>
 #include <sstream>
 
 #include <pybind11/pybind11.h>
@@ -45,14 +46,16 @@ auto bind_Vector(pybind11::module& m)
 
   py::class_<C> c = bind_ProvidesDataAccess<C>(m, ClassName, ClassName);
 
-  c.def(py::init([](const ssize_t size, const S& value) { return new C(Common::numeric_cast<size_t>(size), value); }),
+  c.def(py::init([](const ssize_t size, const S& value) {
+          return std::make_unique<C>(Common::numeric_cast<size_t>(size), value);
+        }),
         "size"_a = 0,
         "value"_a = 0.0);
   c.def(py::init([](const py::iterable&& it) {
           std::vector<S> tmp;
           for (py::handle h : it)
             tmp.push_back(h.cast<S>());
-          return new C(tmp);
+          return std::make_unique<C>(tmp);
         }),
         "Assigns the elements of the iterable to the vector.");
 
@@ -206,7 +209,7 @@ auto bind_Vector(pybind11::module& m)
                      if (t.size() != 1)
                        throw std::runtime_error("Invalid state!");
                      const auto data = t[0].cast<std::vector<S>>();
-                     C* ret = new C(data.size());
+                     auto ret = std::make_unique<C>(data.size());
                      /* Assign any additional state */
                      for (size_t ii = 0; ii < ret->size(); ++ii)
                        (*ret)[ii] = data[ii];

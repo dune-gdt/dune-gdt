@@ -283,7 +283,7 @@ public:
                                   const size_t num_mutexes = 1)
     : BaseType(num_mutexes)
   {
-    backend_ = std::make_shared<BackendType>(new ScalarType[ss], Common::numeric_cast<EIGEN_size_t>(ss));
+    backend_ = make_owning_backend(ss);
     backend_->setOnes();
     backend_->operator*=(value);
   }
@@ -291,8 +291,7 @@ public:
   explicit EigenMappedDenseVector(const std::vector<ScalarType>& other, const size_t num_mutexes = 1)
     : BaseType(num_mutexes)
   {
-    backend_ =
-        std::make_shared<BackendType>(new ScalarType[other.size()], Common::numeric_cast<EIGEN_size_t>(other.size()));
+    backend_ = make_owning_backend(other.size());
     for (size_t ii = 0; ii < other.size(); ++ii)
       (*backend_)[ii] = other[ii];
   }
@@ -300,8 +299,7 @@ public:
   explicit EigenMappedDenseVector(const std::initializer_list<ScalarType>& other, const size_t num_mutexes = 1)
     : BaseType(num_mutexes)
   {
-    backend_ =
-        std::make_shared<BackendType>(new ScalarType[other.size()], Common::numeric_cast<EIGEN_size_t>(other.size()));
+    backend_ = make_owning_backend(other.size());
     size_t ii = 0;
     for (auto element : other)
       (*backend_)[ii++] = element;
@@ -310,8 +308,7 @@ public:
   EigenMappedDenseVector(const ThisType& other)
     : BaseType(other)
   {
-    backend_ =
-        std::make_shared<BackendType>(new ScalarType[other.size()], Common::numeric_cast<EIGEN_size_t>(other.size()));
+    backend_ = make_owning_backend(other.size());
     backend_->operator=(other.backend());
   }
 
@@ -321,8 +318,7 @@ public:
                                   const size_t num_mutexes = 1)
     : BaseType(num_mutexes)
   {
-    backend_ =
-        std::make_shared<BackendType>(new ScalarType[other.size()], Common::numeric_cast<EIGEN_size_t>(other.size()));
+    backend_ = make_owning_backend(other.size());
     backend_->operator=(other);
   }
 
@@ -351,8 +347,10 @@ public:
 
   ThisType& operator=(const BackendType& other)
   {
-    backend_ = std::make_shared<BackendType>(new ScalarType[other.size()], other.size());
-    backend_->operator=(other);
+    // other may refer to our current memory, so only release it after copying
+    auto new_backend = make_owning_backend(other.size());
+    new_backend->operator=(other);
+    backend_ = std::move(new_backend);
     return *this;
   }
 
@@ -371,6 +369,26 @@ public:
 
 private:
   using BaseType::backend_;
+
+  /// \brief Creates a map to newly allocated memory, which is released along with the returned map.
+  static std::shared_ptr<BackendType> make_owning_backend(const size_t size)
+  {
+    // an Eigen::Map does not own the memory it refers to
+    struct OwningBackend
+    {
+      explicit OwningBackend(const size_t sz)
+        : data(sz)
+        , map(data.data(), Common::numeric_cast<EIGEN_size_t>(sz))
+      {
+      }
+
+      std::vector<ScalarType> data;
+      BackendType map;
+    };
+
+    auto owner = std::make_shared<OwningBackend>(size);
+    return std::shared_ptr<BackendType>(owner, &owner->map);
+  } // ... make_owning_backend(...)
 
   friend class VectorInterface<internal::EigenMappedDenseVectorTraits<ScalarType>, ScalarType>;
   friend class EigenBaseVector<internal::EigenMappedDenseVectorTraits<ScalarType>, ScalarType>;
@@ -407,7 +425,7 @@ public:
                             const size_t cc = 0,
                             const ScalarType value = ScalarType(0),
                             const size_t num_mutexes = 1)
-    : backend_(new BackendType(rr, cc))
+    : backend_(std::make_shared<BackendType>(rr, cc))
     , mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
     this->backend_->setOnes();
@@ -419,7 +437,8 @@ public:
                    const size_t cc,
                    const SparsityPatternDefault& /*pattern*/,
                    const size_t num_mutexes = 1)
-    : backend_(new BackendType(Common::numeric_cast<EIGEN_size_t>(rr), Common::numeric_cast<EIGEN_size_t>(cc)))
+    : backend_(
+          std::make_shared<BackendType>(Common::numeric_cast<EIGEN_size_t>(rr), Common::numeric_cast<EIGEN_size_t>(cc)))
     , mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
     backend_->setZero();
@@ -449,7 +468,7 @@ public:
 
   template <class M>
   explicit EigenDenseMatrix(const MatrixInterface<M, ScalarType>& other, const size_t num_mutexes = 1)
-    : backend_(new BackendType(other.rows(), other.cols()))
+    : backend_(std::make_shared<BackendType>(other.rows(), other.cols()))
     , mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
     for (size_t ii = 0; ii < other.rows(); ++ii)
@@ -459,7 +478,7 @@ public:
 
   template <class T>
   explicit EigenDenseMatrix(const DenseMatrix<T>& other, const size_t num_mutexes = 1)
-    : backend_(new BackendType(other.rows(), other.cols()))
+    : backend_(std::make_shared<BackendType>(other.rows(), other.cols()))
     , mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
     for (size_t ii = 0; ii < other.rows(); ++ii)

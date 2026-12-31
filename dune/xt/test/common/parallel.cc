@@ -154,7 +154,7 @@ private:
 GTEST_TEST(ThreadResultPropagator, works_if_implementation_has_its_own_mutex)
 {
   PropagatorWithOwnMutex base(1);
-  std::unique_ptr<PropagatorWithOwnMutex> copy(base.copy_imp());
+  const auto copy = base.copy_imp();
   copy->set_result(2);
   copy->finalize_imp();
   EXPECT_EQ(3, base.result());

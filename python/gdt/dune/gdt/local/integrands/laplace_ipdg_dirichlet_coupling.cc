@@ -9,6 +9,8 @@
 
 #include "config.h"
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -63,7 +65,7 @@ public:
     c.def(py::init([](const double& symmetry_prefactor,
                       const XT::Functions::GridFunctionInterface<E, d, d, F>& diffusion,
                       const std::string& logging_prefix) {
-            return new type(symmetry_prefactor, diffusion, /*dirichlet_data=*/0., logging_prefix);
+            return std::make_unique<type>(symmetry_prefactor, diffusion, /*dirichlet_data=*/0., logging_prefix);
           }),
           "symmetry_prefactor"_a,
           "diffusion"_a,
@@ -72,7 +74,7 @@ public:
                       const XT::Functions::GridFunctionInterface<E, d, d, F>& diffusion,
                       const XT::Functions::GridFunctionInterface<E, 1, 1, F>& dirichlet_data,
                       const std::string& logging_prefix) {
-            return new type(symmetry_prefactor, diffusion, dirichlet_data, logging_prefix);
+            return std::make_unique<type>(symmetry_prefactor, diffusion, dirichlet_data, logging_prefix);
           }),
           "symmetry_prefactor"_a,
           "diffusion"_a,
@@ -86,7 +88,7 @@ public:
         [](const double& symmetry_prefactor,
            const XT::Functions::GridFunctionInterface<E, d, d, F>& diffusion,
            const std::string& logging_prefix) {
-          return new type(symmetry_prefactor, diffusion, /*dirichlet_data=*/0., logging_prefix);
+          return std::make_unique<type>(symmetry_prefactor, diffusion, /*dirichlet_data=*/0., logging_prefix);
         },
         "symmetry_prefactor"_a,
         "diffusion"_a,
@@ -97,7 +99,7 @@ public:
            const XT::Functions::GridFunctionInterface<E, d, d, F>& diffusion,
            const XT::Functions::GridFunctionInterface<E, 1, 1, F>& dirichlet_data,
            const std::string& logging_prefix) {
-          return new type(symmetry_prefactor, diffusion, dirichlet_data, logging_prefix);
+          return std::make_unique<type>(symmetry_prefactor, diffusion, dirichlet_data, logging_prefix);
         },
         "symmetry_prefactor"_a,
         "diffusion"_a,

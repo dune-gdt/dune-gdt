@@ -12,6 +12,8 @@
 
 #include "config.h"
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -64,7 +66,9 @@ public:
   {
     using namespace pybind11::literals;
     m.def(
-        Common::to_camel_case(class_id).c_str(), [](Grid::GridProvider<G>&) { return new type(); }, "grid_provider"_a);
+        Common::to_camel_case(class_id).c_str(),
+        [](Grid::GridProvider<G>&) { return std::make_unique<type>(); },
+        "grid_provider"_a);
   } // ... bind_leaf_factory(...)
 
   static void bind_coupling_factory(pybind11::module& m, const std::string& class_id = "all_dirichlet_boundary_info")
@@ -72,7 +76,7 @@ public:
     using namespace pybind11::literals;
     m.def(
         Common::to_camel_case(class_id).c_str(),
-        [](CouplingGridProvider<GV>&) { return new type(); },
+        [](CouplingGridProvider<GV>&) { return std::make_unique<type>(); },
         "coupling_grid_provider"_a);
   } // ... bind_coupling_factory(...)
 }; // AllDirichletBoundaryInfo

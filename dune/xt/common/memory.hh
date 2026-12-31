@@ -49,7 +49,7 @@ public:
 
   virtual const T& access() const = 0;
 
-  virtual ConstAccessInterface<T>* copy() const = 0;
+  virtual std::unique_ptr<ConstAccessInterface<T>> copy() const = 0;
 }; // class ConstAccessInterface
 
 
@@ -67,9 +67,9 @@ public:
     return tt_;
   }
 
-  ConstAccessInterface<T>* copy() const final
+  std::unique_ptr<ConstAccessInterface<T>> copy() const final
   {
-    return new ConstAccessByReference<T>(tt_);
+    return std::make_unique<ConstAccessByReference<T>>(tt_);
   }
 
 private:
@@ -104,9 +104,9 @@ public:
     return *tt_;
   }
 
-  ConstAccessInterface<T>* copy() const final
+  std::unique_ptr<ConstAccessInterface<T>> copy() const final
   {
-    return new ConstAccessByPointer<T>(tt_);
+    return std::make_unique<ConstAccessByPointer<T>>(tt_);
   }
 
 private:
@@ -132,9 +132,9 @@ public:
     return tt_;
   }
 
-  ConstAccessInterface<T>* copy() const final
+  std::unique_ptr<ConstAccessInterface<T>> copy() const final
   {
-    return new ConstAccessByValue<T>(T(tt_));
+    return std::make_unique<ConstAccessByValue<T>>(T(tt_));
   }
 
 private:
@@ -154,7 +154,7 @@ public:
 
   virtual const T& access() const = 0;
 
-  virtual AccessInterface<T>* copy() = 0;
+  virtual std::unique_ptr<AccessInterface<T>> copy() = 0;
 }; // class AccessInterface
 
 
@@ -177,9 +177,9 @@ public:
     return tt_;
   }
 
-  AccessInterface<T>* copy() final
+  std::unique_ptr<AccessInterface<T>> copy() final
   {
-    return new AccessByReference<T>(tt_);
+    return std::make_unique<AccessByReference<T>>(tt_);
   }
 
 private:
@@ -219,9 +219,9 @@ public:
     return *tt_;
   }
 
-  AccessInterface<T>* copy() final
+  std::unique_ptr<AccessInterface<T>> copy() final
   {
-    return new AccessByPointer<T>(tt_);
+    return std::make_unique<AccessByPointer<T>>(tt_);
   }
 
 private:
@@ -247,9 +247,9 @@ public:
     return tt_;
   }
 
-  AccessInterface<T>* copy() final
+  std::unique_ptr<AccessInterface<T>> copy() final
   {
-    return new AccessByValue<T>(T(tt_));
+    return std::make_unique<AccessByValue<T>>(T(tt_));
   }
 
 private:
@@ -293,12 +293,11 @@ struct Derived
   {}
 
   Derived()
-    : VectorProvider(new std::vector<double>())
+    : VectorProvider(VectorProvider::make())
     , Base(VectorProvider::access())
 };
 \endcode
- * For the latter to work, ConstStorageProvider (as well as StorageProvider) needs to take ownership of the provided raw
- * pointer.
+ * Here, make() creates the vector and hands its ownership to ConstStorageProvider (or StorageProvider).
  * \attention ConstStorageProvider (as well as StorageProvider) takes ownership of the provided raw pointer. Thus, the
  *            following code is supposed to fail:
 \code
@@ -326,7 +325,7 @@ public:
   }
 
   explicit ConstStorageProvider(const T& tt)
-    : storage_(new internal::ConstAccessByReference<T>(tt))
+    : storage_(std::make_unique<internal::ConstAccessByReference<T>>(tt))
   {
   }
 
@@ -334,24 +333,24 @@ public:
    * \attention This ctor transfers ownership to ConstStorageProvider, do not delete tt manually!
    */
   explicit ConstStorageProvider(T*&& tt)
-    : storage_(new internal::ConstAccessByPointer<T>(tt))
+    : storage_(std::make_unique<internal::ConstAccessByPointer<T>>(tt))
   {
   }
 
   // We have to disable this constructor if T is not a complete type to avoid compilation failures
   template <class S, typename = require_t<std::is_constructible_v<T, S&&> && !is_self_v<ConstStorageProvider, S>>>
   explicit ConstStorageProvider(S&& tt)
-    : storage_(new internal::ConstAccessByValue<T>(std::forward<S>(tt)))
+    : storage_(std::make_unique<internal::ConstAccessByValue<T>>(std::forward<S>(tt)))
   {
   }
 
   explicit ConstStorageProvider(std::shared_ptr<const T> tt)
-    : storage_(new internal::ConstAccessByPointer<T>(tt))
+    : storage_(std::make_unique<internal::ConstAccessByPointer<T>>(tt))
   {
   }
 
   explicit ConstStorageProvider(std::unique_ptr<const T>&& tt)
-    : storage_(new internal::ConstAccessByPointer<T>(std::move(tt)))
+    : storage_(std::make_unique<internal::ConstAccessByPointer<T>>(std::move(tt)))
   {
   }
 
@@ -365,7 +364,7 @@ public:
   ConstStorageProvider<T>& operator=(const ConstStorageProvider<T>& other)
   {
     if (&other != this)
-      storage_ = std::unique_ptr<internal::ConstAccessInterface<T>>(other.storage_->copy());
+      storage_ = other.storage_ ? other.storage_->copy() : nullptr;
     return *this;
   }
 
@@ -385,7 +384,7 @@ public:
   template <typename... Args>
   static ConstStorageProvider<T> make(Args&&... args)
   {
-    return ConstStorageProvider<T>(new T(std::forward<Args>(args)...));
+    return ConstStorageProvider<T>(std::make_shared<const T>(std::forward<Args>(args)...));
   }
 
 private:
@@ -415,7 +414,7 @@ public:
   }
 
   explicit StorageProvider(T& tt)
-    : storage_(new internal::AccessByReference<T>(tt))
+    : storage_(std::make_unique<internal::AccessByReference<T>>(tt))
   {
   }
 
@@ -423,17 +422,17 @@ public:
    * \attention This ctor transfers ownership to StorageProvider, do not delete it manually!
    */
   explicit StorageProvider(T*&& tt)
-    : storage_(new internal::AccessByPointer<T>(std::move(tt)))
+    : storage_(std::make_unique<internal::AccessByPointer<T>>(std::move(tt)))
   {
   }
 
   explicit StorageProvider(T&& tt)
-    : storage_(new internal::AccessByValue<T>(std::move(tt)))
+    : storage_(std::make_unique<internal::AccessByValue<T>>(std::move(tt)))
   {
   }
 
   explicit StorageProvider(std::shared_ptr<T> tt)
-    : storage_(new internal::AccessByPointer<T>(tt))
+    : storage_(std::make_unique<internal::AccessByPointer<T>>(tt))
   {
   }
 
@@ -451,7 +450,7 @@ public:
   StorageProvider<T>& operator=(StorageProvider<T>& other)
   {
     if (&other != this)
-      storage_ = std::unique_ptr<internal::AccessInterface<T>>(other.storage_->copy());
+      storage_ = other.storage_ ? other.storage_->copy() : nullptr;
     return *this;
   }
 
@@ -477,7 +476,7 @@ public:
   template <typename... Args>
   static StorageProvider<T> make(Args&&... args)
   {
-    return StorageProvider<T>(new T(std::forward<Args>(args)...));
+    return StorageProvider<T>(std::make_shared<T>(std::forward<Args>(args)...));
   }
 
 private:
@@ -529,12 +528,12 @@ public:
   }
 
   explicit ConstSharedStorageProvider(std::unique_ptr<const T>&& tt)
-    : storage_(tt.release())
+    : storage_(std::move(tt))
   {
   }
 
   explicit ConstSharedStorageProvider(std::unique_ptr<T>&& tt)
-    : storage_(tt.release())
+    : storage_(std::move(tt))
   {
   }
 
@@ -553,7 +552,7 @@ public:
   template <typename... Args>
   static ConstSharedStorageProvider<T> make(Args&&... args)
   {
-    return ConstSharedStorageProvider<T>(new T(std::forward<Args>(args)...));
+    return ConstSharedStorageProvider<T>(std::make_shared<const T>(std::forward<Args>(args)...));
   }
 
 private:

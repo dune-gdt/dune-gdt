@@ -9,6 +9,8 @@
 
 #include "config.h"
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -59,7 +61,7 @@ public:
     c.def(py::init([](const XT::Functions::GridFunctionInterface<E, d, 1, F>& direction,
                       const bool advection_in_divergence_form,
                       const std::string& logging_prefix) {
-            return new type(direction, advection_in_divergence_form, logging_prefix);
+            return std::make_unique<type>(direction, advection_in_divergence_form, logging_prefix);
           }),
           "direction"_a,
           "advection_in_divergence_form"_a = true,
@@ -72,7 +74,7 @@ public:
         [](const XT::Functions::GridFunctionInterface<E, d, 1, F>& direction,
            const bool advection_in_divergence_form,
            const std::string& logging_prefix) {
-          return new type(direction, advection_in_divergence_form, logging_prefix);
+          return std::make_unique<type>(direction, advection_in_divergence_form, logging_prefix);
         },
         "direction"_a,
         "advection_in_divergence_form"_a = true,

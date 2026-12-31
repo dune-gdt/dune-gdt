@@ -10,6 +10,8 @@
 #ifndef DUNE_GDT_TEST_INTERPOLATIONS_BOUNDARY_HH
 #define DUNE_GDT_TEST_INTERPOLATIONS_BOUNDARY_HH
 
+#include <memory>
+
 #include <dune/xt/common/fvector.hh>
 #include <dune/xt/common/string.hh>
 #include <gtest/gtest.h>
@@ -78,7 +80,7 @@ struct BoundaryInterpolationOnLeafViewTest : public ::testing::Test
                                                                          });
     boundary_info = std::make_shared<XT::Grid::NormalBasedBoundaryInfo<I>>();
     boundary_info->register_new_normal(XT::Common::from_string<FieldVector<double, d>>("[1 0 0 0]"),
-                                       new XT::Grid::DirichletBoundary());
+                                       std::make_unique<XT::Grid::DirichletBoundary>());
   } // ... SetUp(...)
 
   void interpolates_correctly()

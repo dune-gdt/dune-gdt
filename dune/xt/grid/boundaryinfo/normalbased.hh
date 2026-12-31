@@ -15,6 +15,7 @@
 #ifndef DUNE_XT_GRID_BOUNDARYINFO_NORMALBASED_HH
 #define DUNE_XT_GRID_BOUNDARYINFO_NORMALBASED_HH
 
+#include <memory>
 #include <unordered_map>
 
 #include <dune/xt/common/configuration.hh>
@@ -64,8 +65,8 @@ static inline Common::Configuration normalbased_boundaryinfo_default_config()
  * Use as in
 \code
 XT::Grid::NormalBasedBoundaryInfo<...> boundary_info;
-boundary_info.register_new_normal({-1}, new XT::Grid::ImpermeableBoundary());
-boundary_info.register_new_normal({1}, new XT::Grid::ImpermeableBoundary());
+boundary_info.register_new_normal({-1}, std::make_unique<XT::Grid::ImpermeableBoundary>());
+boundary_info.register_new_normal({1}, std::make_unique<XT::Grid::ImpermeableBoundary>());
 \endcode
  **/
 template <class I>
@@ -114,7 +115,7 @@ public:
                          << default_cfg);
         const auto boundary_type_key = sub_cfg.getValueKeys()[0];
         try {
-          boundary_type = std::unique_ptr<BoundaryType>(make_boundary_type(boundary_type_key));
+          boundary_type = make_boundary_type(boundary_type_key);
         } catch (const Exceptions::boundary_type_error& ee) {
           DUNE_THROW(
               Exceptions::boundary_info_error,
@@ -153,19 +154,28 @@ public:
     return ret;
   } // ... create(...)
 
-  /**
-   * \attention Takes ownership of default_boundary_type, do not delete manually!
-   */
   explicit NormalBasedBoundaryInfo(const DomainFieldType tol = 1e-10,
-                                   BoundaryType*&& default_boundary_type = new NoBoundary(),
+                                   std::unique_ptr<BoundaryType> default_boundary_type = std::make_unique<NoBoundary>(),
                                    const std::string& logging_prefix = "",
                                    const std::array<bool, 3>& logging_state = Common::default_logger_state())
     : BaseType(logging_prefix.empty() ? "NormalBasedBoundaryInfo" : logging_prefix, logging_state)
     , tol_(tol)
-    , default_boundary_type_(default_boundary_type)
+    , default_boundary_type_(std::move(default_boundary_type))
   {
     LOG_(debug) << "NormalBasedBoundaryInfo(tol=" << tol_ << ", default_boundary_type=" << *default_boundary_type_
                 << ")" << std::endl;
+  }
+
+  /**
+   * \attention Takes ownership of default_boundary_type, do not delete manually!
+   */
+  explicit NormalBasedBoundaryInfo(const DomainFieldType tol,
+                                   BoundaryType*&& default_boundary_type,
+                                   const std::string& logging_prefix = "",
+                                   const std::array<bool, 3>& logging_state = Common::default_logger_state())
+    : NormalBasedBoundaryInfo(
+          tol, std::unique_ptr<BoundaryType>(std::move(default_boundary_type)), logging_prefix, logging_state)
+  {
   }
 
   NormalBasedBoundaryInfo(const ThisType&) = delete;
@@ -190,6 +200,11 @@ public:
    */
   void register_new_normal(const WorldType& normal, BoundaryType*&& boundary_type)
   {
+    register_new_normal(normal, std::unique_ptr<BoundaryType>(std::move(boundary_type)));
+  }
+
+  void register_new_normal(const WorldType& normal, std::unique_ptr<BoundaryType> boundary_type)
+  {
     const auto two_norm = normal.two_norm();
     if (XT::Common::FloatCmp::eq(two_norm, 0., tol_))
       DUNE_THROW(InvalidStateException, "Given normal has norm 0 (up to tolerance '" << tol_ << "')!");
@@ -201,7 +216,7 @@ public:
         DUNE_THROW(InvalidStateException, "Given normals are too close for given tolerance '" << tol_ << "'!");
     }
     LOG_(debug) << "  does not coincide with already registered normal, registering." << std::endl;
-    normal_to_type_map_.emplace(normal, std::shared_ptr<BoundaryType>(boundary_type));
+    normal_to_type_map_.emplace(normal, std::move(boundary_type));
   } // ... void register_new_normal(...)
 
   const BoundaryType& type(const IntersectionType& intersection) const final

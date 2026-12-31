@@ -319,11 +319,11 @@ public:
   {
   }
 
-  Imp* copy_imp()
+  std::unique_ptr<Imp> copy_imp()
   {
-    auto* cpy = new Imp(*imp_);
+    auto cpy = std::make_unique<Imp>(*imp_);
     cpy->base_ = imp_->base_;
-    cpy->imp_ = cpy;
+    cpy->imp_ = cpy.get();
     return cpy;
   }
 

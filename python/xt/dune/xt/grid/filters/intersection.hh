@@ -13,6 +13,8 @@
 #ifndef PYTHON_DUNE_XT_GRID_FILTERS_INTERSECTION_HH
 #define PYTHON_DUNE_XT_GRID_FILTERS_INTERSECTION_HH
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 
 #include <dune/xt/common/string.hh>
@@ -59,12 +61,14 @@ public:
 
   static void bind_leaf_factory(pybind11::module& m, const std::string& class_id)
   {
-    m.def(Common::to_camel_case(class_id).c_str(), [](const Grid::GridProvider<G>&) { return new type(); });
+    m.def(Common::to_camel_case(class_id).c_str(),
+          [](const Grid::GridProvider<G>&) { return std::make_unique<type>(); });
   } // ... bind_leaf_factory(...)
 
   static void bind_coupling_factory(pybind11::module& m, const std::string& class_id)
   {
-    m.def(Common::to_camel_case(class_id).c_str(), [](const CouplingGridProvider<GV>&) { return new type(); });
+    m.def(Common::to_camel_case(class_id).c_str(),
+          [](const CouplingGridProvider<GV>&) { return std::make_unique<type>(); });
   } // ... bind_coupling_factory(...)
 }; // class InitlessIntersectionFilter
 
@@ -97,7 +101,7 @@ public:
     c.def(py::init([](const BoundaryInfo<I>& boundary_info,
                       const BoundaryType& boundary_type,
                       const std::string& logging_prefix) {
-            return new type(boundary_info, boundary_type.copy(), logging_prefix);
+            return std::make_unique<type>(boundary_info, boundary_type.copy(), logging_prefix);
           }),
           "boundary_info"_a,
           "boundary_type"_a,
@@ -117,7 +121,9 @@ public:
         [](const Grid::GridProvider<G>&,
            const BoundaryInfo<I>& boundary_info,
            const BoundaryType& boundary_type,
-           const std::string& logging_prefix) { return new type(boundary_info, boundary_type.copy(), logging_prefix); },
+           const std::string& logging_prefix) {
+          return std::make_unique<type>(boundary_info, boundary_type.copy(), logging_prefix);
+        },
         "grid_provider"_a,
         "boundary_info"_a,
         "boundary_type"_a,
@@ -133,7 +139,9 @@ public:
         [](const CouplingGridProvider<GV>&,
            const BoundaryInfo<I>& boundary_info,
            const BoundaryType& boundary_type,
-           const std::string& logging_prefix) { return new type(boundary_info, boundary_type.copy(), logging_prefix); },
+           const std::string& logging_prefix) {
+          return std::make_unique<type>(boundary_info, boundary_type.copy(), logging_prefix);
+        },
         "coupling_grid_provider"_a,
         "boundary_info"_a,
         "boundary_type"_a,

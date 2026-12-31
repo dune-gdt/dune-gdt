@@ -10,6 +10,8 @@
 #ifndef PYTHON_DUNE_GDT_LOCAL_INTEGRANDS_CONVERSION_HH
 #define PYTHON_DUNE_GDT_LOCAL_INTEGRANDS_CONVERSION_HH
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
@@ -94,7 +96,7 @@ public:
         [](const typename type::LocalBinaryElementIntegrandType& local_binary_integrand,
            const XT::Functions::GridFunctionInterface<E, a_r, a_rC, AF>& inducing_function_as_ansatz_basis,
            const std::string& logging_prefix) {
-          return new type(local_binary_integrand, inducing_function_as_ansatz_basis, logging_prefix);
+          return std::make_unique<type>(local_binary_integrand, inducing_function_as_ansatz_basis, logging_prefix);
         },
         "local_binary_integrand"_a,
         "inducing_function_as_ansatz_basis"_a,
@@ -169,7 +171,7 @@ public:
         XT::Common::to_camel_case(class_id).c_str(),
         [](const typename type::LocalBinaryIntersectionIntegrandType& local_binary_integrand,
            const XT::Functions::GridFunctionInterface<E, a_r, a_rC, AF>& inducing_function_as_ansatz_basis) {
-          return new type(local_binary_integrand, inducing_function_as_ansatz_basis);
+          return std::make_unique<type>(local_binary_integrand, inducing_function_as_ansatz_basis);
         },
         "local_binary_integrand"_a,
         "inducing_function_as_ansatz_basis"_a);

@@ -12,6 +12,8 @@
 
 #include "config.h"
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <dune/xt/grid/dd/glued.hh>
 #include <dune/xt/grid/functors/bounding-box.hh>
@@ -59,7 +61,10 @@ public:
   static void bind_leaf_factory(pybind11::module& m, const std::string& class_id = "bounding_box_functor")
   {
     using namespace pybind11::literals;
-    m.def(Common::to_camel_case(class_id).c_str(), [](GridProvider<G>&) { return new type(); }, "grid_provider"_a);
+    m.def(
+        Common::to_camel_case(class_id).c_str(),
+        [](GridProvider<G>&) { return std::make_unique<type>(); },
+        "grid_provider"_a);
   }
 
   static void bind_coupling_factory(pybind11::module& m, const std::string& class_id = "bounding_box_functor")
@@ -67,7 +72,7 @@ public:
     using namespace pybind11::literals;
     m.def(
         Common::to_camel_case(class_id).c_str(),
-        [](CouplingGridProvider<GV>&) { return new type(); },
+        [](CouplingGridProvider<GV>&) { return std::make_unique<type>(); },
         "coupling_grid_provider"_a);
   }
 

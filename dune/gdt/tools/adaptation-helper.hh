@@ -16,6 +16,7 @@
 #define DUNE_GDT_DISCRETEFUNCTION_ADAPTATION_HH
 
 #include <list>
+#include <memory>
 
 #include <dune/common/dynvector.hh>
 #include <dune/grid/common/rangegenerators.hh>
@@ -75,7 +76,7 @@ public:
                             const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
     : Logger(logging_prefix.empty() ? "AdaptationHelper" : logging_prefix, logging_state)
     , grid_(grd)
-    , data_(new std::remove_reference_t<decltype(*data_)>)
+    , data_(std::make_shared<typename decltype(data_)::element_type>())
   {
     LOG_(info) << "AdaptationHelper(&grd=" << &grd << ")" << std::endl;
   }

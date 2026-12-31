@@ -16,6 +16,8 @@
 #ifndef DUNE_XT_GRID_FUNCTORS_INTERFACES_HH
 #define DUNE_XT_GRID_FUNCTORS_INTERFACES_HH
 
+#include <memory>
+
 #include <dune/xt/common/timedlogging.hh>
 #include <dune/xt/grid/boundaryinfo.hh>
 #include <dune/xt/grid/entity.hh>
@@ -61,7 +63,7 @@ public:
 
   virtual ~ElementFunctor() = default;
 
-  virtual ElementFunctor<GridViewType>* copy() = 0;
+  virtual std::unique_ptr<ElementFunctor<GridViewType>> copy() = 0;
 
   virtual void prepare()
   {
@@ -117,7 +119,7 @@ public:
 
   virtual ~IntersectionFunctor() = default;
 
-  virtual IntersectionFunctor<GridViewType>* copy() = 0;
+  virtual std::unique_ptr<IntersectionFunctor<GridViewType>> copy() = 0;
 
   virtual void prepare()
   {
@@ -180,7 +182,7 @@ public:
 
   virtual ~ElementAndIntersectionFunctor() = default;
 
-  virtual ElementAndIntersectionFunctor<GL>* copy() = 0;
+  virtual std::unique_ptr<ElementAndIntersectionFunctor<GL>> copy() = 0;
 
   virtual void prepare()
   {

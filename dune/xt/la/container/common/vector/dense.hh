@@ -270,13 +270,13 @@ private:
 
 public:
   explicit CommonDenseVector(const size_t ss = 0, const ScalarType& value = ScalarType(), const size_t num_mutexes = 1)
-    : backend_(new BackendType(ss, value))
+    : backend_(std::make_shared<BackendType>(ss, value))
     , mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
   }
 
   explicit CommonDenseVector(const std::vector<ScalarType>& other, const size_t num_mutexes = 1)
-    : backend_(new BackendType(other.size()))
+    : backend_(std::make_shared<BackendType>(other.size()))
     , mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
     for (size_t ii = 0; ii < other.size(); ++ii)
@@ -284,7 +284,7 @@ public:
   }
 
   explicit CommonDenseVector(const std::initializer_list<ScalarType>& other, const size_t num_mutexes = 1)
-    : backend_(new BackendType(other.size()))
+    : backend_(std::make_shared<BackendType>(other.size()))
     , mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
     size_t ii = 0;
@@ -296,13 +296,13 @@ public:
 
   // the bool is only to disambiguate the constructors
   explicit CommonDenseVector(const size_t ss, ScalarType* values_ptr, const size_t num_mutexes, bool /*dummy*/)
-    : backend_(new BackendType(ss, values_ptr))
+    : backend_(std::make_shared<BackendType>(ss, values_ptr))
     , mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
   } // CommonDenseVector(...)
 
   explicit CommonDenseVector(const Dune::DynamicVector<ScalarType>& dynvec, const size_t num_mutexes = 1)
-    : backend_(new BackendType(dynvec.size()))
+    : backend_(std::make_shared<BackendType>(dynvec.size()))
     , mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
     for (size_t ii = 0; ii < size(); ++ii)
@@ -319,7 +319,7 @@ public:
                              const bool /*prune*/ = false,
                              const ScalarType /*eps*/ = Common::FloatCmp::DefaultEpsilon<ScalarType>::value(),
                              const size_t num_mutexes = 1)
-    : backend_(new BackendType(other))
+    : backend_(std::make_shared<BackendType>(other))
     , mutexes_(std::make_unique<MutexesType>(num_mutexes))
   {
   }

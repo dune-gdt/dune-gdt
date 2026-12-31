@@ -109,7 +109,7 @@ public:
                                 const size_t num_local_sources = 1,
                                 const XT::Common::ParameterType& param_type = {})
     : XT::Common::ParametricInterface(param_type)
-    , source_(new DiscreteSourceType(source_space, source_vector))
+    , source_(std::make_shared<const DiscreteSourceType>(source_space, source_vector))
     , local_sources_(0)
   {
     for (size_t ii = 0; ii < num_local_sources; ++ii)
@@ -253,7 +253,7 @@ public:
                                      const size_t num_local_sources = 2,
                                      const XT::Common::ParameterType& param_type = {})
     : XT::Common::ParametricInterface(param_type)
-    , source_(new DiscreteSourceType(source_space, source_vector))
+    , source_(std::make_shared<const DiscreteSourceType>(source_space, source_vector))
     , local_sources_(0)
   {
     for (size_t ii = 0; ii < num_local_sources; ++ii)

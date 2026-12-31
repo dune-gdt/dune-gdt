@@ -15,6 +15,8 @@
 #ifndef DUNE_GDT_OPERATORS_RECONSTRUCTION_LINEAR_HH
 #define DUNE_GDT_OPERATORS_RECONSTRUCTION_LINEAR_HH
 
+#include <memory>
+
 #include <dune/geometry/quadraturerules.hh>
 
 #include <dune/xt/common/fvector.hh>
@@ -87,14 +89,14 @@ public:
   {
   }
 
-  XT::Grid::ElementFunctor<GV>* copy() override final
+  std::unique_ptr<XT::Grid::ElementFunctor<GV>> copy() final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
-  ThisType* copy_derived()
+  std::unique_ptr<ThisType> copy_derived()
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   void apply_local(const E& entity) override final
@@ -210,9 +212,9 @@ public:
   {
   }
 
-  XT::Grid::ElementFunctor<GV>* copy() override final
+  std::unique_ptr<XT::Grid::ElementFunctor<GV>> copy() final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   void apply_local(const EntityType& entity) override final
@@ -291,9 +293,9 @@ public:
   {
   }
 
-  XT::Grid::ElementFunctor<GV>* copy() override final
+  std::unique_ptr<XT::Grid::ElementFunctor<GV>> copy() final
   {
-    return new LocalLinearReconstructionOperator(*this);
+    return std::make_unique<LocalLinearReconstructionOperator>(*this);
   }
 
   void apply_local(const EntityType& entity) override final

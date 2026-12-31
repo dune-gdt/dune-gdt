@@ -26,6 +26,7 @@
 
 #include "base.hh"
 #include <dune/xt/functions/interfaces/function.hh>
+#include <memory>
 #include <utility>
 
 namespace Dune::XT::Functions {
@@ -320,7 +321,7 @@ public:
     , name_(std::move(nm))
   {
     for (size_t rr = 0; rr < r; ++rr)
-      gradients_.emplace_back(new MathExpressionGradientType(variable, gradient_expressions[rr]));
+      gradients_.emplace_back(std::make_shared<MathExpressionGradientType>(variable, gradient_expressions[rr]));
   }
 
   /**
@@ -345,7 +346,7 @@ public:
     , name_(other.name_)
   {
     for (size_t ii = 0; ii < other.gradients_.size(); ++ii)
-      gradients_.emplace_back(new MathExpressionGradientType(*other.gradients_[ii]));
+      gradients_.emplace_back(std::make_shared<MathExpressionGradientType>(*other.gradients_[ii]));
   }
 
   ExpressionFunction(ThisType&&) noexcept = default;

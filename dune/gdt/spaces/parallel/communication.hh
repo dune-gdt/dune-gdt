@@ -16,6 +16,8 @@
 #ifndef DUNE_GDT_SPACES_PARALLEL_COMMUNICATION_HH
 #define DUNE_GDT_SPACES_PARALLEL_COMMUNICATION_HH
 
+#include <memory>
+
 #include <dune/common/parallel/communicator.hh>
 
 #include <dune/istl/owneroverlapcopy.hh>
@@ -39,9 +41,9 @@ struct DofCommunicationChooser
 {
   using Type = Dune::XT::SequentialCommunication;
 
-  static Type* create(const ViewImp& /*gridView*/)
+  static std::unique_ptr<Type> create(const ViewImp& /*gridView*/)
   {
-    return new Type;
+    return std::make_unique<Type>();
   }
 
   template <class SpaceBackend>
@@ -73,9 +75,9 @@ public:
   using Type = OwnerOverlapCopyCommunication<GlobalId, LocalId>;
   using type = Type;
 
-  static Type* create(const ViewImp& gridView)
+  static std::unique_ptr<Type> create(const ViewImp& gridView)
   {
-    return new Type(gridView.comm(), SolverCategory::overlapping);
+    return std::make_unique<Type>(gridView.comm(), SolverCategory::overlapping);
   }
 
   template <class GV, size_t r, size_t rD, class R>

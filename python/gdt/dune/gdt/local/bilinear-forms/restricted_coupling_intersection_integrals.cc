@@ -9,6 +9,8 @@
 
 #include "config.h"
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 #include <pybind11/functional.h>
@@ -91,7 +93,9 @@ public:
         XT::Common::to_camel_case(class_id).c_str(),
         [](typename type::FilterType filter,
            const typename type::IntegrandType& quaternary_intersection_integrand,
-           const int over_integrate) { return new type(filter, quaternary_intersection_integrand, over_integrate); },
+           const int over_integrate) {
+          return std::make_unique<type>(filter, quaternary_intersection_integrand, over_integrate);
+        },
         "filter"_a,
         "quaternary_intersection_integrand"_a,
         "over_integrate"_a = 0);

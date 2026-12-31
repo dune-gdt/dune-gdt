@@ -18,6 +18,7 @@
 #define DUNE_GDT_OPERATORS_MATRIX_HH
 
 #include <algorithm>
+#include <memory>
 
 #include <dune/xt/common/memory.hh>
 #include <dune/xt/common/parallel/threadmanager.hh>
@@ -380,7 +381,7 @@ public:
   MatrixOperator(const AssemblyGridViewType assembly_grid_vw,
                  const SourceSpaceType& source_spc,
                  const RangeSpaceType& range_spc,
-                 MatrixType*&& mat_ptr,
+                 std::unique_ptr<MatrixType> mat_ptr,
                  const std::string& logging_prefix = "",
                  const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
     : MatrixStorage(std::move(mat_ptr))
@@ -394,7 +395,25 @@ public:
     , scaling(1.)
   {
     LOG_(debug) << "MatrixOperator(assembly_grid_view=" << &assembly_grid_vw << ", source_space=" << &source_spc
-                << ", range_space=" << &range_spc << ", mat_ptr=" << &mat_ptr << ")" << std::endl;
+                << ", range_space=" << &range_spc << ", mat=" << &MatrixStorage::access() << ")" << std::endl;
+  }
+
+  /**
+   * \attention This ctor transfers ownership, do not delete mat_ptr manually!
+   */
+  MatrixOperator(const AssemblyGridViewType assembly_grid_vw,
+                 const SourceSpaceType& source_spc,
+                 const RangeSpaceType& range_spc,
+                 MatrixType*&& mat_ptr,
+                 const std::string& logging_prefix = "",
+                 const std::array<bool, 3>& logging_state = XT::Common::default_logger_state())
+    : MatrixOperator(assembly_grid_vw,
+                     source_spc,
+                     range_spc,
+                     std::unique_ptr<MatrixType>(std::move(mat_ptr)),
+                     logging_prefix,
+                     logging_state)
+  {
   }
 
   MatrixOperator(const ThisType&) = delete;
@@ -413,7 +432,7 @@ public:
         auto& local_assembler = *std::get<0>(data);
         const auto& filter = *std::get<1>(data);
         using LAT = std::decay_t<decltype(local_assembler)>;
-        target.emplace_back(new LAT(local_assembler), filter.copy());
+        target.emplace_back(std::make_unique<LAT>(local_assembler), filter.copy());
       }
     };
     copy_local_data(other.element_bilinear_form_data_, element_bilinear_form_data_);
@@ -431,9 +450,9 @@ public:
   /// \name Required by ElementAndIntersectionFunctor.
   /// \{
 
-  BaseFunctorType* copy() override final
+  std::unique_ptr<BaseFunctorType> copy() final
   {
-    return new ThisType(*this);
+    return std::make_unique<ThisType>(*this);
   }
 
   void apply_local(const E& element) override final
@@ -516,19 +535,19 @@ public:
     for (auto& data : bilinear_form.element_data()) {
       const auto& local_bilinear_form = *std::get<0>(data);
       const auto& filter = *std::get<1>(data);
-      element_bilinear_form_data_.emplace_back(
-          new LocalElementBilinearFormAssemblerType(this->range_space(),
-                                                    this->source_space(),
-                                                    local_bilinear_form,
-                                                    MatrixStorage::access(),
-                                                    param + XT::Common::Parameter("matrixoperator.scaling", scaling)),
-          filter.copy());
+      element_bilinear_form_data_.emplace_back(std::make_unique<LocalElementBilinearFormAssemblerType>(
+                                                   this->range_space(),
+                                                   this->source_space(),
+                                                   local_bilinear_form,
+                                                   MatrixStorage::access(),
+                                                   param + XT::Common::Parameter("matrixoperator.scaling", scaling)),
+                                               filter.copy());
     }
     for (auto& data : bilinear_form.coupling_intersection_data()) {
       const auto& local_bilinear_form = *std::get<0>(data);
       const auto& filter = *std::get<1>(data);
       coupling_intersection_bilinear_form_data_.emplace_back(
-          new LocalCouplingIntersectionBilinearFormAssemblerType(
+          std::make_unique<LocalCouplingIntersectionBilinearFormAssemblerType>(
               this->range_space(),
               this->source_space(),
               local_bilinear_form,
@@ -540,7 +559,7 @@ public:
       const auto& local_bilinear_form = *std::get<0>(data);
       const auto& filter = *std::get<1>(data);
       intersection_bilinear_form_data_.emplace_back(
-          new LocalIntersectionBilinearFormAssemblerType(
+          std::make_unique<LocalIntersectionBilinearFormAssemblerType>(
               this->range_space(),
               this->source_space(),
               local_bilinear_form,
@@ -559,7 +578,7 @@ public:
                    const XT::Common::Parameter& param = {},
                    const ElementFilterType& filter = ApplyOnAllElements())
   {
-    element_fd_operator_data_.emplace_back(new LocalElementOperatorFiniteDifferenceJacobianAssemblerType(
+    element_fd_operator_data_.emplace_back(std::make_unique<LocalElementOperatorFiniteDifferenceJacobianAssemblerType>(
                                                this->source_space(),
                                                this->range_space(),
                                                MatrixStorage::access(),
@@ -575,14 +594,15 @@ public:
                    const XT::Common::Parameter& param = {},
                    const IntersectionFilterType& filter = ApplyOnAllIntersections())
   {
-    intersection_fd_operator_data_.emplace_back(new LocalIntersectionOperatorFiniteDifferenceJacobianAssemblerType(
-                                                    this->source_space(),
-                                                    this->range_space(),
-                                                    MatrixStorage::access(),
-                                                    source,
-                                                    local_operator,
-                                                    param + XT::Common::Parameter("matrixoperator.scaling", scaling)),
-                                                filter.copy());
+    intersection_fd_operator_data_.emplace_back(
+        std::make_unique<LocalIntersectionOperatorFiniteDifferenceJacobianAssemblerType>(
+            this->source_space(),
+            this->range_space(),
+            MatrixStorage::access(),
+            source,
+            local_operator,
+            param + XT::Common::Parameter("matrixoperator.scaling", scaling)),
+        filter.copy());
     return *this;
   } // ... append(...)
 
@@ -674,7 +694,8 @@ auto make_matrix_operator(const AssemblyGridViewType& assembly_grid_view,
       assembly_grid_view,
       source_space,
       range_space,
-      new M(range_space.mapper().size(), source_space.mapper().size(), pattern, internal::assembly_num_mutexes()),
+      std::make_unique<M>(
+          range_space.mapper().size(), source_space.mapper().size(), pattern, internal::assembly_num_mutexes()),
       logging_prefix);
 } // ... make_matrix_operator(...)
 
@@ -705,7 +726,7 @@ auto make_matrix_operator(const AssemblyGridViewType& assembly_grid_view,
       assembly_grid_view,
       source_space,
       range_space,
-      new MatrixType(
+      std::make_unique<MatrixType>(
           range_space.mapper().size(), source_space.mapper().size(), pattern, internal::assembly_num_mutexes()),
       logging_prefix);
 } // ... make_matrix_operator(...)
@@ -721,7 +742,7 @@ auto make_matrix_operator(const SpaceInterface<GV, r, rC, F>& space,
       space.grid_view(),
       space,
       space,
-      new M(space.mapper().size(), space.mapper().size(), pattern, internal::assembly_num_mutexes()),
+      std::make_unique<M>(space.mapper().size(), space.mapper().size(), pattern, internal::assembly_num_mutexes()),
       logging_prefix);
 }
 
@@ -742,7 +763,8 @@ auto make_matrix_operator(const SpaceInterface<GV, r, rC, F>& space,
       space.grid_view(),
       space,
       space,
-      new MatrixType(space.mapper().size(), space.mapper().size(), pattern, internal::assembly_num_mutexes()),
+      std::make_unique<MatrixType>(
+          space.mapper().size(), space.mapper().size(), pattern, internal::assembly_num_mutexes()),
       logging_prefix);
 } // ... make_matrix_operator(...)
 
@@ -764,10 +786,10 @@ auto make_matrix_operator(const AssemblyGridViewType& assembly_grid_view,
       assembly_grid_view,
       source_space,
       range_space,
-      new M(range_space.mapper().size(),
-            source_space.mapper().size(),
-            make_sparsity_pattern(range_space, source_space, assembly_grid_view, stencil),
-            internal::assembly_num_mutexes()),
+      std::make_unique<M>(range_space.mapper().size(),
+                          source_space.mapper().size(),
+                          make_sparsity_pattern(range_space, source_space, assembly_grid_view, stencil),
+                          internal::assembly_num_mutexes()),
       logging_prefix);
 } // ... make_matrix_operator(...)
 
@@ -798,10 +820,10 @@ auto make_matrix_operator(const AssemblyGridViewType& assembly_grid_view,
       assembly_grid_view,
       source_space,
       range_space,
-      new MatrixType(range_space.mapper().size(),
-                     source_space.mapper().size(),
-                     make_sparsity_pattern(range_space, source_space, assembly_grid_view, stencil),
-                     internal::assembly_num_mutexes()),
+      std::make_unique<MatrixType>(range_space.mapper().size(),
+                                   source_space.mapper().size(),
+                                   make_sparsity_pattern(range_space, source_space, assembly_grid_view, stencil),
+                                   internal::assembly_num_mutexes()),
       logging_prefix);
 } // ... make_matrix_operator(...)
 
@@ -815,10 +837,10 @@ auto make_matrix_operator(const SpaceInterface<GV, r, rC, F>& space,
   return MatrixOperator<GV, r, rC, r, rC, F, M, GV, GV>(space.grid_view(),
                                                         space,
                                                         space,
-                                                        new M(space.mapper().size(),
-                                                              space.mapper().size(),
-                                                              make_sparsity_pattern(space, stencil),
-                                                              internal::assembly_num_mutexes()),
+                                                        std::make_unique<M>(space.mapper().size(),
+                                                                            space.mapper().size(),
+                                                                            make_sparsity_pattern(space, stencil),
+                                                                            internal::assembly_num_mutexes()),
                                                         logging_prefix);
 } // ... make_matrix_operator(...)
 
@@ -835,14 +857,15 @@ auto make_matrix_operator(const SpaceInterface<GV, r, rC, F>& space,
                           const std::string& logging_prefix = "")
 {
   static_assert(XT::LA::is_matrix<MatrixType>::value, "");
-  return MatrixOperator<GV, r, rC, r, rC, F, MatrixType, GV, GV>(space.grid_view(),
-                                                                 space,
-                                                                 space,
-                                                                 new MatrixType(space.mapper().size(),
-                                                                                space.mapper().size(),
-                                                                                make_sparsity_pattern(space, stencil),
-                                                                                internal::assembly_num_mutexes()),
-                                                                 logging_prefix);
+  return MatrixOperator<GV, r, rC, r, rC, F, MatrixType, GV, GV>(
+      space.grid_view(),
+      space,
+      space,
+      std::make_unique<MatrixType>(space.mapper().size(),
+                                   space.mapper().size(),
+                                   make_sparsity_pattern(space, stencil),
+                                   internal::assembly_num_mutexes()),
+      logging_prefix);
 } // ... make_matrix_operator(...)
 
 

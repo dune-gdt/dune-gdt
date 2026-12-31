@@ -13,6 +13,10 @@
 
 #include <dune/xt/test/main.hxx> // <- this one has to come first (includes the config.h)!
 
+#include <array>
+#include <memory>
+#include <type_traits>
+
 #include <dune/xt/common/configuration.hh>
 #include <dune/xt/common/string.hh>
 #include <dune/xt/grid/grids.hh>
@@ -128,6 +132,182 @@ GTEST_TEST(operators_lincomb, operator_algebra_scaling_and_sum)
       const double expected = 2. * (range_a.get_entry(ii) + range_b.get_entry(ii));
       EXPECT_DOUBLE_EQ(expected, range.get_entry(ii));
     }
+  });
+}
+
+
+// Creates 3 * (2 * A) + 7 * (5 * B), handing over the operators and the inner lincombs as smart and as raw pointers.
+// The inner lincombs are gone after adding them, the operators they owned have to stay alive.
+template <class MatrixOperatorType, class SpaceType>
+static auto make_lincomb_of_owned_lincombs(const SpaceType& space, const M& matrix_a, const M& matrix_b)
+{
+  using LincombType = std::decay_t<decltype(make_lincomb_operator(space))>;
+  const auto make_owning_op = [&](const M& matrix) {
+    return std::make_unique<MatrixOperatorType>(space.grid_view(), space, space, std::make_unique<M>(matrix));
+  };
+  auto lincomb = make_lincomb_operator(space);
+  auto inner_a = std::make_unique<LincombType>(make_lincomb_operator(space));
+  inner_a->add(make_owning_op(matrix_a), 2.);
+  lincomb.add(std::move(inner_a), 3.);
+  auto inner_b = std::make_unique<LincombType>(make_lincomb_operator(space));
+  inner_b->add(make_owning_op(matrix_b).release(), 5.);
+  lincomb.add(inner_b.release(), 7.);
+  return lincomb;
+}
+
+
+GTEST_TEST(operators_lincomb, takes_ownership_of_operators_and_lincombs)
+{
+  with_two_diagonal_operators([]<class MatrixOperatorType>(const auto& space,
+                                                           const auto n,
+                                                           const auto& matrix_a,
+                                                           const auto& matrix_b,
+                                                           MatrixOperatorType& op_a,
+                                                           auto& op_b,
+                                                           const auto& source) {
+    auto lincomb = make_lincomb_of_owned_lincombs<MatrixOperatorType>(space, matrix_a, matrix_b);
+    ASSERT_EQ(2u, lincomb.num_ops());
+
+    lincomb.assemble();
+    const auto range = lincomb.apply(source);
+    const auto range_a = op_a.apply(source);
+    const auto range_b = op_b.apply(source);
+    for (size_t ii = 0; ii < n; ++ii)
+      EXPECT_DOUBLE_EQ(6. * range_a.get_entry(ii) + 35. * range_b.get_entry(ii), range.get_entry(ii));
+  });
+}
+
+
+template <class LincombType>
+class DerivedLincombOperator : public LincombType
+{
+public:
+  explicit DerivedLincombOperator(LincombType&& lincomb)
+    : LincombType(std::move(lincomb))
+  {
+  }
+}; // class DerivedLincombOperator
+
+
+// Hands over inner lincombs of 2 * A + 3 * B as smart and as raw pointer, expects that these are decomposed.
+template <class InnerType, class OuterType, class OperatorType>
+static void check_adding_owned_derived_lincombs(OuterType outer, OperatorType& op_a, OperatorType& op_b)
+{
+  const auto make_inner = [&op_a, &op_b] {
+    auto inner = std::make_unique<InnerType>(make_lincomb_operator(op_a.source_space()));
+    inner->add(op_a, 2.);
+    inner->add(op_b, 3.);
+    return inner;
+  };
+  outer.add(make_inner(), 5.);
+  outer.add(make_inner().release(), 7.);
+  ASSERT_EQ(4u, outer.num_ops());
+  const std::array<double, 4> expected_coeffs{10., 15., 14., 21.};
+  for (size_t ii = 0; ii < 4; ++ii) {
+    EXPECT_DOUBLE_EQ(expected_coeffs[ii], outer.coeff(ii));
+    EXPECT_EQ(ii % 2 == 0 ? &op_a : &op_b, &outer.op(ii));
+  }
+} // ... check_adding_owned_derived_lincombs(...)
+
+
+GTEST_TEST(operators_lincomb, decomposes_owned_derived_lincombs)
+{
+  with_two_diagonal_operators([](const auto& space,
+                                 const auto /*n*/,
+                                 const auto& /*matrix_a*/,
+                                 const auto& /*matrix_b*/,
+                                 auto& op_a,
+                                 auto& op_b,
+                                 const auto& /*source*/) {
+    using LincombType = std::decay_t<decltype(make_lincomb_operator(space))>;
+    check_adding_owned_derived_lincombs<LincombType>(
+        make_const_lincomb_operator(space.grid_view(), space, space), op_a, op_b);
+    check_adding_owned_derived_lincombs<DerivedLincombOperator<LincombType>>(
+        make_const_lincomb_operator(space.grid_view(), space, space), op_a, op_b);
+    check_adding_owned_derived_lincombs<DerivedLincombOperator<LincombType>>(make_lincomb_operator(space), op_a, op_b);
+  });
+}
+
+
+// Owns its summand as a member, the base class only references it.
+template <class LincombType, class MatrixOperatorType>
+class MemberOwningLincombOperator : public LincombType
+{
+public:
+  MemberOwningLincombOperator(LincombType&& lincomb, std::unique_ptr<MatrixOperatorType> op, bool& destroyed)
+    : LincombType(std::move(lincomb))
+    , op_(std::move(op))
+    , destroyed_(destroyed)
+  {
+    this->add(*op_, 2.);
+  }
+
+  ~MemberOwningLincombOperator() override
+  {
+    destroyed_ = true;
+  }
+
+private:
+  const std::unique_ptr<MatrixOperatorType> op_;
+  bool& destroyed_;
+}; // class MemberOwningLincombOperator
+
+
+GTEST_TEST(operators_lincomb, keeps_owned_lincombs_alive)
+{
+  with_two_diagonal_operators([]<class MatrixOperatorType>(const auto& space,
+                                                           const auto n,
+                                                           const auto& matrix_a,
+                                                           const auto& /*matrix_b*/,
+                                                           MatrixOperatorType& op_a,
+                                                           auto& /*op_b*/,
+                                                           const auto& source) {
+    using LincombType = std::decay_t<decltype(make_lincomb_operator(space))>;
+    using OwningType = MemberOwningLincombOperator<LincombType, MatrixOperatorType>;
+    const auto check = [&space, &n, &matrix_a, &op_a, &source](auto outer, auto outermost) {
+      bool destroyed = false;
+      {
+        auto owned_op =
+            std::make_unique<MatrixOperatorType>(space.grid_view(), space, space, std::make_unique<M>(matrix_a));
+        outer.add(std::make_unique<OwningType>(make_lincomb_operator(space), std::move(owned_op), destroyed), 3.);
+        EXPECT_FALSE(destroyed);
+        // decomposing outer has to share the ownership
+        outermost.add(std::make_unique<decltype(outer)>(std::move(outer)), 5.);
+        EXPECT_FALSE(destroyed);
+        const auto range = outermost.apply(source);
+        const auto range_a = op_a.apply(source);
+        for (size_t ii = 0; ii < n; ++ii)
+          EXPECT_DOUBLE_EQ(30. * range_a.get_entry(ii), range.get_entry(ii));
+        [[maybe_unused]] const auto released = std::move(outermost);
+      }
+      EXPECT_TRUE(destroyed);
+    };
+    check(make_lincomb_operator(space), make_lincomb_operator(space));
+    check(make_const_lincomb_operator(space.grid_view(), space, space),
+          make_const_lincomb_operator(space.grid_view(), space, space));
+  });
+}
+
+
+GTEST_TEST(operators_lincomb, accepts_named_pointers_to_derived_operators)
+{
+  with_two_diagonal_operators([]<class MatrixOperatorType>(const auto& space,
+                                                           const auto /*n*/,
+                                                           const auto& matrix_a,
+                                                           const auto& /*matrix_b*/,
+                                                           MatrixOperatorType& /*op_a*/,
+                                                           auto& /*op_b*/,
+                                                           const auto& /*source*/) {
+    const auto check = [&space, &matrix_a](auto lincomb) {
+      MatrixOperatorType* op =
+          std::make_unique<MatrixOperatorType>(space.grid_view(), space, space, std::make_unique<M>(matrix_a))
+              .release();
+      lincomb.add(op, 2.);
+      ASSERT_EQ(1u, lincomb.num_ops());
+      EXPECT_EQ(op, &lincomb.op(0));
+    };
+    check(make_lincomb_operator(space));
+    check(make_const_lincomb_operator(space.grid_view(), space, space));
   });
 }
 

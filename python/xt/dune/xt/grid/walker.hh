@@ -13,6 +13,8 @@
 #ifndef PYTHON_DUNE_XT_GRID_WALKER_HH
 #define PYTHON_DUNE_XT_GRID_WALKER_HH
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 #include <pybind11/functional.h>
 
@@ -112,7 +114,7 @@ public:
       ClassName += "_" + layer_id;
     bound_type c(m, ClassName.c_str(), ClassName.c_str());
 
-    c.def(py::init([](GridProvider<G>& grid_provider) { return new type(grid_provider.leaf_view()); }),
+    c.def(py::init([](GridProvider<G>& grid_provider) { return std::make_unique<type>(grid_provider.leaf_view()); }),
           "grid_provider"_a);
 
     addbind_methods(c);
@@ -133,7 +135,9 @@ public:
       ClassName += "_" + layer_id;
     bound_type c(m, ClassName.c_str(), ClassName.c_str());
 
-    c.def(py::init([](CouplingGridProvider<GV>& grid_provider) { return new type(grid_provider.coupling_view()); }),
+    c.def(py::init([](CouplingGridProvider<GV>& grid_provider) {
+            return std::make_unique<type>(grid_provider.coupling_view());
+          }),
           "grid_provider"_a);
 
     addbind_methods(c);
@@ -148,7 +152,7 @@ public:
     using namespace pybind11::literals;
     m.def(
         Common::to_camel_case(class_id).c_str(),
-        [](GridProvider<G>& grid_provider) { return new type(grid_provider.leaf_view()); },
+        [](GridProvider<G>& grid_provider) { return std::make_unique<type>(grid_provider.leaf_view()); },
         "grid_provider"_a,
         py::keep_alive<0, 1>());
   } // ... bind_leaf_factory(...)
@@ -159,7 +163,7 @@ public:
     m.def(
         Common::to_camel_case(class_id).c_str(),
         [](CouplingGridProvider<GV>& coupling_grid_provider) {
-          return new type(coupling_grid_provider.coupling_view());
+          return std::make_unique<type>(coupling_grid_provider.coupling_view());
         },
         "coupling_grid_provider"_a);
   } // ... bind_coupling_factory(...)

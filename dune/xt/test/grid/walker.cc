@@ -11,6 +11,7 @@
 
 #include <dune/xt/test/main.hxx>
 
+#include <array>
 #include <memory>
 #include <stdexcept>
 
@@ -43,7 +44,7 @@ public:
     ++num_destructions_;
   }
 
-  FunctorInterface* copy() override
+  std::unique_ptr<FunctorInterface> copy() override
   {
     throw std::runtime_error("copy() failed");
   }
@@ -209,7 +210,7 @@ struct GridWalkerTest : public ::testing::Test
     auto filter_counter = GenericIntersectionFunctor<GridLayerType>(
         do_nothing, [&](const IntersectionType&, const EntityType&, const EntityType&) { filter_count++; }, do_nothing);
     const auto info = make_alldirichlet_boundaryinfo(gv);
-    BoundaryDetectorFunctor<GridLayerType> detector(*info, new DirichletBoundary());
+    BoundaryDetectorFunctor<GridLayerType> detector(*info, std::make_unique<DirichletBoundary>());
 
     ApplyOn::BoundaryIntersections<GridLayerType> on_all_boundaries;
     walker.append(filter_counter, ApplyOn::BoundaryIntersections<GridLayerType>());
@@ -221,6 +222,60 @@ struct GridWalkerTest : public ::testing::Test
     EXPECT_EQ(filter_count, detector.result());
     walker_copy.walk(true);
     EXPECT_EQ(2 * filter_count, detector.result());
+  }
+
+  // Each functor given by functions is counted together with the filter it was appended with.
+  void check_append_functions()
+  {
+    const auto gv = grid_prv.grid().leafGridView();
+    const size_t num_elements = gv.indexSet().size(0);
+    const auto first_only = [](const auto& grid_view, const EntityType& element) {
+      return grid_view.indexSet().index(element) == 0;
+    };
+    const auto on_boundary = [](const auto& /*grid_view*/, const IntersectionType& intersection) {
+      return intersection.boundary();
+    };
+    size_t num_boundary_intersections = 0;
+    for (auto&& element : elements(gv))
+      for (auto&& intersection : intersections(gv, element))
+        num_boundary_intersections += intersection.boundary() ? 1 : 0;
+
+    size_t num_prepared = 0;
+    size_t num_finalized = 0;
+    const auto prepare = [&num_prepared] { ++num_prepared; };
+    const auto finalize = [&num_finalized] { ++num_finalized; };
+    std::array<size_t, 4> element_counts{};
+    std::array<size_t, 4> intersection_counts{};
+    const auto count_element = [&element_counts](const size_t ii) {
+      return [&element_counts, ii](const EntityType& /*element*/) { ++element_counts[ii]; };
+    };
+    const auto count_intersection = [&intersection_counts](const size_t ii) {
+      return [&intersection_counts, ii](const IntersectionType& /*intersection*/,
+                                        const EntityType& /*inside*/,
+                                        const EntityType& /*outside*/) { ++intersection_counts[ii]; };
+    };
+    const ApplyOn::NoElements<GridLayerType> no_elements;
+    const ApplyOn::BoundaryIntersections<GridLayerType> boundary_intersections;
+
+    Walker<GridLayerType> walker(gv);
+    walker.append(prepare, count_element(0), finalize, no_elements);
+    walker.append(prepare, count_element(1), finalize, first_only);
+    walker.append(prepare, count_intersection(0), finalize, boundary_intersections);
+    walker.append(prepare, count_intersection(1), finalize, on_boundary);
+    walker.append(prepare,
+                  count_element(2),
+                  count_intersection(2),
+                  finalize,
+                  ApplyOn::AllElements<GridLayerType>(),
+                  boundary_intersections);
+    walker.append(prepare, count_element(3), count_intersection(3), finalize, first_only, on_boundary);
+    walker.walk();
+
+    EXPECT_EQ((std::array<size_t, 4>{0, 1, num_elements, 1}), element_counts);
+    const auto nbi = num_boundary_intersections;
+    EXPECT_EQ((std::array<size_t, 4>{nbi, nbi, nbi, nbi}), intersection_counts);
+    EXPECT_EQ(6, num_prepared);
+    EXPECT_EQ(6, num_finalized);
   }
 
   void check_walker_to_walker()
@@ -344,6 +399,10 @@ TYPED_TEST(GridWalkerTest, boundaries)
 {
   this->check_boundaries();
   this->check_partitioning();
+}
+TYPED_TEST(GridWalkerTest, append_functions)
+{
+  this->check_append_functions();
 }
 TYPED_TEST(GridWalkerTest, walker_to_walker)
 {

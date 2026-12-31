@@ -9,6 +9,8 @@
 
 #include "config.h"
 
+#include <memory>
+
 #include <pybind11/pybind11.h>
 
 #include <dune/xt/grid/grids.hh>
@@ -122,7 +124,8 @@ public:
     m.def(
         XT::Common::to_camel_case(class_id).c_str(),
         [](const BS& bochner_space, py::list list_of_vectors, const MatchingVectorTag&, const std::string& name) {
-          return new type(bochner_space, make_vector_array(bochner_space, list_of_vectors).release(), name);
+          return std::make_unique<type>(
+              bochner_space, make_vector_array(bochner_space, list_of_vectors).release(), name);
         },
         "space"_a,
         "list_of_vectors"_a,
@@ -134,7 +137,8 @@ public:
       m.def(
           XT::Common::to_camel_case(class_id).c_str(),
           [](const BS& bochner_space, py::list list_of_vectors, const std::string& name, const MatchingVectorTag&) {
-            return new type(bochner_space, make_vector_array(bochner_space, list_of_vectors).release(), name);
+            return std::make_unique<type>(
+                bochner_space, make_vector_array(bochner_space, list_of_vectors).release(), name);
           },
           "space"_a,
           "list_of_vectors"_a,
