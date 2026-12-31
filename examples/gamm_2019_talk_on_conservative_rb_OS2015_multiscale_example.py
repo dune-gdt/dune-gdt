@@ -1,7 +1,7 @@
 # ruff: noqa: F403, F405, E402  (pymor talk/demo script: `from pymor.basic import *` is intentional)
 import numpy as np
 
-from pymor.basic import *
+from pymor.basic import *  # NOSONAR(S2208)
 from pymor.bindings.dunext import DuneXTMatrixOperator, DuneXTVectorSpace
 from pymor.bindings.dunegdt import DuneGDTVisualizer
 from pymor.vectorarrays.list import ListVectorArray

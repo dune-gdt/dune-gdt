@@ -1,5 +1,5 @@
 # ruff: noqa: F403, F405  (pymor talk/demo script: `from pymor.basic import *` is intentional)
-from pymor.basic import *
+from pymor.basic import *  # NOSONAR(S2208)
 
 logger = getLogger("main.simulate_single_greedy_step")
 
