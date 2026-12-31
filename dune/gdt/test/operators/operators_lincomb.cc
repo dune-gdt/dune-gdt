@@ -229,6 +229,89 @@ GTEST_TEST(operators_lincomb, decomposes_owned_derived_lincombs)
 }
 
 
+// Owns its summand as a member, the base class only references it.
+template <class LincombType, class MatrixOperatorType>
+class MemberOwningLincombOperator : public LincombType
+{
+public:
+  MemberOwningLincombOperator(LincombType&& lincomb, std::unique_ptr<MatrixOperatorType> op, bool& destroyed)
+    : LincombType(std::move(lincomb))
+    , op_(std::move(op))
+    , destroyed_(destroyed)
+  {
+    this->add(*op_, 2.);
+  }
+
+  ~MemberOwningLincombOperator() override
+  {
+    destroyed_ = true;
+  }
+
+private:
+  const std::unique_ptr<MatrixOperatorType> op_;
+  bool& destroyed_;
+}; // class MemberOwningLincombOperator
+
+
+GTEST_TEST(operators_lincomb, keeps_owned_lincombs_alive)
+{
+  with_two_diagonal_operators([]<class MatrixOperatorType>(const auto& space,
+                                                           const auto n,
+                                                           const auto& matrix_a,
+                                                           const auto& /*matrix_b*/,
+                                                           MatrixOperatorType& op_a,
+                                                           auto& /*op_b*/,
+                                                           const auto& source) {
+    using LincombType = std::decay_t<decltype(make_lincomb_operator(space))>;
+    using OwningType = MemberOwningLincombOperator<LincombType, MatrixOperatorType>;
+    const auto check = [&space, &n, &matrix_a, &op_a, &source](auto outer, auto outermost) {
+      bool destroyed = false;
+      {
+        auto owned_op =
+            std::make_unique<MatrixOperatorType>(space.grid_view(), space, space, std::make_unique<M>(matrix_a));
+        outer.add(std::make_unique<OwningType>(make_lincomb_operator(space), std::move(owned_op), destroyed), 3.);
+        EXPECT_FALSE(destroyed);
+        // decomposing outer has to share the ownership
+        outermost.add(std::make_unique<decltype(outer)>(std::move(outer)), 5.);
+        EXPECT_FALSE(destroyed);
+        const auto range = outermost.apply(source);
+        const auto range_a = op_a.apply(source);
+        for (size_t ii = 0; ii < n; ++ii)
+          EXPECT_DOUBLE_EQ(30. * range_a.get_entry(ii), range.get_entry(ii));
+        [[maybe_unused]] const auto released = std::move(outermost);
+      }
+      EXPECT_TRUE(destroyed);
+    };
+    check(make_lincomb_operator(space), make_lincomb_operator(space));
+    check(make_const_lincomb_operator(space.grid_view(), space, space),
+          make_const_lincomb_operator(space.grid_view(), space, space));
+  });
+}
+
+
+GTEST_TEST(operators_lincomb, accepts_named_pointers_to_derived_operators)
+{
+  with_two_diagonal_operators([]<class MatrixOperatorType>(const auto& space,
+                                                           const auto /*n*/,
+                                                           const auto& matrix_a,
+                                                           const auto& /*matrix_b*/,
+                                                           MatrixOperatorType& /*op_a*/,
+                                                           auto& /*op_b*/,
+                                                           const auto& /*source*/) {
+    const auto check = [&space, &matrix_a](auto lincomb) {
+      MatrixOperatorType* op =
+          std::make_unique<MatrixOperatorType>(space.grid_view(), space, space, std::make_unique<M>(matrix_a))
+              .release();
+      lincomb.add(op, 2.);
+      ASSERT_EQ(1u, lincomb.num_ops());
+      EXPECT_EQ(op, &lincomb.op(0));
+    };
+    check(make_lincomb_operator(space));
+    check(make_const_lincomb_operator(space.grid_view(), space, space));
+  });
+}
+
+
 GTEST_TEST(operators_lincomb, jacobian_with_structured_per_summand_opts)
 {
   with_two_diagonal_operators([](const auto& space,

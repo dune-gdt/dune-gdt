@@ -281,17 +281,24 @@ public:
   template <class Op>
   void add(std::unique_ptr<Op> op, const FieldType& coeff = 1.)
   {
-    if constexpr (std::is_base_of_v<ThisType, Op>)
-      this->add(static_cast<const ThisType&>(*op), coeff); // shares all operators owned by op, so op is not required
-    else
+    if constexpr (std::is_base_of_v<ThisType, Op>) {
+      this->add(static_cast<const ThisType&>(*op), coeff);
+      this->keep_alive_.emplace_back(std::move(op)); // a derived class may own operators op only references
+    } else
       this->add(std::unique_ptr<OperatorType>(std::move(op)), coeff);
   }
 
+  // These are no templates, to also accept named pointers to derived classes.
   /// \attention Takes ownership of op, do not delete it manually!
-  template <class Op>
-  void add(Op*&& op, const FieldType& coeff = 1.)
+  void add(OperatorType*&& op, const FieldType& coeff = 1.)
   {
-    this->add(std::unique_ptr<Op>(std::move(op)), coeff);
+    this->add(std::unique_ptr<OperatorType>(std::move(op)), coeff);
+  }
+
+  /// \attention Takes ownership of op, do not delete it manually!
+  void add(ThisType*&& op, const FieldType& coeff = 1.)
+  {
+    this->add(std::unique_ptr<ThisType>(std::move(op)), coeff);
   }
 
   /// \}
@@ -598,19 +605,26 @@ public:
   template <class Op>
   void add(std::unique_ptr<Op> op, const FieldType& coeff = 1.)
   {
-    if constexpr (std::is_base_of_v<ThisType, Op>)
-      this->add(static_cast<ThisType&>(*op), coeff); // shares all operators owned by op, so op is not required
-    else if constexpr (std::is_base_of_v<BaseType, Op>)
+    if constexpr (std::is_base_of_v<ThisType, Op>) {
+      this->add(static_cast<ThisType&>(*op), coeff);
+      this->keep_alive_.emplace_back(std::move(op)); // a derived class may own operators op only references
+    } else if constexpr (std::is_base_of_v<BaseType, Op>)
       BaseType::add(std::move(op), coeff);
     else
       this->add(std::unique_ptr<OperatorType>(std::move(op)), coeff);
   }
 
+  // These are no templates, to also accept named pointers to derived classes.
   /// \attention Takes ownership of op, do not delete it manually!
-  template <class Op>
-  void add(Op*&& op, const FieldType& coeff = 1.)
+  void add(OperatorType*&& op, const FieldType& coeff = 1.)
   {
-    this->add(std::unique_ptr<Op>(std::move(op)), coeff);
+    this->add(std::unique_ptr<OperatorType>(std::move(op)), coeff);
+  }
+
+  /// \attention Takes ownership of op, do not delete it manually!
+  void add(ThisType*&& op, const FieldType& coeff = 1.)
+  {
+    this->add(std::unique_ptr<ThisType>(std::move(op)), coeff);
   }
 
   /// \}
