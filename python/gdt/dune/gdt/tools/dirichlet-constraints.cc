@@ -14,6 +14,7 @@
 #include <pybind11/pybind11.h>
 #include <pybind11/stl.h>
 
+#include <dune/xt/grid/boundaryinfo/macrogridbased.hh>
 #include <dune/xt/grid/type_traits.hh>
 #include <dune/xt/grid/grids.hh>
 #include <dune/xt/grid/gridprovider/provider.hh>
@@ -25,7 +26,6 @@
 #include <python/xt/dune/xt/common/fvector.hh>
 #include <python/xt/dune/xt/common/parameter.hh>
 #include <python/xt/dune/xt/grid/grids.bindings.hh>
-#include <python/xt/dune/xt/grid/dd_glued_gridprovider/provider.cc>
 #include <python/xt/dune/xt/la/traits.hh>
 
 

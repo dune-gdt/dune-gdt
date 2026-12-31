@@ -21,6 +21,7 @@
 #include <dune/xt/grid/boundaryinfo/allreflecting.hh>
 #include <dune/xt/grid/boundaryinfo/boundarysegment.hh>
 #include <dune/xt/grid/boundaryinfo/interfaces.hh>
+#include <dune/xt/grid/boundaryinfo/macrogridbased.hh>
 #include <dune/xt/grid/boundaryinfo/normalbased.hh>
 #include <dune/xt/grid/boundaryinfo/factory.hh>
 #include <dune/xt/grid/boundaryinfo/types.hh>

@@ -20,6 +20,7 @@
 #include <dune/xt/common/parallel/mpi_comm_wrapper.hh>
 #include <dune/xt/common/ranges.hh>
 #include <dune/xt/la/container/common/vector/dense.hh>
+#include <dune/xt/grid/boundaryinfo/macrogridbased.hh>
 #include <dune/xt/grid/dd/glued.hh>
 #include <dune/xt/grid/entity.hh>
 #include <dune/xt/grid/element.hh>
@@ -37,62 +38,6 @@
 #include <python/xt/dune/xt/common/fvector.hh>
 #include <python/xt/dune/xt/grid/grids.bindings.hh>
 
-
-namespace Dune::XT::Grid {
-
-/**
- * TODO: MOVE THIS ELSEWHERE !
- */
-template <class MacroGV, class MicroGV>
-class MacroGridBasedBoundaryInfo : public Dune::XT::Grid::BoundaryInfo<Dune::XT::Grid::extract_intersection_t<MicroGV>>
-{
-  using BaseType = Dune::XT::Grid::BoundaryInfo<Dune::XT::Grid::extract_intersection_t<MicroGV>>;
-
-public:
-  using typename BaseType::IntersectionType;
-  using MacroBoundaryInfoType = Dune::XT::Grid::BoundaryInfo<Dune::XT::Grid::extract_intersection_t<MacroGV>>;
-  using MacroElementType = Dune::XT::Grid::extract_entity_t<MacroGV>;
-
-  MacroGridBasedBoundaryInfo(const MacroGV macro_grid_view,
-                             const MacroElementType macro_element,
-                             const MacroBoundaryInfoType& macro_boundary_info)
-    : macro_grid_view_(macro_grid_view)
-    , macro_element_(macro_element)
-    , macro_boundary_info_(macro_boundary_info)
-  {
-  }
-
-  const Dune::XT::Grid::BoundaryType& type(const IntersectionType& intersection) const final
-  {
-    // find out if this micro intersection lies within the macro element or on a macro intersection
-    for (auto&& macro_intersection : intersections(macro_grid_view_, macro_element_)) {
-      const int num_corners = intersection.geometry().corners();
-      int num_corners_inside = 0;
-      int num_corners_outside = 0;
-      for (int cc = 0; cc < num_corners; ++cc) {
-        const auto micro_corner = intersection.geometry().corner(cc);
-        if (XT::Grid::contains(macro_intersection, micro_corner))
-          ++num_corners_inside;
-        else
-          ++num_corners_outside;
-      }
-      if (num_corners_inside == num_corners && num_corners_outside == 0) {
-        // we found the macro intersection this micro intersection belongs to
-        return macro_boundary_info_.type(macro_intersection);
-      }
-    }
-    // we could not find a macro intersection this micro intersection belongs to
-    return no_boundary_;
-  } // ... type(...)
-
-  const MacroGV macro_grid_view_;
-  const MacroElementType macro_element_;
-  const MacroBoundaryInfoType& macro_boundary_info_;
-  const XT::Grid::NoBoundary no_boundary_;
-}; // class MacroGridBasedBoundaryInfo
-
-
-} // namespace Dune::XT::Grid
 
 namespace Dune::XT::Grid::bindings {
 
