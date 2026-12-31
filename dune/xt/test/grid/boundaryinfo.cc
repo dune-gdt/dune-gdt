@@ -86,6 +86,25 @@ struct BoundaryInfoTest : public ::testing::Test
     // exercise the textual representation
     EXPECT_FALSE(info->str().empty());
   }
+
+  // Registered normals do not need to have length 1.
+  void check_normalbased_with_scaled_normals()
+  {
+    NormalBasedBoundaryInfo<IntersectionType> info;
+    using WorldType = typename NormalBasedBoundaryInfo<IntersectionType>::WorldType;
+    for (size_t ii = 0; ii < d; ++ii) {
+      WorldType normal(0.);
+      normal[ii] = 2.;
+      info.register_new_normal(normal, std::make_unique<DirichletBoundary>());
+      // the same direction must not be registered twice, no matter the length
+      EXPECT_THROW(info.register_new_normal(normal, std::make_unique<NeumannBoundary>()), Dune::InvalidStateException);
+      normal[ii] = 1.;
+      EXPECT_THROW(info.register_new_normal(normal, std::make_unique<NeumannBoundary>()), Dune::InvalidStateException);
+      normal[ii] = -0.5;
+      info.register_new_normal(normal, std::make_unique<DirichletBoundary>());
+    }
+    check_classification(info, dirichlet_boundary);
+  }
 };
 
 using GridDims = ::testing::Types<::Int<1>, ::Int<2>, ::Int<3>>;
@@ -107,17 +126,21 @@ TYPED_TEST(BoundaryInfoTest, normalbased)
 {
   this->check_normalbased();
 }
+TYPED_TEST(BoundaryInfoTest, normalbased_with_scaled_normals)
+{
+  this->check_normalbased_with_scaled_normals();
+}
 
 
 GTEST_TEST(BoundaryTypes, make_and_compare)
 {
-  // note: make_boundary_type does not support AbsorbingBoundary, so it is intentionally omitted here
   for (const auto& id : {NoBoundary().id(),
                          UnknownBoundary().id(),
                          DirichletBoundary().id(),
                          NeumannBoundary().id(),
                          RobinBoundary().id(),
                          ReflectingBoundary().id(),
+                         AbsorbingBoundary().id(),
                          InflowBoundary().id(),
                          OutflowBoundary().id(),
                          InflowOutflowBoundary().id(),

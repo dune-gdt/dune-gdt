@@ -20,7 +20,9 @@
 #endif
 
 #include <complex>
+#include <cstdlib>
 #include <memory>
+#include <string>
 #include <type_traits>
 #include <iostream>
 
@@ -193,11 +195,16 @@ template <class MatType>
 struct MatrixAbstraction;
 
 
-//! turns a compiler-mangled type name into a human-readable one (where supported by the compiler)
+//! turns a compiler-mangled type name into a human-readable one (where supported by the compiler), returns the given
+//! name if that fails
 inline std::string demangle_typename(const std::string& mangled_name)
 {
 #ifdef __GNUC__
-  return abi::__cxa_demangle(mangled_name.c_str(), nullptr, nullptr, nullptr);
+  // the returned buffer is allocated with malloc
+  const auto free_buffer = [](char* buffer) { std::free(buffer); };
+  const std::unique_ptr<char, decltype(free_buffer)> demangled_name(
+      abi::__cxa_demangle(mangled_name.c_str(), nullptr, nullptr, nullptr), free_buffer);
+  return demangled_name ? std::string(demangled_name.get()) : mangled_name;
 #else // ifdef __GNUC__
   return mangled_name;
 #endif // ifdef __GNUC__

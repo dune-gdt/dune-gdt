@@ -214,12 +214,12 @@ static inline std::unique_ptr<BoundaryType> make_boundary_type(const std::string
     return std::make_unique<RobinBoundary>();
   if (id == ReflectingBoundary().id())
     return std::make_unique<ReflectingBoundary>();
+  if (id == AbsorbingBoundary().id())
+    return std::make_unique<AbsorbingBoundary>();
   if (id == InflowBoundary().id())
     return std::make_unique<InflowBoundary>();
   if (id == OutflowBoundary().id())
     return std::make_unique<OutflowBoundary>();
-  if (id == InflowBoundary().id())
-    return std::make_unique<InflowBoundary>();
   if (id == InflowOutflowBoundary().id())
     return std::make_unique<InflowOutflowBoundary>();
   if (id == ImpermeableBoundary().id())
