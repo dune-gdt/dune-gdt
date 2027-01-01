@@ -59,10 +59,7 @@ public:
   explicit MatrixInverter(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
-    const auto type = options_.template get<std::string>("type");
-    const XT::Common::Configuration default_opts = MatrixInverterOptions<MatrixType>::options(type);
-    if (!options_.get("delay_computation", default_opts.get<bool>("delay_computation")))
-      compute();
+    this->compute_unless_delayed();
   }
 
   void compute() final

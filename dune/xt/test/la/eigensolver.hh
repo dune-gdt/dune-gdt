@@ -52,6 +52,9 @@ struct EigenSolverTest : public ::testing::Test
     M::set_entry(broken_matrix_, 0, 0, std::numeric_limits<typename M::S>::infinity());
   }
 
+  // EigenSolverType is not copyable. Were this true, its perfect-forwarding ctor would have hijacked the copy.
+  static_assert(!std::is_constructible_v<EigenSolverType, EigenSolverType&>);
+
   static void exports_correct_types()
   {
     const bool MatrixType_is_correct = std::is_same<typename EigenSolverType::MatrixType, MatrixType>::value;
