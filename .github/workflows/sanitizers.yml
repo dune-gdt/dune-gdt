@@ -130,7 +130,8 @@ jobs:
       run: |
         # The instrumented test binaries need more memory than the regular ones, so this is nproc / 2
         # instead of nproc - 1. Goes on after an error (-k 0), to run as many tests as possible.
-        xargs cmake --build --preset="${PRESET}" --parallel "$(($(nproc) / 2))" --target < "${BUILD_DIR}/selected_targets" -- -k 0
+        mapfile -t targets < "${BUILD_DIR}/selected_targets"
+        cmake --build --preset="${PRESET}" --parallel "$(($(nproc) / 2))" --target "${targets[@]}" -- -k 0
 
     - name: Test
       id: test
