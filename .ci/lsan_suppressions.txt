@@ -1,0 +1,19 @@
+# Leaks in dependencies, which we cannot fix here. Used by the clang22-asan-ubsan test preset.
+# Each entry needs a reason. Do not add leaks of our own code: fix them, or report them as an issue.
+#
+# An entry hides all leaks with a matching function or library anywhere in the stack trace, so it has
+# to be as specific as possible.
+
+# ALBERTA: free_dof_admins() in Common/memory.c frees the contents of each DOF_ADMIN, but not the
+# DOF_ADMIN itself and its name. Each grid leaks them.
+leak:AI_get_dof_admin
+
+# dune-uggrid: the C++ class "domain" has a std::vector of boundary segments, but is kept in the
+# environment tree of UG, which was written for C structs and never calls a destructor.
+leak:Dune::UG::D2::linear_segment
+leak:Dune::UG::D3::linear_segment
+
+# CPython does not free everything when an embedded interpreter is finalized, and neither do the
+# extension modules. The bindings themselves are not tested with this preset.
+leak:libpython3
+leak:/numpy/

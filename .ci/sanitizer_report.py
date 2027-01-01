@@ -54,6 +54,10 @@ RUNTIME_ERROR = re.compile(
 )
 SUMMARY = re.compile(r"^SUMMARY: (?P<text>\w+Sanitizer: .*)$")
 LEAK = re.compile(r"^(?P<kind>Direct|Indirect) leak of ")
+FUNCTION = re.compile(r"^\s*#\d+ 0x[0-9a-f]+ in (?P<function>.+?) \(?/")
+ALLOCATOR = re.compile(
+    r"operator new|(__interceptor_)?(malloc|calloc|realloc|strdup|posix_memalign|aligned_alloc)\b"
+)
 FRAME = re.compile(
     r"^\s*#\d+ 0x[0-9a-f]+ (?:in (?P<function>.*?) )?(?P<location>/\S+?:\d+(?::\d+)?)$"
 )
@@ -91,6 +95,15 @@ def _own_frame(lines, root):
     return None
 
 
+def _allocating_function(lines):
+    """Innermost function which is not an allocator itself, for stack traces without any of our own code."""
+    for line in lines:
+        match = FUNCTION.match(line)
+        if match and not ALLOCATOR.match(match["function"]):
+            return f"in {match['function'][:120]}"
+    return "at an unknown location"
+
+
 def _shorten(lines, root):
     lines = [_relative_text(line.rstrip(), root) for line in lines]
     lines = [
@@ -116,8 +129,9 @@ def _leaks(lines, root):
     direct = [block for block in blocks if LEAK.match(block[0])["kind"] == "Direct"]
     for block in direct or blocks:
         where = _own_frame(block[1:], root)
+        where = f"at {where}" if where else _allocating_function(block[1:])
         yield {
-            "title": f"LeakSanitizer: memory leak, allocated at {where or 'an unknown location'}",
+            "title": f"LeakSanitizer: memory leak, allocated {where}",
             "trace": _shorten(block, root),
         }
 

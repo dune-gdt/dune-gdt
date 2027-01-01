@@ -140,6 +140,21 @@ def test_extract_findings_lists_each_direct_leak():
     ]
 
 
+def test_extract_findings_names_the_function_for_leaks_without_our_code():
+    lines = [
+        line
+        for line in LSAN.splitlines()
+        if ROOT not in line and "std::allocator" not in line
+    ]
+    lines[
+        lines.index("    #0 0x1 in operator new(unsigned long) (/b/test+0x11)") + 1 : 0
+    ] = ["    #1 0x2 in lib::create(int) (/b/lib.so+0x11) (BuildId: 12)"]
+    assert titles("\n".join(lines)) == [
+        "LeakSanitizer: memory leak, allocated in lib::create(int)",
+        "LeakSanitizer: memory leak, allocated at an unknown location",
+    ]
+
+
 def test_extract_findings_returns_each_finding_once():
     assert len(titles(TSAN + UBSAN + TSAN)) == 2
 
