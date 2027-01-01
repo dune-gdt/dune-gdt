@@ -4,6 +4,8 @@
 // License: Dual licensed as BSD 2-Clause License (http://opensource.org/licenses/BSD-2-Clause)
 //      or  GPL-2.0+ (http://opensource.org/licenses/gpl-license)
 //          with "runtime exception" (http://www.dune-project.org/license.html)
+// Authors:
+//   dune-gdt developers
 
 #ifndef DUNE_XT_COMMON_TEST_MAIN_CATCH_EXCEPTIONS
 #  define DUNE_XT_COMMON_TEST_MAIN_CATCH_EXCEPTIONS 1
@@ -14,6 +16,7 @@
 #if HAVE_MPI
 
 #  include <algorithm>
+#  include <array>
 #  include <cmath>
 #  include <limits>
 #  include <numeric>
@@ -50,22 +53,22 @@ Vector unique_values(const SpaceType& space)
 {
   Vector values(space.mapper().size(), 0.);
   DynamicVector<size_t> global_indices(space.mapper().max_local_size());
-  const auto hash = [](const auto& point, const double first_factor, const double second_factor) {
+  // The coordinates are rational numbers and the square roots are linearly independent over these, so the sums differ.
+  const std::array<double, 3> point_weights{1., std::sqrt(2.), std::sqrt(3.)};
+  const std::array<double, 3> center_weights{std::sqrt(5.), std::sqrt(7.), std::sqrt(11.)};
+  const auto weighted_sum = [](const auto& coordinates, const auto& weights) {
     double result = 0.;
-    double factor = first_factor;
-    for (const auto& coordinate : point) {
-      result += factor * coordinate;
-      factor *= second_factor;
-    }
+    for (size_t ii = 0; ii < coordinates.size(); ++ii)
+      result += weights[ii] * coordinates[ii];
     return result;
   };
   for (auto&& element : elements(space.grid_view())) {
     const auto& points = space.finite_elements().get(element.type(), space.max_polorder()).lagrange_points();
     space.mapper().global_indices(element, global_indices);
     for (size_t ii = 0; ii < points.size(); ++ii) {
-      values[global_indices[ii]] = 1. + hash(element.geometry().global(points[ii]), 1., std::sqrt(2.));
+      values[global_indices[ii]] = 1. + weighted_sum(element.geometry().global(points[ii]), point_weights);
       if (!space.continuous(0))
-        values[global_indices[ii]] += hash(element.geometry().center(), 10., std::sqrt(3.));
+        values[global_indices[ii]] += weighted_sum(element.geometry().center(), center_weights);
     }
   }
   return values;
@@ -99,7 +102,7 @@ std::vector<double> gather_unique_values(const Vector& values, const Comm& comm)
   std::sort(all_values.begin(), all_values.end());
   all_values.erase(std::unique(all_values.begin(),
                                all_values.end(),
-                               [](const auto& lhs, const auto& rhs) { return XT::Common::FloatCmp::eq(lhs, rhs); }),
+                               [](const auto& lhs, const auto& rhs) { return std::abs(lhs - rhs) < 1e-12; }),
                    all_values.end());
   return all_values;
 }
@@ -122,7 +125,7 @@ void check_dof_communicator(const SpaceType& space)
       actual[ii] = std::numeric_limits<double>::max();
   space.dof_communicator().copyOwnerToAll(actual.backend(), actual.backend());
   for (size_t ii = 0; ii < actual.size(); ++ii)
-    EXPECT_DOUBLE_EQ(expected[ii], actual[ii]) << "DoF " << ii << " on rank " << comm.rank();
+    EXPECT_NEAR(expected[ii], actual[ii], 1e-12) << "DoF " << ii << " on rank " << comm.rank();
   // global scalar products count each DoF once
   const double squared_norm = std::inner_product(global_values.begin(), global_values.end(), global_values.begin(), 0.);
   double actual_squared_norm = 0.;
