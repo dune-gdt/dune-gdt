@@ -23,6 +23,7 @@
 #include <dune/istl/owneroverlapcopy.hh>
 
 #include <dune/xt/common/parallel/helper.hh>
+#include <dune/xt/grid/type_traits.hh>
 
 #include "helper.hh"
 
@@ -80,11 +81,10 @@ public:
     return std::make_unique<Type>(gridView.comm(), SolverCategory::overlapping);
   }
 
-  template <class GV, size_t r, size_t rD, class R>
-  static bool prepare(const SpaceInterface<GV, r, rD, R>& space, Type& communicator)
+  template <class SpaceType>
+  static bool prepare(const SpaceType& space, Type& communicator)
   {
-    if (communicator.communicator().size() > 1)
-      GDT::GenericParallelHelper<GV, r, rD, R>(space, 1).setup_parallel_indexset(communicator);
+    setup_parallel_index_set(space.mapper(), communicator);
     return true;
   } // ... prepare(...)
 

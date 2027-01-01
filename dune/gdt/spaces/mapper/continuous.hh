@@ -139,6 +139,13 @@ public:
     }
   } // ... globalIndices(...)
 
+  std::pair<unsigned int, unsigned int> attached_sub_entity(const ElementType& element,
+                                                            const size_t local_index) const override final
+  {
+    const auto& local_key = local_coefficients(element.type()).local_key(local_index);
+    return {local_key.subEntity(), local_key.codim()};
+  }
+
   void update_after_adapt() override final
   {
     // Probably due to non-conforming intersections.

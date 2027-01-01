@@ -11,214 +11,127 @@
 
 /**
  * \file  helper.hh
- * \brief Helper for setting up the parallel DoF index set (owner/ghost partitioning) of a space for MPI communication.
+ * \brief Helper for setting up the parallel DoF index set of a space for MPI communication.
  **/
 #ifndef DUNE_GDT_SPACES_PARALLEL_HELPER_HH
 #define DUNE_GDT_SPACES_PARALLEL_HELPER_HH
 
-#include <limits>
+#if HAVE_MPI
 
-#include <dune/common/parallel/mpihelper.hh>
-#include <dune/common/stdstreams.hh>
-#include <dune/common/typetraits.hh>
+#  include <algorithm>
+#  include <limits>
+#  include <numeric>
+#  include <vector>
 
-#include <dune/istl/owneroverlapcopy.hh>
+#  include <dune/common/dynvector.hh>
 
-#include <dune/xt/common/math.hh>
+#  include <dune/grid/common/gridenums.hh>
+#  include <dune/grid/common/rangegenerators.hh>
 
-#include <dune/xt/la/container/istl.hh>
+#  include <dune/istl/owneroverlapcopy.hh>
 
-#include "datahandles.hh"
+#  include "datahandles.hh"
 
 namespace Dune {
 namespace GDT {
+namespace internal {
 
 
 /**
- * \brief Determines DoF ownership and ghost information for a space and sets up the parallel index set required for MPI
- *        communication.
+ * \brief Replaces each value by the minimum among all ranks which know the DoF.
+ *
+ * Two ranks may know the same DoF without communicating on its entity (if one of them only knows it from a ghost
+ * element of a third rank). So this is repeated until the values do not change anymore on any rank.
  */
-template <class GV, size_t r, size_t rD, class R>
-class GenericParallelHelper
+template <class GV, class T>
+void communicate_minimum(const GV& grid_view, const EntityDofs<GV>& entity_dofs, std::vector<T>& values)
 {
-  //! Type for storing rank values.
-  using RankIndex = int;
-
-  template <class S>
-  using CommunicatedVector = XT::LA::IstlDenseVector<S>;
-  //! Type used to store owner rank values of all DOFs.
-  using RankVector = CommunicatedVector<RankIndex>;
-  //! using bool as scalar type precludes using commondense
-  using BoolVector = CommunicatedVector<uint_fast8_t>;
-  //! Type used to store ghost flag of all DOFs,
-  using GhostVector = BoolVector;
-  using SpaceType = SpaceInterface<GV, r, rD, R>;
-  using DofCommunicatorType = typename SpaceType::DofCommunicatorType;
-
-
-public:
-  explicit GenericParallelHelper(const SpaceType& space, int verbose = 1)
-    : space_(space)
-    , rank_(space.grid_view().comm().rank())
-    , rank_vector_(space.mapper().size(), rank_)
-    , ghosts_(space.mapper().size(), false)
-    , verbose_(verbose)
-  {
-    auto view = space.grid_view();
-
-    // not optimal
-    _interiorBorder_all_interface = InteriorBorder_All_Interface;
-    _all_all_interface = All_All_Interface;
-
-    if (view.comm().size() > 1) {
-      // find out about ghosts
-      GDT::GhostDataHandle<GV, r, rD, R, GhostVector> gdh(space, ghosts_, false);
-      space.grid_view().communicate(gdh, _interiorBorder_all_interface, Dune::ForwardCommunication);
-
-      // create disjoint DOF partitioning
-      //            SpaceTypeDataHandle<SpaceType,RankVector,DisjointPartitioningGatherScatter<RankIndex> >
-      //  ibdh(space_,rank_vector_,DisjointPartitioningGatherScatter<RankIndex>(rank_));
-      GDT::DisjointPartitioningDataHandle<GV, r, rD, R, RankVector> pdh(space, rank_vector_);
-      space.grid_view().communicate(pdh, _interiorBorder_all_interface, Dune::ForwardCommunication);
-    }
+  int changed = 1;
+  while (changed > 0) {
+    const auto previous = values;
+    communicate_dofs(grid_view, entity_dofs, values, All_All_Interface, [](const T& lhs, const T& rhs) {
+      return std::min(lhs, rhs);
+    });
+    changed = grid_view.comm().max(static_cast<int>(values != previous));
   }
+} // ... communicate_minimum(...)
 
-public:
-  //! Returns the MPI rank of this process.
-  RankIndex rank() const
-  {
-    return rank_;
-  }
 
-#if HAVE_MPI
+} // namespace internal
 
-  /* \brief Sets up the parallel communication information for AMG.
-   *
-   * \warning  This function silenty assumes that the matrix only has a single level
-   *           of blocking and will not work correctly otherwise. Also note that AMG
-   *           will only work correctly for P1 discretisations.
-   *
-   * \param dof_communicator  The parallel information object providing index set, interfaces and
-   *           communicators.
-   */
-  void setup_parallel_indexset(DofCommunicatorType& dof_communicator);
 
-private:
-  // Checks whether a matrix block is owned by the current process. Used for the AMG
-  // construction and thus assumes a single level of blocking and blocks with ownership
-  // restricted to a single DOF.
-  bool owned_for_amg(std::size_t i) const
-  {
-    return rank_vector_[i] == rank_;
-  }
-
-#endif // HAVE_MPI
-
-private:
-  const SpaceType& space_;
-  const RankIndex rank_;
-  RankVector rank_vector_; // vector to identify unique decomposition
-  GhostVector ghosts_; // vector to identify ghost dofs
-  int verbose_;
-
-  //! The actual communication interface used when algorithm requires InteriorBorder_All_Interface.
-  InterfaceType _interiorBorder_all_interface;
-
-  //! The actual communication interface used when algorithm requires All_All_Interface.
-  InterfaceType _all_all_interface;
-};
-
-#if HAVE_MPI
-
-template <class GV, size_t r, size_t rD, class R>
-void GenericParallelHelper<GV, r, rD, R>::setup_parallel_indexset(DofCommunicatorType& dof_communicator)
+/**
+ * \brief Sets up the index set and the remote indices of a dof communicator.
+ *
+ * The index set contains all DoFs which are known to several ranks. Each of these is owned by the lowest rank on which
+ * it is attached to an interior element, and is a copy on all others.
+ *
+ * \note This is a collective operation.
+ */
+template <class GV, class DofCommunicatorType>
+void setup_parallel_index_set(const MapperInterface<GV>& mapper, DofCommunicatorType& dof_communicator)
 {
-
-  // ********************************************************************************
-  // In the following, the code will always assume that all DOFs stored in a single
-  // block of the BCRSMatrix are attached to the same entity and can be handled
-  // identically. For that reason, the code often restricts itself to inspecting the
-  // first entry of the blocks in the diverse BlockVectors.
-  // ********************************************************************************
-  const auto& view = space_.grid_view();
-  const auto vector_size = space_.mapper().size();
-
-  // Do we need to communicate at all?
-  const bool need_communication = view.comm().size() > 1;
-
-  // First find out which dofs we share with other processors
-  BoolVector sharedDOF(vector_size, false);
-
-  if (need_communication) {
-    GDT::SharedDOFDataHandle<GV, r, rD, R, BoolVector> data_handle(space_, sharedDOF, false);
-    view.communicate(data_handle, _all_all_interface, Dune::ForwardCommunication);
-  }
-
-  // Count shared dofs that we own
   using GlobalIndex = typename DofCommunicatorType::ParallelIndexSet::GlobalIndex;
-  GlobalIndex count{0};
+  using LocalIndex = typename DofCommunicatorType::ParallelIndexSet::LocalIndex;
+  constexpr auto unknown = std::numeric_limits<GlobalIndex>::max();
+  const auto& grid_view = mapper.grid_view();
+  const auto& comm = grid_view.comm();
+  std::vector<int> owner(mapper.size(), std::numeric_limits<int>::max());
+  std::vector<GlobalIndex> parallel_indices(mapper.size(), unknown);
 
-  for (size_t i = 0; i < sharedDOF.size(); ++i) {
-    if (owned_for_amg(i) && sharedDOF[i])
-      ++count;
-  }
-
-  // Communicate per-rank count of owned and shared DOFs to all processes.
-  std::vector<GlobalIndex> counts(view.comm().size());
-  view.comm().allgather(&count, 1, &(counts[0]));
-
-  // Compute start index start_p = \sum_{i=0}^{i<p} counts_i
-  GlobalIndex start = std::accumulate(counts.begin(), counts.begin() + rank_, GlobalIndex(0));
-
-  using GlobalIndexVector = CommunicatedVector<GlobalIndex>;
-  GlobalIndexVector scalarIndices(vector_size, std::numeric_limits<GlobalIndex>::max());
-
-  for (size_t i = 0; i < sharedDOF.size(); ++i) {
-    if (owned_for_amg(i) && sharedDOF[i]) {
-      scalarIndices[i] = start;
-      ++start;
+  if (comm.size() > 1) {
+    const EntityDofs<GV> entity_dofs(mapper);
+    // find the owner of each DoF
+    DynamicVector<size_t> global_indices(mapper.max_local_size());
+    for (auto&& element : elements(grid_view, Partitions::interior)) {
+      mapper.global_indices(element, global_indices);
+      for (size_t ii = 0; ii < mapper.local_size(element); ++ii)
+        owner[global_indices[ii]] = comm.rank();
     }
+    internal::communicate_minimum(grid_view, entity_dofs, owner);
+
+    // mark the DoFs which are known to other ranks, i.e. all those for which something is received
+    std::vector<int> shared(mapper.size(), 0);
+    communicate_dofs(
+        grid_view, entity_dofs, shared, All_All_Interface, [](const int& /*lhs*/, const int& /*rhs*/) { return 1; });
+
+    // number the shared ones consecutively, the owner decides
+    const auto is_shared_and_owned = [&](const size_t dof) { return shared[dof] > 0 && owner[dof] == comm.rank(); };
+    GlobalIndex num_shared_and_owned = 0;
+    for (size_t dof = 0; dof < mapper.size(); ++dof)
+      num_shared_and_owned += is_shared_and_owned(dof) ? 1 : 0;
+    std::vector<GlobalIndex> all_num_shared_and_owned(comm.size());
+    comm.allgather(&num_shared_and_owned, 1, all_num_shared_and_owned.data());
+    GlobalIndex next_index = std::accumulate(
+        all_num_shared_and_owned.begin(), all_num_shared_and_owned.begin() + comm.rank(), GlobalIndex(0));
+    for (size_t dof = 0; dof < mapper.size(); ++dof)
+      if (is_shared_and_owned(dof))
+        parallel_indices[dof] = next_index++;
+    internal::communicate_minimum(grid_view, entity_dofs, parallel_indices);
   }
 
-  // Publish global indices for the shared DOFS to other processors.
-  if (need_communication) {
-    GDT::MinDataHandle<GV, r, rD, R, GlobalIndexVector> data_handle(space_, scalarIndices);
-    view.communicate(data_handle, _interiorBorder_all_interface, Dune::ForwardCommunication);
-  }
+  // this is also required on a single rank, since the communicator refuses to communicate without (empty) remote
+  // indices
+  auto& index_set = dof_communicator.indexSet();
+  index_set.beginResize();
+  for (size_t dof = 0; dof < mapper.size(); ++dof)
+    if (parallel_indices[dof] != unknown)
+      index_set.add(parallel_indices[dof],
+                    LocalIndex(dof,
+                               owner[dof] == comm.rank() ? OwnerOverlapCopyAttributeSet::owner
+                                                         : OwnerOverlapCopyAttributeSet::copy));
+  index_set.endResize();
 
-  // Setup the index set
-  dof_communicator.indexSet().beginResize();
-  for (size_t i = 0; i < scalarIndices.size(); ++i) {
-    Dune::OwnerOverlapCopyAttributeSet::AttributeSet attr;
-    if (scalarIndices[i] != std::numeric_limits<GlobalIndex>::max()) {
-      // global index exist in index set
-      if (owned_for_amg(i)) {
-        // This dof is managed by us.
-        attr = Dune::OwnerOverlapCopyAttributeSet::owner;
-      } else {
-        attr = Dune::OwnerOverlapCopyAttributeSet::copy;
-      }
-      dof_communicator.indexSet().add(scalarIndices[i],
-                                      typename DofCommunicatorType::ParallelIndexSet::LocalIndex(i, attr));
-    }
-  }
-  dof_communicator.indexSet().endResize();
-
-  // Compute neighbors using communication
-  std::set<int> neighbors;
-
-  if (need_communication) {
-    SpaceNeighborDataHandle<GV, r, rD, R, int> data_handle(space_, rank_, neighbors);
-    view.communicate(data_handle, _all_all_interface, Dune::ForwardCommunication);
-  }
-
-  dof_communicator.remoteIndices().setNeighbours(neighbors);
+  // We deliberately do not call setNeighbours(): this would be faster, but the ranks we share DoFs with are not
+  // necessarily the ones we receive data from (see communicate_minimum()), and it does not work if there are ranks
+  // without any neighbours (these would wait for everyone else).
   dof_communicator.remoteIndices().template rebuild<false>();
-}
+} // ... setup_parallel_index_set(...)
 
-#endif // HAVE_MPI
 
 } // namespace GDT
 } // namespace Dune
+
+#endif // HAVE_MPI
 
 #endif // DUNE_GDT_SPACES_PARALLEL_HELPER_HH

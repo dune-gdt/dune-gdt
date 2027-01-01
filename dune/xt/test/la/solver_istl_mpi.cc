@@ -26,9 +26,9 @@
 
 using namespace Dune;
 
-using Communicator = OwnerOverlapCopyCommunication<unsigned long, int>;
-using Matrix = XT::LA::IstlRowMajorSparseMatrix<double>;
-using Vector = XT::LA::IstlDenseVector<double>;
+using CommunicatorType = OwnerOverlapCopyCommunication<unsigned long, int>;
+using MatrixType = XT::LA::IstlRowMajorSparseMatrix<double>;
+using VectorType = XT::LA::IstlDenseVector<double>;
 
 
 static double expected_solution(const double global_index)
@@ -53,8 +53,8 @@ GTEST_TEST(solver_istl_mpi, solves_a_distributed_system)
   const size_t end = std::min(owned_end + 1, global_size);
   const size_t local_size = end - begin;
 
-  Communicator communicator(MPIHelper::getCommunicator(), SolverCategory::overlapping);
-  using LocalIndex = typename Communicator::ParallelIndexSet::LocalIndex;
+  CommunicatorType communicator(MPIHelper::getCommunicator(), SolverCategory::overlapping);
+  using LocalIndex = typename CommunicatorType::ParallelIndexSet::LocalIndex;
   communicator.indexSet().beginResize();
   for (size_t ii = 0; ii < local_size; ++ii) {
     const auto global = begin + ii;
@@ -74,8 +74,8 @@ GTEST_TEST(solver_istl_mpi, solves_a_distributed_system)
       pattern.insert(ii, ii + 1);
   }
   pattern.sort();
-  Matrix matrix(local_size, local_size, pattern);
-  Vector rhs(local_size, 0.);
+  MatrixType matrix(local_size, local_size, pattern);
+  VectorType rhs(local_size, 0.);
   for (size_t ii = 0; ii < local_size; ++ii) {
     const auto global = static_cast<double>(begin + ii);
     matrix.set_entry(ii, ii, 2.);
@@ -91,11 +91,11 @@ GTEST_TEST(solver_istl_mpi, solves_a_distributed_system)
   if (end == global_size)
     rhs[local_size - 1] += expected_solution(static_cast<double>(global_size));
 
-  using Solver = XT::LA::Solver<Matrix, Communicator>;
+  using Solver = XT::LA::Solver<MatrixType, CommunicatorType>;
   const Solver solver(matrix, communicator);
   for (const auto& type : Solver::types()) {
     SCOPED_TRACE(type);
-    Vector solution(local_size, 0.);
+    VectorType solution(local_size, 0.);
     ASSERT_NO_THROW(solver.apply(rhs, solution, type));
     // the solution has to be correct in the overlap as well
     for (size_t ii = 0; ii < local_size; ++ii)

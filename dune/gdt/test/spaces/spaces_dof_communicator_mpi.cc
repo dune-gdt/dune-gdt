@@ -30,28 +30,31 @@
 #  include <dune/xt/grid/grids.hh>
 #  include <dune/xt/grid/gridprovider/cube.hh>
 #  include <dune/xt/la/container/istl.hh>
+#  include <dune/xt/la/solver.hh>
 
 #  include <dune/gdt/local/bilinear-forms/integrals.hh>
 #  include <dune/gdt/local/integrands/laplace.hh>
 #  include <dune/gdt/local/integrands/product.hh>
+#  include <dune/gdt/operators/bilinear-form.hh>
 #  include <dune/gdt/operators/matrix.hh>
 #  include <dune/gdt/spaces/h1/continuous-lagrange.hh>
+#  include <dune/gdt/spaces/hdiv/raviart-thomas.hh>
 #  include <dune/gdt/spaces/l2/discontinuous-lagrange.hh>
 #  include <dune/gdt/spaces/l2/finite-volume.hh>
+#  include <dune/gdt/spaces/skeleton/finite-volume.hh>
 
 using namespace Dune;
 using namespace Dune::GDT;
 
-using Matrix = XT::LA::IstlRowMajorSparseMatrix<double>;
-using Vector = XT::LA::IstlDenseVector<double>;
+using MatrixType = XT::LA::IstlRowMajorSparseMatrix<double>;
+using VectorType = XT::LA::IstlDenseVector<double>;
 
 
-// Maps each DoF to a value which is the same on each rank and, for a given space, different for each DoF: a function of
-// its Lagrange point and, if the DoFs are not shared between the elements, of the center of its element.
+// Maps each DoF to a value which is the same on each rank and, for a given space, different for each DoF.
 template <class SpaceType>
-Vector unique_values(const SpaceType& space)
+VectorType unique_values(const SpaceType& space)
 {
-  Vector values(space.mapper().size(), 0.);
+  VectorType values(space.mapper().size(), 0.);
   DynamicVector<size_t> global_indices(space.mapper().max_local_size());
   // The coordinates are rational numbers and the square roots are linearly independent over these, so the sums differ.
   const std::array<double, 3> point_weights{1., std::sqrt(2.), std::sqrt(3.)};
@@ -63,12 +66,21 @@ Vector unique_values(const SpaceType& space)
     return result;
   };
   for (auto&& element : elements(space.grid_view())) {
-    const auto& points = space.finite_elements().get(element.type(), space.max_polorder()).lagrange_points();
+    const auto geometry = element.geometry();
     space.mapper().global_indices(element, global_indices);
-    for (size_t ii = 0; ii < points.size(); ++ii) {
-      values[global_indices[ii]] = 1. + weighted_sum(element.geometry().global(points[ii]), point_weights);
-      if (!space.continuous(0))
-        values[global_indices[ii]] += weighted_sum(element.geometry().center(), center_weights);
+    for (size_t ii = 0; ii < space.mapper().local_size(element); ++ii) {
+      auto& value = values[global_indices[ii]];
+      const auto [sub_entity, codim] = space.mapper().attached_sub_entity(element, ii);
+      if (codim > 0) {
+        // there is at most one DoF per sub entity in all spaces below
+        value =
+            1. + weighted_sum(geometry.global(referenceElement(geometry).position(sub_entity, codim)), point_weights);
+      } else {
+        const auto& points = space.finite_elements().get(element.type(), space.max_polorder()).lagrange_points();
+        value = 1. + weighted_sum(geometry.global(points[ii]), point_weights);
+        // distinguishes the DoFs of discontinuous spaces, which share their Lagrange points
+        value += weighted_sum(geometry.center(), center_weights);
+      }
     }
   }
   return values;
@@ -89,7 +101,7 @@ std::vector<bool> owned_dofs(const SpaceType& space)
 
 // The values of all DoFs of the global space, i.e. the ones of all ranks without the duplicates.
 template <class Comm>
-std::vector<double> gather_unique_values(const Vector& values, const Comm& comm)
+std::vector<double> gather_unique_values(const VectorType& values, const Comm& comm)
 {
   const std::vector<double> local_values(values.begin(), values.end());
   const auto local_size = static_cast<int>(local_values.size());
@@ -191,6 +203,16 @@ TYPED_TEST(DofCommunicatorTest, continuous_lagrange_p2)
   check_dof_communicator(make_continuous_lagrange_space(this->grid.leaf_view(), 2));
 }
 
+TYPED_TEST(DofCommunicatorTest, raviart_thomas)
+{
+  check_dof_communicator(make_raviart_thomas_space(this->grid.leaf_view(), 0));
+}
+
+TYPED_TEST(DofCommunicatorTest, finite_volume_skeleton)
+{
+  check_dof_communicator(make_finite_volume_skeleton_space(this->grid.leaf_view()));
+}
+
 
 // Solves a distributed reaction diffusion problem with a known solution by each of the solvers. This needs a grid with
 // an overlap, as the solvers require the complete rows of the matrix for the DoFs owned by a rank.
@@ -200,20 +222,24 @@ GTEST_TEST(MatrixOperatorTest, solves_a_distributed_problem)
   const auto grid_view = grid.leaf_view();
   const auto space = make_continuous_lagrange_space(grid_view, 1);
   using E = XT::Grid::extract_entity_t<std::decay_t<decltype(grid_view)>>;
-  auto op = make_matrix_operator<Matrix>(space, Stencil::element);
-  op.append(LocalElementIntegralBilinearForm<E>(LocalLaplaceIntegrand<E>()));
-  op.append(LocalElementIntegralBilinearForm<E>(LocalProductIntegrand<E>()));
+  BilinearForm bilinear_form(grid_view);
+  bilinear_form += LocalElementIntegralBilinearForm<E>(LocalLaplaceIntegrand<E>());
+  bilinear_form += LocalElementIntegralBilinearForm<E>(LocalProductIntegrand<E>());
+  auto op = make_matrix_operator<MatrixType>(space, Stencil::element);
+  op.append(bilinear_form);
   op.assemble();
 
   const auto expected = unique_values(space);
   // the rows of the DoFs at the boundary of the overlap are incomplete, but only the ones of the owner are used
-  Vector rhs(expected.size(), 0.);
+  VectorType rhs(expected.size(), 0.);
   op.matrix().mv(expected, rhs);
   space.dof_communicator().copyOwnerToAll(rhs.backend(), rhs.backend());
 
-  for (const auto& type : op.invert_options()) {
+  // not op.invert_options(), which also contains the newton scheme
+  using Solver = XT::LA::Solver<MatrixType, typename std::decay_t<decltype(space)>::DofCommunicatorType>;
+  for (const auto& type : Solver::types()) {
     SCOPED_TRACE(type);
-    Vector solution(expected.size(), 0.);
+    VectorType solution(expected.size(), 0.);
     op.apply_inverse(rhs, solution, op.invert_options(type));
     for (size_t ii = 0; ii < expected.size(); ++ii)
       EXPECT_NEAR(expected[ii], solution[ii], 1e-6) << "DoF " << ii << " on rank " << grid_view.comm().rank();
