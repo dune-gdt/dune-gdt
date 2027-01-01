@@ -7,7 +7,7 @@
     {
       "kind": "git",
       "repository": "https://github.com/dune-gdt/vcpkg-registry",
-      "baseline": "a485449ba3de3bd2ae4b9d6a6f04c98d05eb87f5",
+      "baseline": "d287cb3d40f9576c9575e00d926ca405567be1c9",
       "packages": [
         "alberta",
         "autoconf",
