@@ -175,7 +175,7 @@ using GridTypes = ::testing::Types< std::tuple<YaspGrid<3, EquidistantOffsetCoor
 //                                   ALUGrid<3, 3, simplex, nonconforming>>               // <- known to fail completely
 //                      , std::tuple<ALUGrid<3, 3, cube, nonconforming>,
 //                                   ALUGrid<3, 3, simplex, nonconforming>>               // <- known to fail completely
-#if !HAVE_MPI && HAVE_DUNE_UGGRID
+#if HAVE_DUNE_UGGRID
                         , std::tuple<YaspGrid<3, EquidistantOffsetCoordinates<double, 3>>, UGGrid<3>>
 #endif
 #if HAVE_ALBERTA

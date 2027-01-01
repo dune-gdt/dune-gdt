@@ -647,6 +647,15 @@ struct LaContainerVectorTest_{{T_NAME}} : public ::testing::Test
       EXPECT_TRUE(Common::FloatCmp::eq(ScalarType(1), ones.get_entry(ii))) << "check copy-on-write";
     }
   } // void produces_correct_results() const
+
+  void empty_vector_has_empty_range() const
+  {
+    VectorImp empty(size_t{0});
+    ASSERT_EQ(0, empty.size());
+    const VectorImp& const_empty = empty;
+    EXPECT_TRUE(empty.begin() == empty.end());
+    EXPECT_TRUE(const_empty.begin() == const_empty.end());
+  }
 }; // struct LaContainerVectorTest
 
 
@@ -657,5 +666,9 @@ TEST_F(LaContainerVectorTest_{{T_NAME}}, fulfills_interface)
 TEST_F(LaContainerVectorTest_{{T_NAME}}, produces_correct_results)
 {
   this->produces_correct_results();
+}
+TEST_F(LaContainerVectorTest_{{T_NAME}}, empty_vector_has_empty_range)
+{
+  this->empty_vector_has_empty_range();
 }
 {% endfor %}

@@ -52,7 +52,7 @@ public:
   explicit VectorInputIterator(const VectorType& vec, const bool end = false)
     : const_vec_(vec)
     , position_(0)
-    , end_(end)
+    , end_(end || vec.size() == 0)
   {
   }
 

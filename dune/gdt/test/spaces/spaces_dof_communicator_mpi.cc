@@ -20,6 +20,7 @@
 #  include <cmath>
 #  include <limits>
 #  include <numeric>
+#  include <string>
 #  include <type_traits>
 #  include <vector>
 
@@ -156,11 +157,11 @@ struct DofCommunicatorTest : public ::testing::Test
   {
   }
 
-  static auto make_grid()
+  // by default a different number of elements per direction, so that the subdomains are not symmetric
+  static auto make_grid(const std::string& num_elements = "[7 5 3]")
   {
-    // a different number of elements per direction, so that the subdomains are not symmetric
     auto config = XT::Grid::cube_gridprovider_default_config();
-    config["num_elements"] = "[7 5 3]";
+    config["num_elements"] = num_elements;
     return XT::Grid::make_cube_grid<G>(config);
   }
 
@@ -211,6 +212,20 @@ TYPED_TEST(DofCommunicatorTest, raviart_thomas)
 TYPED_TEST(DofCommunicatorTest, finite_volume_skeleton)
 {
   check_dof_communicator(make_finite_volume_skeleton_space(this->grid.leaf_view()));
+}
+
+TYPED_TEST(DofCommunicatorTest, ranks_without_elements)
+{
+  if (XT::Grid::is_yaspgrid<TypeParam>::value)
+    GTEST_SKIP() << "YaspGrid requires at least one element per rank";
+  // a single cube, which has to end up on one rank (or its simplices on a few)
+  const auto coarse_grid = TestFixture::make_grid("[1 1 1]");
+  check_dof_communicator(make_finite_volume_space(coarse_grid.leaf_view()));
+  check_dof_communicator(make_discontinuous_lagrange_space(coarse_grid.leaf_view(), 1));
+  check_dof_communicator(make_continuous_lagrange_space(coarse_grid.leaf_view(), 1));
+  check_dof_communicator(make_continuous_lagrange_space(coarse_grid.leaf_view(), 2));
+  check_dof_communicator(make_raviart_thomas_space(coarse_grid.leaf_view(), 0));
+  check_dof_communicator(make_finite_volume_skeleton_space(coarse_grid.leaf_view()));
 }
 
 

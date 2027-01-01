@@ -172,7 +172,8 @@ public:
         geometry_type_to_local_size_[subentity_geometry_type] = local_key_indices[codim][sub_entity].size();
       }
     }
-    DUNE_THROW_IF(all_DoF_attached_geometry_types_.size() == 0,
+    // there may be MPI ranks without any elements
+    DUNE_THROW_IF(all_DoF_attached_geometry_types_.empty() && grid_view_.size(0) > 0,
                   Exceptions::mapper_error,
                   "This must not happen, the finite elements report no DoFs attached to (sub)entities!");
     mapper_.update(grid_view_);
