@@ -180,7 +180,6 @@ jobs:
         - preset: clang22-debug
           coverage_llvm: false
           vcpkg_features: "alberta;uggrid;gmsh;umfpack;vtk"
-          # one full build takes an estimated 2.5 GB
           ccache_maxsize: "3G"
         # the coverage leg: the release build compiled with clang-22's native
         # source-based coverage (-fprofile-instr-generate -fcoverage-mapping),
@@ -193,14 +192,10 @@ jobs:
         - preset: clang22-release_coverage
           coverage_llvm: true
           vcpkg_features: "alberta;uggrid;gmsh"
-          # one full build takes about 1 GB
           ccache_maxsize: "2G"
     env:
-      # Compiler-level cache. Unlike the build/ cache (keyed on the vcpkg/preset
-      # hash), the ccache survives manifest changes and partial rebuilds, so the
-      # ~520 test-binary translation units stay warm across runs.
+      # Separate per-preset budgets within the shared Actions cache quota.
       CCACHE_DIR: ${{ github.workspace }}/.ccache
-      # large enough for one full build, or the objects of main get evicted
       CCACHE_MAXSIZE: ${{ matrix.ccache_maxsize }}
       # vcpkg's own binary cache: one archive per package, looked up by the ABI hash
       # of the package, so an outdated archive is never used. vcpkg rebuilds the
@@ -264,6 +259,7 @@ jobs:
         enable-cache: ${{ github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository }}
 
     - name: Restore ccache
+      id: restore_ccache
       uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: ${{ github.workspace }}/.ccache
@@ -274,6 +270,13 @@ jobs:
         key: ${{ runner.os }}-ccache-${{ matrix.preset }}-main-${{ github.run_id }}-${{ github.run_attempt }}
         restore-keys: |
           ${{ runner.os }}-ccache-${{ matrix.preset }}-main
+
+    # When the cache is full, storing a miss can evict an object needed later
+    # in the same build. Only pushes to main save new entries. Keep an empty
+    # cache writable so a cold job can still reuse its own work.
+    - name: Protect restored compiler cache from eviction
+      if: env.SAVE_CCACHE != 'true' && steps.restore_ccache.outputs.cache-matched-key != ''
+      run: echo "CCACHE_READONLY=1" >> "$GITHUB_ENV"
 
     - name: Restore vcpkg archives
       id: vcpkg_archives
