@@ -42,6 +42,9 @@ struct MatrixInverterTest : public ::testing::Test
     M::set_entry(broken_matrix_, 0, 0, std::numeric_limits<typename M::R>::infinity());
   }
 
+  // MatrixInverterType is not copyable. Were this true, its perfect-forwarding ctor would have hijacked the copy.
+  static_assert(!std::is_constructible_v<MatrixInverterType, MatrixInverterType&>);
+
   static void exports_correct_types()
   {
     const bool MatrixType_is_correct = std::is_same<typename MatrixInverterType::MatrixType, MatrixType>::value;

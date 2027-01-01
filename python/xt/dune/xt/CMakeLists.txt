@@ -18,4 +18,10 @@ add_subdirectory(grid)
 add_subdirectory(la)
 add_subdirectory(test)
 
+# HAVE_MPI as a Python literal, for __have_mpi__ in _version.py
+if(HAVE_MPI)
+  set(DUNE_XT_HAVE_MPI_PYTHON "True")
+else()
+  set(DUNE_XT_HAVE_MPI_PYTHON "False")
+endif()
 configure_file(_version.py.in _version.py)

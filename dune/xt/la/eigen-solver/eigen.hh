@@ -66,7 +66,7 @@ class EigenSolver<EigenDenseMatrix<S>, true>
 public:
   using typename BaseType::RealType;
 
-  template <class... Args>
+  template <class... Args, typename = Common::require_not_self_t<EigenSolver, Args...>>
   explicit EigenSolver(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
