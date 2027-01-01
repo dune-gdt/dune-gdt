@@ -29,6 +29,7 @@
 #include <dune/xt/common/parallel/helper.hh>
 #include <dune/xt/la/container/istl.hh>
 
+#include "bicgstab.hh"
 #include "preconditioners.hh"
 
 namespace Dune::XT::LA {
@@ -102,44 +103,38 @@ public:
       PreconditionerType_ILU preconditioner(matrix_operator, amg_criterion, smoother_parameters_ILU, communicator_);
 
       // define the BiCGStab as the actual solver
-      BiCGSTABSolver<IstlVectorType> solver(
+      return internal::apply_bicgstab_with_restarts(
           matrix_operator,
           scalar_product,
           preconditioner,
-          opts.get("precision", default_opts.get<S>("precision")),
-          opts.get("max_iter", default_opts.get<size_t>("max_iter")),
+          opts.get("precision", default_opts.get<R>("precision")),
+          opts.get("max_iter", default_opts.get<int>("max_iter")),
 #if HAVE_MPI
-          (communicator_.communicator().rank() == 0) ? opts.get("verbose", default_opts.get<int>("verbose")) : 0
+          (communicator_.communicator().rank() == 0) ? opts.get("verbose", default_opts.get<int>("verbose")) : 0,
 #else // HAVE_MPI
-          opts.get("verbose", default_opts.get<int>("verbose"))
+          opts.get("verbose", default_opts.get<int>("verbose")),
 #endif
-      );
-
-      InverseOperatorResult stats;
-      solver.apply(solution.backend(), rhs.backend(), stats);
-      return stats;
+          solution.backend(),
+          rhs.backend());
     }
     if (smoother_type == "ssor") {
       using PreconditionerType_SSOR = Amg::AMG<MatrixOperatorType, IstlVectorType, SmootherType_SSOR, CommunicatorType>;
       PreconditionerType_SSOR preconditioner(matrix_operator, amg_criterion, smoother_parameters_ILU, communicator_);
 
       // define the BiCGStab as the actual solver
-      BiCGSTABSolver<IstlVectorType> solver(
+      return internal::apply_bicgstab_with_restarts(
           matrix_operator,
           scalar_product,
           preconditioner,
-          opts.get("precision", default_opts.get<S>("precision")),
-          opts.get("max_iter", default_opts.get<size_t>("max_iter")),
+          opts.get("precision", default_opts.get<R>("precision")),
+          opts.get("max_iter", default_opts.get<int>("max_iter")),
 #if HAVE_MPI
-          (communicator_.communicator().rank() == 0) ? opts.get("verbose", default_opts.get<int>("verbose")) : 0
+          (communicator_.communicator().rank() == 0) ? opts.get("verbose", default_opts.get<int>("verbose")) : 0,
 #else // HAVE_MPI
-          opts.get("verbose", default_opts.get<int>("verbose"))
+          opts.get("verbose", default_opts.get<int>("verbose")),
 #endif
-      );
-
-      InverseOperatorResult stats;
-      solver.apply(solution.backend(), rhs.backend(), stats);
-      return stats;
+          solution.backend(),
+          rhs.backend());
     }
     DUNE_THROW(Common::Exceptions::wrong_input_given, "Unknown smoother requested: " << smoother_type);
   } // ... call(...)
@@ -201,13 +196,14 @@ public:
       using PreconditionerType = Amg::AMG<MatrixOperatorType, IstlVectorType, SmootherType>;
       PreconditionerType preconditioner(matrix_operator, amg_criterion, smoother_parameters);
       // define the BiCGStab as the actual solver
-      BiCGSTABSolver<IstlVectorType> solver(matrix_operator,
-                                            scalar_product,
-                                            preconditioner,
-                                            opts.get("precision", default_opts.get<S>("precision")),
-                                            opts.get("max_iter", default_opts.get<int>("max_iter")),
-                                            opts.get("verbose", default_opts.get<int>("verbose")));
-      solver.apply(solution.backend(), rhs.backend(), stats);
+      stats = internal::apply_bicgstab_with_restarts(matrix_operator,
+                                                     scalar_product,
+                                                     preconditioner,
+                                                     opts.get("precision", default_opts.get<R>("precision")),
+                                                     opts.get("max_iter", default_opts.get<int>("max_iter")),
+                                                     opts.get("verbose", default_opts.get<int>("verbose")),
+                                                     solution.backend(),
+                                                     rhs.backend());
     } else if (smoother_type == "ssor") {
       using SmootherType = SeqSSOR<IstlMatrixType, IstlVectorType, IstlVectorType>;
 
@@ -217,13 +213,14 @@ public:
           opts.get("smoother.relaxation_factor", default_opts.get<S>("smoother.relaxation_factor"));
       using PreconditionerType = Amg::AMG<MatrixOperatorType, IstlVectorType, SmootherType>;
       PreconditionerType preconditioner(matrix_operator, amg_criterion, smoother_parameters);
-      BiCGSTABSolver<IstlVectorType> solver(matrix_operator,
-                                            scalar_product,
-                                            preconditioner,
-                                            opts.get("precision", default_opts.get<S>("precision")),
-                                            opts.get("max_iter", default_opts.get<int>("max_iter")),
-                                            opts.get("verbose", default_opts.get<int>("verbose")));
-      solver.apply(solution.backend(), rhs.backend(), stats);
+      stats = internal::apply_bicgstab_with_restarts(matrix_operator,
+                                                     scalar_product,
+                                                     preconditioner,
+                                                     opts.get("precision", default_opts.get<R>("precision")),
+                                                     opts.get("max_iter", default_opts.get<int>("max_iter")),
+                                                     opts.get("verbose", default_opts.get<int>("verbose")),
+                                                     solution.backend(),
+                                                     rhs.backend());
     } else {
       DUNE_THROW(Common::Exceptions::wrong_input_given, "Unknown smoother requested: " << smoother_type);
     }
