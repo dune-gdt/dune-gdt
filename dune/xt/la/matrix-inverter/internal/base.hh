@@ -70,7 +70,7 @@ public:
   using MatrixType = MatrixImp;
 
   /**
-   * \attention The implementor has to call compute() in the ctor if (delay_computation == true).
+   * \attention The implementor has to call compute_unless_delayed() in the ctor.
    */
   explicit MatrixInverterBase(const MatrixType& matrix, const std::string& type = "")
     : matrix_(matrix)
@@ -81,7 +81,7 @@ public:
   }
 
   /**
-   * \attention The implementor has to call compute() in the ctor if (delay_computation == true).
+   * \attention The implementor has to call compute_unless_delayed() in the ctor.
    */
   MatrixInverterBase(const MatrixType& matrix, const Common::Configuration& opts)
     : matrix_(matrix)
@@ -130,6 +130,15 @@ public:
   }
 
 protected:
+  /// \brief Calls compute(), unless the options ask for it to be delayed until the first call to inverse().
+  void compute_unless_delayed()
+  {
+    const Common::Configuration default_opts =
+        MatrixInverterOptions<MatrixType, true>::options(options_.get<std::string>("type"));
+    if (!options_.get("delay_computation", default_opts.get<bool>("delay_computation")))
+      compute();
+  }
+
   void pre_checks()
   {
     // check options
