@@ -171,7 +171,8 @@ class DifferenceFunction : public CombinedFunction<MinuendType, SubtrahendType, 
   using BaseType = CombinedFunction<MinuendType, SubtrahendType, CombinationType::difference>;
 
 public:
-  template <class... Args, typename = Common::require_not_self_t<DifferenceFunction, Args...>>
+  template <class... Args>
+    requires Common::not_self<DifferenceFunction, Args...>
   explicit DifferenceFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
@@ -190,7 +191,8 @@ class SumFunction : public CombinedFunction<LeftSummandType, RightSummandType, C
   using BaseType = CombinedFunction<LeftSummandType, RightSummandType, CombinationType::sum>;
 
 public:
-  template <class... Args, typename = Common::require_not_self_t<SumFunction, Args...>>
+  template <class... Args>
+    requires Common::not_self<SumFunction, Args...>
   explicit SumFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
@@ -209,7 +211,8 @@ class FractionFunction : public CombinedFunction<NominatorType, DenominatorType,
   using BaseType = CombinedFunction<NominatorType, DenominatorType, CombinationType::fraction>;
 
 public:
-  template <class... Args, typename = Common::require_not_self_t<FractionFunction, Args...>>
+  template <class... Args>
+    requires Common::not_self<FractionFunction, Args...>
   explicit FractionFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
@@ -228,7 +231,8 @@ class ProductFunction : public CombinedFunction<LeftFactorType, RightFactorType,
   using BaseType = CombinedFunction<LeftFactorType, RightFactorType, CombinationType::product>;
 
 public:
-  template <class... Args, typename = Common::require_not_self_t<ProductFunction, Args...>>
+  template <class... Args>
+    requires Common::not_self<ProductFunction, Args...>
   explicit ProductFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {

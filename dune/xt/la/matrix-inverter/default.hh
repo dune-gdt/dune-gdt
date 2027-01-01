@@ -55,7 +55,8 @@ class MatrixInverter<MatrixImp, true> : public internal::MatrixInverterBase<Matr
 public:
   using MatrixType = typename BaseType::MatrixType;
 
-  template <class... Args, typename = Common::require_not_self_t<MatrixInverter, Args...>>
+  template <class... Args>
+    requires Common::not_self<MatrixInverter, Args...>
   explicit MatrixInverter(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {

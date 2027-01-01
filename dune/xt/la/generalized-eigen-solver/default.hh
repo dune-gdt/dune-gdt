@@ -84,7 +84,8 @@ public:
   using RealM = Common::MatrixAbstraction<RealMatrixType>;
   using ComplexM = Common::MatrixAbstraction<ComplexMatrixType>;
 
-  template <class... Args, typename = Common::require_not_self_t<GeneralizedEigenSolver, Args...>>
+  template <class... Args>
+    requires Common::not_self<GeneralizedEigenSolver, Args...>
   explicit GeneralizedEigenSolver(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {

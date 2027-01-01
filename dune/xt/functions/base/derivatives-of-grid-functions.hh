@@ -107,7 +107,8 @@ class DivergenceGridFunction : public DerivativeGridFunction<GridFunctionType, D
   using BaseType = DerivativeGridFunction<GridFunctionType, DerivativeType::divergence>;
 
 public:
-  template <class... Args, typename = Common::require_not_self_t<DivergenceGridFunction, Args...>>
+  template <class... Args>
+    requires Common::not_self<DivergenceGridFunction, Args...>
   explicit DivergenceGridFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
@@ -122,7 +123,8 @@ class GradientGridFunction : public DerivativeGridFunction<GridFunctionType, Der
   using BaseType = DerivativeGridFunction<GridFunctionType, DerivativeType::gradient>;
 
 public:
-  template <class... Args, typename = Common::require_not_self_t<GradientGridFunction, Args...>>
+  template <class... Args>
+    requires Common::not_self<GradientGridFunction, Args...>
   explicit GradientGridFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {

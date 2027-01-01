@@ -102,7 +102,8 @@ class EigenSolver<Dune::FieldMatrix<K, SIZE, SIZE>, true>
 public:
   using typename BaseType::MatrixType;
 
-  template <class... Args, typename = Common::require_not_self_t<EigenSolver, Args...>>
+  template <class... Args>
+    requires Common::not_self<EigenSolver, Args...>
   explicit EigenSolver(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
@@ -194,7 +195,8 @@ class EigenSolver<Dune::XT::Common::FieldMatrix<K, SIZE, SIZE>, true>
   : public EigenSolver<Dune::FieldMatrix<K, SIZE, SIZE>>
 {
 public:
-  template <class... Args, typename = Common::require_not_self_t<EigenSolver, Args...>>
+  template <class... Args>
+    requires Common::not_self<EigenSolver, Args...>
   explicit EigenSolver(Args&&... args)
     : EigenSolver<Dune::FieldMatrix<K, SIZE, SIZE>>(std::forward<Args>(args)...)
   {
