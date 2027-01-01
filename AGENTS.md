@@ -96,6 +96,28 @@ C++ tests are gtest binaries, plus templated `.tpl` suites and `.mini` meta-ini 
 are expanded at configure time. Adding a test source under an existing `test/` directory is
 enough; the per-subdir glob picks it up on the next configure.
 
+### Sanitizers
+
+The `clang22-asan-ubsan` preset builds the C++ code with the address, leak and undefined behaviour
+sanitizers of clang 22. Any finding aborts the test, so a failing test shows only its first one.
+The Python tests are excluded: the interpreter is not instrumented. The options of the sanitizers
+are part of the test preset, so run the tests through it:
+
+```bash
+cmake --preset=clang22-asan-ubsan
+cmake --build --preset=clang22-asan-ubsan --target test_walker -- -j "$(( $(nproc) / 2 ))"
+ctest --preset=clang22-asan-ubsan -R '^test_walker$'
+```
+
+`.github/workflows/sanitizers.yml` runs all of them on `main` once a week, or by hand for any
+branch. It is not part of `ci-gate`. For `main`, `.ci/sanitizer_report.py` keeps one open issue per
+sanitizer build, labelled `sanitizer`: created when the build fails, commented on for each further
+failure and closed once the build passes. GitHub disables the schedule after 60 days without
+activity in the repository.
+
+Fix findings in our own code. Suppress a finding only if it is in a dependency, and give the reason
+next to the suppression.
+
 ## Style and pre-commit
 
 `pre-commit install` is required before you start making changes (see `CONTRIBUTING.md`).
@@ -119,7 +141,8 @@ dependabot files. Run `pre-commit run --files <paths>` before committing.
 
 Everything runs on `ubuntu-26.04`. The **single required status check is the `ci-gate` job**
 in `.github/workflows/non_docker_build.yml`, which aggregates the build matrix, the wheel
-build and the docs build. `check_markdown_links.yml` and `sanity_checks.yml` are advisory.
+build and the docs build. `check_markdown_links.yml`, `sanity_checks.yml` and the weekly
+`sanitizers.yml` are advisory.
 
 A `changes` path filter lets a docs-only change skip the C++ matrix and the wheel build; the
 docs job then pulls the last good wheels from `main`.
