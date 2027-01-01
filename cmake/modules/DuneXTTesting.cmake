@@ -467,12 +467,10 @@ macro(DXT_ADD_PYTHON_TESTS)
   set_tests_properties(docs_test_python PROPERTIES WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/python/xt LABELS
                                                    "dune-gdt-test;python_test")
 
-  # Unit tests of the scripts which report the results of the sanitizer builds (.github/workflows/sanitizers.yml). That
-  # workflow runs once a week and only reports the results of main, so nothing else would notice a broken script before
-  # it is needed.
+  # Exercise CI helpers on every build, including the scripts used only by the weekly sanitizer workflow.
   add_test(NAME ci_test_python
            COMMAND ${UV_EXECUTABLE} run --frozen --python ${Python_EXECUTABLE} --group docs_test python -m pytest
-                   ${CMAKE_SOURCE_DIR}/.ci/test_sanitizer_ci.py --junitxml=${CMAKE_BINARY_DIR}/pytest_results_ci.xml)
+                   ${CMAKE_SOURCE_DIR}/.ci --junitxml=${CMAKE_BINARY_DIR}/pytest_results_ci.xml)
   set_tests_properties(ci_test_python PROPERTIES WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/python/xt LABELS
                                                  "dune-gdt-test;python_test")
 
