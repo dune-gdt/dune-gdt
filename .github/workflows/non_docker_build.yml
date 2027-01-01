@@ -448,7 +448,7 @@ jobs:
       # line with untaken branches as a partial). The line-only variant is kept as
       # an artifact; switching the upload to it is a one-filename change.
       if: ${{ matrix.coverage_llvm }}
-      uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
       with:
         # OIDC (id-token) auth instead of an upload token; see job permissions.
         use_oidc: true
@@ -465,7 +465,7 @@ jobs:
 
     - name: Upload Python coverage to Codecov
       if: ${{ matrix.coverage_llvm }}
-      uses: codecov/codecov-action@303a32d7a59b442fa8d48b6a1cc6825c09c847a5 # v7.1.1
+      uses: codecov/codecov-action@84b928902c8a96b3233d9019a0c1384c2a593d32 # v7.2.0
       with:
         use_oidc: true
         files: ${{ github.workspace }}/build/${{ matrix.preset }}/coverage-python.xml
