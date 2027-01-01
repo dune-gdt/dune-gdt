@@ -46,8 +46,9 @@ jobs:
 
     - name: Install Clang 22
       # as in the clang22-debug build of non_docker_build.yml: gcc needs up to 14 GB for a single file of the bindings
+      # (apt.llvm.org serves the script directly, so a redirect to another host is refused)
       run: |
-        wget -qO /tmp/llvm.sh https://apt.llvm.org/llvm.sh
+        wget -q --max-redirect=0 -O /tmp/llvm.sh https://apt.llvm.org/llvm.sh
         chmod +x /tmp/llvm.sh
         sudo /tmp/llvm.sh 22
         sudo apt-get install -y clang-22
