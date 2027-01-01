@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 5,
   "configurePresets": [
     {
       "name": "base",
@@ -199,6 +199,34 @@
         "clang22-base",
         "debug"
       ]
+    },
+    {
+      "name": "clang22-sanitizer-base",
+      "hidden": true,
+      "inherits": [
+        "clang22-base",
+        "debug"
+      ],
+      "cacheVariables": {
+        "CMAKE_C_FLAGS_DEBUG": "-O1 -gline-tables-only -fno-omit-frame-pointer",
+        "CMAKE_CXX_FLAGS_DEBUG":
+          "-O1 -gline-tables-only -fno-omit-frame-pointer",
+        "DXT_TEST_TIMEOUT": "3600"
+      }
+    },
+    {
+      "name": "clang22-asan-ubsan",
+      "displayName":
+        "Address, leak and undefined behaviour sanitizers (Clang 22)",
+      "inherits": [
+        "clang22-sanitizer-base"
+      ],
+      "cacheVariables": {
+        "CMAKE_C_FLAGS":
+          "-Wall -Wextra -Wpedantic -fsanitize=address,undefined -fno-sanitize-recover=all",
+        "CMAKE_CXX_FLAGS":
+          "-Wall -Wextra -Wpedantic -fsanitize=address,undefined -fno-sanitize-recover=all"
+      }
     }
   ],
   "buildPresets": [
@@ -247,6 +275,10 @@
     {
       "name": "clang22-debug",
       "configurePreset": "clang22-debug"
+    },
+    {
+      "name": "clang22-asan-ubsan",
+      "configurePreset": "clang22-asan-ubsan"
     }
   ],
   "testPresets": [
@@ -349,6 +381,49 @@
       "inherits": [
         "test-base"
       ]
+    },
+    {
+      "name": "clang22-sanitizer-base",
+      "hidden": true,
+      "inherits": [
+        "test-base"
+      ],
+      "environment": {
+        "PATH": "/usr/lib/llvm-22/bin:$penv{PATH}"
+      },
+      "output": {
+        "outputOnFailure": true,
+        "maxFailedTestOutputSize": 10000000,
+        "testOutputTruncation": "middle"
+      },
+      "execution": {
+        "noTestsAction": "error",
+        "stopOnFailure": false,
+        "timeout": 3600
+      }
+    },
+    {
+      "name": "clang22-asan-ubsan",
+      "displayName": "Clang 22 Address and Undefined Behaviour Sanitizer Tests",
+      "configurePreset": "clang22-asan-ubsan",
+      "inherits": [
+        "clang22-sanitizer-base"
+      ],
+      "environment": {
+        "ASAN_OPTIONS":
+          "detect_leaks=1:detect_stack_use_after_return=1:check_initialization_order=1",
+        "LSAN_OPTIONS":
+          "suppressions=${sourceDir}/.ci/lsan_suppressions.txt:print_suppressions=0",
+        "UBSAN_OPTIONS": "print_stacktrace=1"
+      },
+      "filter": {
+        "include": {
+          "label": "dune-gdt-test"
+        },
+        "exclude": {
+          "label": "python_test"
+        }
+      }
     }
   ]
 }

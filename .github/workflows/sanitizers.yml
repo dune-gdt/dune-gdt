@@ -1,0 +1,198 @@
+---
+# Weekly run of the C++ tests with the clang sanitizers, see #525. Failures are reported as issues
+# with the label "sanitizer": one open issue per build, which is closed once the build passes again
+# (see .ci/sanitizer_report.py). "Sanitizers" in AGENTS.md describes how to reproduce a finding.
+#
+# Deliberately not part of non_docker_build.yml and its ci-gate: this takes hours, and a finding is
+# not necessarily related to the change at hand.
+#
+# GitHub disables scheduled workflows of public repositories after 60 days without any activity in
+# the repository. It has to be enabled again by hand, on the page of this workflow in the Actions tab.
+name: Sanitizers
+
+on:
+  schedule:
+  # Sunday night. Not at the full hour, the time at which GitHub delays or drops scheduled runs.
+  - cron: '17 2 * * 0'
+  workflow_dispatch:
+    inputs:
+      build:
+        description: Sanitizer build to run
+        type: choice
+        options:
+        - all
+        - asan-ubsan
+        default: all
+
+# one run per ref at a time, and no run is cancelled
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions: {}
+
+jobs:
+  config:
+    name: Select the builds
+    runs-on: ubuntu-26.04
+    permissions: {}
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+      builds: ${{ steps.select.outputs.builds }}
+    steps:
+    - id: select
+      env:
+        # empty for scheduled runs
+        SELECTED: ${{ inputs.build || 'all' }}
+      run: |
+        # The name of each build (its preset is clang22-<name>) and the number of jobs its tests are
+        # spread over, so that none comes close to the limit of 6 hours for hosted runners.
+        builds='{"asan-ubsan": 4}'
+        selected="$(jq -c --arg name "${SELECTED}" 'with_entries(select($name == "all" or .key == $name))' <<< "${builds}")"
+        {
+          echo "matrix=$(jq -c '{include: [to_entries[] | .key as $build | .value as $parts | range(1; $parts + 1) | {build: $build, part: ., parts: $parts}]}' <<< "${selected}")"
+          echo "builds=$(jq -r '[to_entries[] | "\(.key)=\(.value)"] | join(" ")' <<< "${selected}")"
+        } | tee -a "${GITHUB_OUTPUT}"
+
+  build:
+    name: ${{ matrix.build }} (${{ matrix.part }}/${{ matrix.parts }})
+    needs: [config]
+    runs-on: ubuntu-26.04
+    # less than the limit of hosted runners, to leave time for the last steps
+    timeout-minutes: 345
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix: ${{ fromJSON(needs.config.outputs.matrix) }}
+    env:
+      PRESET: clang22-${{ matrix.build }}
+      BUILD_DIR: build/clang22-${{ matrix.build }}
+      VCPKG_BINARY_SOURCES: clear;files,${{ github.workspace }}/build/vcpkg-archives,read
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+        submodules: recursive
+        fetch-tags: true
+        fetch-depth: 0
+
+    - name: Free disk space
+      run: ./.ci/free_disk_space.bash
+
+    - name: Install dependencies
+      # the same as in non_docker_build.yml, see there
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y ninja-build mold
+        wget -q --max-redirect=0 -O /tmp/llvm.sh https://apt.llvm.org/llvm.sh
+        chmod +x /tmp/llvm.sh
+        sudo /tmp/llvm.sh 22
+        # llvm-22 has the symbolizer, without it there are no function names and line numbers in the reports
+        sudo apt-get install -y clang-22 llvm-22
+        clang-22 --version
+
+    - name: Set up uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        enable-cache: false
+
+    # Caches are only read here, never saved: all caches share one quota, and those of the regular
+    # builds must not be evicted. There is no compiler cache at all, one from a week ago is of little
+    # use. The sanitizers do not apply to the dependencies, so the archives of clang22-debug fit.
+    - name: Restore vcpkg archives
+      uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      with:
+        path: build/vcpkg-archives
+        # never hits, the newest archives are restored by the prefix below
+        key: ${{ runner.os }}-vcpkg-clang22-debug-none
+        restore-keys: |
+          ${{ runner.os }}-vcpkg-clang22-debug-
+
+    - name: Configure CMake
+      id: configure
+      run: |
+        mkdir -p build/vcpkg-archives
+        cmake --preset="${PRESET}" -DVCPKG_MANIFEST_FEATURES="alberta;uggrid;umfpack"
+
+    - name: Select the tests of this job
+      id: select
+      env:
+        PART: ${{ matrix.part }}
+        PARTS: ${{ matrix.parts }}
+      run: |
+        ctest --preset="${PRESET}" --show-only=json-v1 > "${BUILD_DIR}/ctest.json"
+        python3 .ci/select_tests.py "${BUILD_DIR}/ctest.json" --part "${PART}" --of "${PARTS}" \
+          --targets "${BUILD_DIR}/selected_targets" --tests "${BUILD_DIR}/selected_tests"
+
+    - name: Build
+      id: build
+      run: |
+        # The instrumented test binaries need more memory than the regular ones, so this is nproc / 2
+        # instead of nproc - 1. Goes on after an error (-k 0), to run as many tests as possible.
+        mapfile -t targets < "${BUILD_DIR}/selected_targets"
+        cmake --build --preset="${PRESET}" --parallel "$(($(nproc) / 2))" --target "${targets[@]}" -- -k 0
+
+    - name: Test
+      id: test
+      if: ${{ !cancelled() && steps.select.outcome == 'success' }}
+      # a test whose binary is missing fails
+      run: |
+        ctest --preset="${PRESET}" --parallel "$(nproc)" --tests-from-file "${BUILD_DIR}/selected_tests" \
+          --output-junit "${GITHUB_WORKSPACE}/${BUILD_DIR}/junit.xml"
+
+    - name: Write the report
+      if: always()
+      env:
+        BUILD: ${{ matrix.build }}
+        PART: ${{ matrix.part }}
+        CONFIGURE: ${{ steps.configure.outcome || 'not run' }}
+        SELECT: ${{ steps.select.outcome || 'not run' }}
+        BUILD_OUTCOME: ${{ steps.build.outcome || 'not run' }}
+        TEST: ${{ steps.test.outcome || 'not run' }}
+      run: |
+        python3 .ci/sanitizer_report.py summarize --build "${BUILD}" --shard "${PART}" --root "${GITHUB_WORKSPACE}" \
+          --step configure="${CONFIGURE}" --step select="${SELECT}" --step build="${BUILD_OUTCOME}" --step test="${TEST}" \
+          --junit "${BUILD_DIR}/junit.xml" --output "report-${BUILD}-${PART}.json"
+
+    - name: Upload the report and the logs
+      if: always()
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: sanitizer-${{ matrix.build }}-${{ matrix.part }}
+        path: |
+          report-*.json
+          ${{ env.BUILD_DIR }}/junit.xml
+          ${{ env.BUILD_DIR }}/Testing/Temporary/LastTest.log
+          ${{ env.BUILD_DIR }}/vcpkg-manifest-install.log
+        if-no-files-found: error
+
+  report:
+    name: Update the issues
+    needs: [config, build]
+    # also after failed and cancelled builds, but only for main: runs of other branches leave the issues alone
+    if: always() && needs.config.result == 'success' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-26.04
+    permissions:
+      contents: read
+      issues: write
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+
+    - name: Download the reports
+      # a job without a report is reported as such, so do not fail if there is none at all
+      uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+      with:
+        pattern: sanitizer-*
+        path: reports
+
+    - name: Update the issues
+      env:
+        GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        BUILDS: ${{ needs.config.outputs.builds }}
+      run: |
+        python3 .ci/sanitizer_report.py update-issues --reports reports --builds "${BUILDS}" \
+          --repository "${GITHUB_REPOSITORY}" --commit "${GITHUB_SHA}" \
+          --run-url "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"
