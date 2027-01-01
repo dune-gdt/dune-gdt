@@ -76,7 +76,7 @@ drop_dune_archives
 # command (-fmodules-ts -fdeps-format=p1689r5 -MD) -> "cc1plus: error: to
 # generate dependencies you must specify either '-M' or '-MM'". dune-gdt does
 # not use C++20 modules, so disabling the scan is safe and also drops a
-# redundant build step. (build-linux keeps scanning on; its apt ccache is 4.x.)
+# redundant build step. The ninja-base preset also disables these scans.
 # DXT_USE_UV_PYTHON=OFF: build against this container's CPython (the venv activated above), not a uv-resolved
 # interpreter. The manylinux wheel must carry the container interpreter's platform tag for auditwheel, and dune-common
 # installs the `dune` package into this active venv; forcing a uv interpreter desyncs that and breaks configure
