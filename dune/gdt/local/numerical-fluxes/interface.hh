@@ -231,8 +231,8 @@ public:
   using typename BaseType::PhysicalDomainType;
   using typename BaseType::StateType;
 
-  template <class... Args,
-            typename = XT::Common::require_not_self_t<ThisNumericalFluxIsNotAvailableForTheseDimensions, Args...>>
+  template <class... Args>
+    requires XT::Common::not_self<ThisNumericalFluxIsNotAvailableForTheseDimensions, Args...>
   explicit ThisNumericalFluxIsNotAvailableForTheseDimensions(Args&&... /*args*/)
     : BaseType(std::make_unique<const XT::Functions::ConstantFunction<m, d, m, R>>(0.))
   {

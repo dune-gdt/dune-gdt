@@ -113,7 +113,8 @@ public:
   {
   }
 
-  template <class... Args, typename = XT::Common::require_not_self_t<LocalFiniteElementBasisWrapper, Args...>>
+  template <class... Args>
+    requires XT::Common::not_self<LocalFiniteElementBasisWrapper, Args...>
   explicit LocalFiniteElementBasisWrapper(Args&&... args)
     : LocalFiniteElementBasisWrapper(std::make_shared<const Implementation>(std::forward<Args>(args)...))
   {
@@ -213,7 +214,8 @@ public:
   {
   }
 
-  template <class... Args, typename = XT::Common::require_not_self_t<LocalFiniteElementInterpolationWrapper, Args...>>
+  template <class... Args>
+    requires XT::Common::not_self<LocalFiniteElementInterpolationWrapper, Args...>
   explicit LocalFiniteElementInterpolationWrapper(Args&&... args)
     : LocalFiniteElementInterpolationWrapper(std::make_shared<const Implementation>(std::forward<Args>(args)...))
   {
@@ -292,7 +294,8 @@ public:
   {
   }
 
-  template <class... Args, typename = XT::Common::require_not_self_t<LocalFiniteElementCoefficientsWrapper, Args...>>
+  template <class... Args>
+    requires XT::Common::not_self<LocalFiniteElementCoefficientsWrapper, Args...>
   explicit LocalFiniteElementCoefficientsWrapper(Args&&... args)
     : LocalFiniteElementCoefficientsWrapper(std::make_shared<const Implementation>(std::forward<Args>(args)...))
   {

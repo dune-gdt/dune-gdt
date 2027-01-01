@@ -338,7 +338,8 @@ public:
   }
 
   // We have to disable this constructor if T is not a complete type to avoid compilation failures
-  template <class S, typename = require_t<std::is_constructible_v<T, S&&> && !is_self_v<ConstStorageProvider, S>>>
+  template <class S>
+    requires(not_self<ConstStorageProvider, S> && std::is_constructible_v<T, S&&>)
   explicit ConstStorageProvider(S&& tt)
     : storage_(std::make_unique<internal::ConstAccessByValue<T>>(std::forward<S>(tt)))
   {

@@ -213,7 +213,8 @@ class ConstDifferenceElementFunction
   using BaseType = CombinedConstElementFunction<MinuendType, SubtrahendType, CombinationType::difference>;
 
 public:
-  template <class... Args, typename = Common::require_not_self_t<ConstDifferenceElementFunction, Args...>>
+  template <class... Args>
+    requires Common::not_self<ConstDifferenceElementFunction, Args...>
   explicit ConstDifferenceElementFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
@@ -233,7 +234,8 @@ class DifferenceElementFunction
   using BaseType = CombinedElementFunction<MinuendType, SubtrahendType, CombinationType::difference>;
 
 public:
-  template <class... Args, typename = Common::require_not_self_t<DifferenceElementFunction, Args...>>
+  template <class... Args>
+    requires Common::not_self<DifferenceElementFunction, Args...>
   explicit DifferenceElementFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
@@ -253,7 +255,8 @@ class ConstSumElementFunction
   using BaseType = CombinedConstElementFunction<LeftSummandType, RightSummandType, CombinationType::sum>;
 
 public:
-  template <class... Args, typename = Common::require_not_self_t<ConstSumElementFunction, Args...>>
+  template <class... Args>
+    requires Common::not_self<ConstSumElementFunction, Args...>
   explicit ConstSumElementFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
@@ -272,7 +275,8 @@ class SumElementFunction : public CombinedElementFunction<LeftSummandType, Right
   using BaseType = CombinedElementFunction<LeftSummandType, RightSummandType, CombinationType::sum>;
 
 public:
-  template <class... Args, typename = Common::require_not_self_t<SumElementFunction, Args...>>
+  template <class... Args>
+    requires Common::not_self<SumElementFunction, Args...>
   explicit SumElementFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
@@ -292,7 +296,8 @@ class ConstProductElementFunction
   using BaseType = CombinedConstElementFunction<LeftFactorType, RightFactorType, CombinationType::product>;
 
 public:
-  template <class... Args, typename = Common::require_not_self_t<ConstProductElementFunction, Args...>>
+  template <class... Args>
+    requires Common::not_self<ConstProductElementFunction, Args...>
   explicit ConstProductElementFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
@@ -311,7 +316,8 @@ class ProductElementFunction : public CombinedElementFunction<LeftFactorType, Ri
   using BaseType = CombinedElementFunction<LeftFactorType, RightFactorType, CombinationType::product>;
 
 public:
-  template <class... Args, typename = Common::require_not_self_t<ProductElementFunction, Args...>>
+  template <class... Args>
+    requires Common::not_self<ProductElementFunction, Args...>
   explicit ProductElementFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
@@ -331,7 +337,8 @@ class ConstFractionElementFunction
   using BaseType = CombinedConstElementFunction<LeftFactorType, RightFactorType, CombinationType::fraction>;
 
 public:
-  template <class... Args, typename = Common::require_not_self_t<ConstFractionElementFunction, Args...>>
+  template <class... Args>
+    requires Common::not_self<ConstFractionElementFunction, Args...>
   explicit ConstFractionElementFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
@@ -351,7 +358,8 @@ class FractionElementFunction
   using BaseType = CombinedElementFunction<LeftFactorType, RightFactorType, CombinationType::fraction>;
 
 public:
-  template <class... Args, typename = Common::require_not_self_t<FractionElementFunction, Args...>>
+  template <class... Args>
+    requires Common::not_self<FractionElementFunction, Args...>
   explicit FractionElementFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {

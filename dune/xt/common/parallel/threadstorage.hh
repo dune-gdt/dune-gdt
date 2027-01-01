@@ -49,7 +49,8 @@ public:
   using iterator = typename BackendType::iterator;
   using const_iterator = typename BackendType::const_iterator;
 
-  template <class... InitTypes, typename = require_not_self_t<EnumerableThreadSpecificWrapper, InitTypes...>>
+  template <class... InitTypes>
+    requires not_self<EnumerableThreadSpecificWrapper, InitTypes...>
   explicit EnumerableThreadSpecificWrapper(InitTypes&&... ctor_args)
     : values_(std::forward<InitTypes>(ctor_args)...)
   {
@@ -119,7 +120,8 @@ public:
   }
 
   //! Initialization by in-place construction ValueType with \param ctor_args
-  template <class... InitTypes, typename = require_not_self_t<PerThreadValue, InitTypes...>>
+  template <class... InitTypes>
+    requires not_self<PerThreadValue, InitTypes...>
   explicit PerThreadValue(InitTypes&&... ctor_args)
     : values_(std::forward<InitTypes>(ctor_args)...)
   {
@@ -216,7 +218,8 @@ public:
   }
 
   //! Initialization by in-place construction ValueType with \param ctor_args
-  template <class... InitTypes, typename = require_not_self_t<UnsafePerThreadValue, InitTypes...>>
+  template <class... InitTypes>
+    requires not_self<UnsafePerThreadValue, InitTypes...>
   explicit UnsafePerThreadValue(InitTypes&&... ctor_args)
     : values_(threadManager().max_threads())
   {

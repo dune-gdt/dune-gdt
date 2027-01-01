@@ -193,7 +193,8 @@ class DifferenceGridFunction : public CombinedGridFunction<MinuendType, Subtrahe
   using BaseType = CombinedGridFunction<MinuendType, SubtrahendType, CombinationType::difference>;
 
 public:
-  template <class... Args, typename = Common::require_not_self_t<DifferenceGridFunction, Args...>>
+  template <class... Args>
+    requires Common::not_self<DifferenceGridFunction, Args...>
   explicit DifferenceGridFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
@@ -212,7 +213,8 @@ class SumGridFunction : public CombinedGridFunction<LeftSummandType, RightSumman
   using BaseType = CombinedGridFunction<LeftSummandType, RightSummandType, CombinationType::sum>;
 
 public:
-  template <class... Args, typename = Common::require_not_self_t<SumGridFunction, Args...>>
+  template <class... Args>
+    requires Common::not_self<SumGridFunction, Args...>
   explicit SumGridFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
@@ -231,7 +233,8 @@ class FractionGridFunction : public CombinedGridFunction<NominatorType, Denomina
   using BaseType = CombinedGridFunction<NominatorType, DenominatorType, CombinationType::fraction>;
 
 public:
-  template <class... Args, typename = Common::require_not_self_t<FractionGridFunction, Args...>>
+  template <class... Args>
+    requires Common::not_self<FractionGridFunction, Args...>
   explicit FractionGridFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
@@ -250,7 +253,8 @@ class ProductGridFunction : public CombinedGridFunction<LeftFactorType, RightFac
   using BaseType = CombinedGridFunction<LeftFactorType, RightFactorType, CombinationType::product>;
 
 public:
-  template <class... Args, typename = Common::require_not_self_t<ProductGridFunction, Args...>>
+  template <class... Args>
+    requires Common::not_self<ProductGridFunction, Args...>
   explicit ProductGridFunction(Args&&... args)
     : BaseType(std::forward<Args>(args)...)
   {
