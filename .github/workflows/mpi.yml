@@ -45,7 +45,7 @@ jobs:
         sudo apt-get install -y ninja-build xvfb mold openmpi-bin libopenmpi-dev
 
     - name: Install Clang 22
-      # as in the clang22-debug build of non_docker_build.yml: gcc needs up to 14 GB for a single file of the bindings
+      # as in the clang22-debug build of non_docker_build.yml: gcc needs more than 14 GB for a single file of the bindings
       # (apt.llvm.org serves the script directly, so a redirect to another host is refused)
       run: |
         wget -q --max-redirect=0 -O /tmp/llvm.sh https://apt.llvm.org/llvm.sh
@@ -62,8 +62,11 @@ jobs:
     # ones of the builds which run for each PR.
     - name: Configure CMake
       id: configure_cmake
-      run: >-
-        cmake --preset=mpi-debug -DCMAKE_C_COMPILER=clang-22 -DCMAKE_CXX_COMPILER=clang++-22 -DVCPKG_MANIFEST_FEATURES="alberta;uggrid;gmsh" #magic___^_^___line
+      run: |
+        cmake --preset=mpi-debug \
+          -DCMAKE_C_COMPILER=clang-22 -DCMAKE_CXX_COMPILER=clang++-22 \
+          -DVCPKG_MANIFEST_FEATURES="alberta;uggrid;gmsh"
+
     - name: Build
       run: cmake --build --preset=mpi-debug --parallel -- -j "$(($(nproc) - 1))"
 
