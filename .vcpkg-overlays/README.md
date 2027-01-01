@@ -6,6 +6,7 @@ ships. `CMakePresets.json` points `VCPKG_OVERLAY_TRIPLETS` here.
 | Triplet | Purpose |
 |---------|---------|
 | `x64-linux-shared` | `x64-linux` with dynamic library linkage and a release-only dependency build. Selected by the `debug`, `release` and `wheelbuilder-*` presets (and everything inheriting from them): the Python bindings need the dune libraries shared, which in turn requires the vcpkg dependencies to be shared. The file itself documents each deviation (including why `openblas` is pinned static). |
+| `x64-linux-shared-mpi` | `x64-linux-shared` with the DUNE modules built against the MPI implementation of the system. Selected by the `mpi-debug` preset. The ports in the registry disable MPI, the triplet overrides that. |
 
 ## The ports are not here any more
 

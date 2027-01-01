@@ -44,12 +44,23 @@ macro(ADD_SUBDIR_TESTS subdir)
   set_property(GLOBAL PROPERTY dxt_test_dirs_prop "${dxt_test_dirs}")
 endmacro()
 
+# Most tests compare with the values of a sequential run, so they cannot pass on several ranks. Only those which are
+# written for it do run there, in addition to a run on one rank: the ones with `mpi` as a part of their file name, such
+# as mpi_grid.tpl or spaces_dof_communicator_mpi.cc. Without MPI, dune_add_test() only adds the run on one rank.
+function(dxt_mpi_ranks_of_test source result)
+  get_filename_component(name ${source} NAME_WE)
+  set(ranks 1)
+  if(name MATCHES "(^|_)mpi(_|$)")
+    list(APPEND ranks ${DUNE_MAX_TEST_CORES})
+  endif()
+  set(${result}
+      ${ranks}
+      PARENT_SCOPE)
+endfunction()
+
 macro(_process_sources test_sources subdir)
   foreach(source ${test_sources})
-    set(ranks "1")
-    if(source MATCHES "mpi")
-      list(APPEND ranks ${DUNE_MAX_TEST_CORES})
-    endif(source MATCHES "mpi")
+    dxt_mpi_ranks_of_test(${source} ranks)
     get_filename_component(testbase ${source} NAME_WE)
     string(REPLACE ".cc" ".mini" minifile ${source})
     if(EXISTS ${minifile})
@@ -161,10 +172,7 @@ macro(_PROCESS_SUBDIR_TESTS fullpath)
       ${PROJECT_SOURCE_DIR}/python/xt/scripts/dxt_code_generation.py)
 
   foreach(template ${test_templates})
-    set(ranks "1")
-    if(template MATCHES "mpi")
-      list(APPEND ranks ${DUNE_MAX_TEST_CORES})
-    endif(template MATCHES "mpi")
+    dxt_mpi_ranks_of_test(${template} ranks)
     get_filename_component(testbase ${template} NAME_WE)
     string(REPLACE ".tpl" ".py" config_fn "${template}")
     string(REPLACE ".tpl" ".tpl.cc" out_fn "${template}")
@@ -435,19 +443,39 @@ macro(DXT_ADD_PYTHON_TESTS)
   # alongside pyproject.toml). It is used as-is: uv neither re-resolves against an index nor writes the lock back
   # through that symlink into the source tree, keeping the test run reproducible and offline. Regenerate the lockfiles
   # from a clean source checkout with `python python/update_lockfiles.py` (no build dir required).
+  #
+  # In an MPI build, importing dune.xt.common already needs mpi4py (the default argument of its CollectiveCommunication
+  # is converted to an mpi4py communicator), so every suite which uses the bindings gets the `mpi` group, too.
+  if(HAVE_MPI)
+    set(dxt_python_mpi_group --group mpi)
+  else()
+    set(dxt_python_mpi_group)
+  endif()
   add_test(
     NAME xt_test_python
     COMMAND
-      ${UV_EXECUTABLE} run --frozen --python ${Python_EXECUTABLE} --group test python -m pytest
+      ${UV_EXECUTABLE} run --frozen --python ${Python_EXECUTABLE} --group test ${dxt_python_mpi_group} python -m pytest
       ${CMAKE_BINARY_DIR}/python/xt --cov ${CMAKE_CURRENT_SOURCE_DIR}/
       --junitxml=${CMAKE_BINARY_DIR}/pytest_results_xt.xml)
   set_tests_properties(
     xt_test_python PROPERTIES WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/python/xt ENVIRONMENT
                               COVERAGE_FILE=${CMAKE_BINARY_DIR}/coverage-xt LABELS "dune-gdt-test;python_test")
+  if(HAVE_MPI)
+    # the only part of the Python suites which is written for several ranks
+    add_test(
+      NAME xt_test_python-mpi-${DUNE_MAX_TEST_CORES}
+      COMMAND
+        ${MPIEXEC_EXECUTABLE} ${MPIEXEC_PREFLAGS} ${MPIEXEC_NUMPROC_FLAG} ${DUNE_MAX_TEST_CORES} ${UV_EXECUTABLE} run
+        --frozen --python ${Python_EXECUTABLE} --group test ${dxt_python_mpi_group} python -m pytest
+        ${CMAKE_BINARY_DIR}/python/xt/test/common_mpi.py)
+    set_tests_properties(
+      xt_test_python-mpi-${DUNE_MAX_TEST_CORES} PROPERTIES WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/python/xt PROCESSORS
+                                                           ${DUNE_MAX_TEST_CORES} LABELS "dune-gdt-test;python_test")
+  endif()
   add_test(
     NAME gdt_test_python
     COMMAND
-      ${UV_EXECUTABLE} run --frozen --python ${Python_EXECUTABLE} --group test python -m pytest
+      ${UV_EXECUTABLE} run --frozen --python ${Python_EXECUTABLE} --group test ${dxt_python_mpi_group} python -m pytest
       ${CMAKE_BINARY_DIR}/python/gdt --cov ${CMAKE_CURRENT_SOURCE_DIR}/
       --junitxml=${CMAKE_BINARY_DIR}/pytest_results_gdt.xml)
   set_tests_properties(
@@ -496,8 +524,8 @@ macro(DXT_ADD_PYTHON_TESTS)
     add_test(
       NAME docs_notebook_${dxt_notebook_name}
       COMMAND
-        ${UV_EXECUTABLE} run --frozen --python ${Python_EXECUTABLE} --group notebook_test python -m pytest
-        "${CMAKE_SOURCE_DIR}/docs/test_notebooks.py::test_notebook[${dxt_notebook_name}]"
+        ${UV_EXECUTABLE} run --frozen --python ${Python_EXECUTABLE} --group notebook_test ${dxt_python_mpi_group}
+        python -m pytest "${CMAKE_SOURCE_DIR}/docs/test_notebooks.py::test_notebook[${dxt_notebook_name}]"
         --junitxml=${CMAKE_BINARY_DIR}/pytest_results_notebook_${dxt_notebook_name}.xml)
     # WORKING_DIRECTORY is the *gdt* assembly point, not the xt one docs_test_python uses: uv runs in project mode, so
     # the notebooks can only import dune.gdt (ContinuousLagrangeSpace, DiscreteFunction, ...) from here -- under

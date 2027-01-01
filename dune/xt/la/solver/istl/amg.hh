@@ -121,7 +121,7 @@ public:
     }
     if (smoother_type == "ssor") {
       using PreconditionerType_SSOR = Amg::AMG<MatrixOperatorType, IstlVectorType, SmootherType_SSOR, CommunicatorType>;
-      PreconditionerType_SSOR preconditioner(matrix_operator, amg_criterion, smoother_parameters_ILU, communicator_);
+      PreconditionerType_SSOR preconditioner(matrix_operator, amg_criterion, smoother_parameters_SSOR, communicator_);
 
       // define the BiCGStab as the actual solver
       BiCGSTABSolver<IstlVectorType> solver(

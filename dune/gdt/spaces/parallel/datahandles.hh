@@ -167,8 +167,10 @@ public:
     return communication_descriptor_.contains(space_, dim, codim);
   }
 
-  //!  \brief returns true if size per entity of given dim and codim is a constant
-  bool fixedsize(int dim, int codim) const
+  //! \brief returns true if size per entity of given dim and codim is a constant
+  //! \note  has to be spelled fixedSize: CommDataHandleIF dispatches via CRTP and its default implementation calls
+  //!        asImp().fixedSize(...), so a misspelled override recurses infinitely (stack overflow) when communicating
+  bool fixedSize(int dim, int codim) const
   {
     return communication_descriptor_.fixedSize(space_, dim, codim);
   }
@@ -675,12 +677,12 @@ public:
   {
   }
 
-  bool contains(int dim, int codim) const
+  bool contains(int /*dim*/, int codim) const
   {
-    return dim == r && codim == 0;
+    return space_associates_data_with(space_, codim);
   }
 
-  bool fixedsize(int /*dim*/, int /*codim*/) const
+  bool fixedSize(int /*dim*/, int /*codim*/) const
   {
     // We always send a single value, the MPI rank.
     return true;

@@ -179,6 +179,10 @@ test = [
   # silently turns into a skip. So the k3d-gated branches stayed just as untested until this was added too.
   "matplotlib",
 ]
+# Added to the `test` group in MPI builds (cmake/modules/DuneXTTesting.cmake). hatch_build.py makes mpi4py a runtime
+# dependency of these builds, but the committed lockfile, which --frozen uses, is the one of a build without MPI. Keep the
+# major version in sync with cmake/modules/FindMPI4PY.cmake.
+mpi = ["mpi4py>=4,<5"]
 # Deps for docs_test_python (cmake/modules/DuneXTTesting.cmake), which runs docs/test_benchmark_plots.py -- a
 # pure-Python unit test suite for the benchmark-plots Sphinx extension (docs/source/_ext/benchmark_plots.py) that
 # needs neither the dune-gdt bindings nor a full docs build. docutils/sphinx are the extension's own imports; plotly

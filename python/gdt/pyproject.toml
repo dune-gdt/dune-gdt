@@ -86,6 +86,9 @@ test = [
   "lxml",
   "xmljson",
 ]
+# Added to the `test` and `notebook_test` groups in MPI builds, see the group of the same name in
+# python/xt/pyproject.toml.
+mpi = ["mpi4py>=4,<5"]
 
 # uv runs the gdt suite in project mode (cmake/modules/DuneXTTesting.cmake) and resolves the project's
 # optional-dependencies universally -- the same reason the xt `docs` extra needs a clangquill marker. dune.gdt's extras

@@ -55,7 +55,7 @@ PYBIND11_MODULE(_common_mpi, m)
   mpi_comm_wrapper.def(py::init());
 
   XT::Common::bindings::guarded_bind([&]() {
-    using Comm = CollectiveCommunication<MPIHelper::MPICommunicator>;
+    using Comm = Communication<MPIHelper::MPICommunicator>;
     py::class_<Comm> cls(m, "CollectiveCommunication", "CollectiveCommunication");
     cls.def(py::init([](XT::Common::MPI_Comm_Wrapper comm) { return std::make_unique<Comm>(comm.get()); }),
             "comm"_a = XT::Common::MPI_Comm_Wrapper());

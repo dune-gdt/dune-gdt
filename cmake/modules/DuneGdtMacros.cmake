@@ -109,23 +109,13 @@ if(HAVE_MPI)
   include(FindMPI4PY)
 
   if(MPI4PY_FOUND)
-
-  else()
-    execute_process(
-      COMMAND ${RUN_IN_ENV_SCRIPT} pip install mpi4py
-      ERROR_VARIABLE shell_error
-      OUTPUT_STRIP_TRAILING_WHITESPACE)
-    myfind_mpi4py()
-  endif()
-
-  if(MPI4PY_FOUND)
     # this only works in dependent modules
     dune_register_package_flags(INCLUDE_DIRS "${MPI4PY_INCLUDE_DIR}")
 
     # this only works in dune-gdt itself
     include_directories(SYSTEM "${MPI4PY_INCLUDE_DIR}")
   else()
-    message(FATAL_ERROR "mpi4py is required, but could not be installed")
+    message(FATAL_ERROR "mpi4py is required in an MPI build, but was not found and could not be installed")
   endif()
 endif()
 

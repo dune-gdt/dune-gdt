@@ -1,0 +1,230 @@
+// This file is part of the dune-gdt project:
+//   https://github.com/dune-community/dune-gdt
+// Copyright 2010-2018 dune-gdt developers and contributors. All rights reserved.
+// License: Dual licensed as BSD 2-Clause License (http://opensource.org/licenses/BSD-2-Clause)
+//      or  GPL-2.0+ (http://opensource.org/licenses/gpl-license)
+//          with "runtime exception" (http://www.dune-project.org/license.html)
+
+#ifndef DUNE_XT_COMMON_TEST_MAIN_CATCH_EXCEPTIONS
+#  define DUNE_XT_COMMON_TEST_MAIN_CATCH_EXCEPTIONS 1
+#endif
+
+#include <dune/xt/test/main.hxx> // <- this one has to come first (includes the config.h)!
+
+#if HAVE_MPI
+
+#  include <algorithm>
+#  include <cmath>
+#  include <limits>
+#  include <numeric>
+#  include <type_traits>
+#  include <vector>
+
+#  include <dune/grid/common/rangegenerators.hh>
+
+#  include <dune/istl/owneroverlapcopy.hh>
+
+#  include <dune/xt/grid/grids.hh>
+#  include <dune/xt/grid/gridprovider/cube.hh>
+#  include <dune/xt/la/container/istl.hh>
+
+#  include <dune/gdt/local/bilinear-forms/integrals.hh>
+#  include <dune/gdt/local/integrands/laplace.hh>
+#  include <dune/gdt/local/integrands/product.hh>
+#  include <dune/gdt/operators/matrix.hh>
+#  include <dune/gdt/spaces/h1/continuous-lagrange.hh>
+#  include <dune/gdt/spaces/l2/discontinuous-lagrange.hh>
+#  include <dune/gdt/spaces/l2/finite-volume.hh>
+
+using namespace Dune;
+using namespace Dune::GDT;
+
+using Matrix = XT::LA::IstlRowMajorSparseMatrix<double>;
+using Vector = XT::LA::IstlDenseVector<double>;
+
+
+// Maps each DoF to a value which is the same on each rank and, for a given space, different for each DoF: a function of
+// its Lagrange point and, if the DoFs are not shared between the elements, of the center of its element.
+template <class SpaceType>
+Vector unique_values(const SpaceType& space)
+{
+  Vector values(space.mapper().size(), 0.);
+  DynamicVector<size_t> global_indices(space.mapper().max_local_size());
+  const auto hash = [](const auto& point, const double first_factor, const double second_factor) {
+    double result = 0.;
+    double factor = first_factor;
+    for (const auto& coordinate : point) {
+      result += factor * coordinate;
+      factor *= second_factor;
+    }
+    return result;
+  };
+  for (auto&& element : elements(space.grid_view())) {
+    const auto& points = space.finite_elements().get(element.type(), space.max_polorder()).lagrange_points();
+    space.mapper().global_indices(element, global_indices);
+    for (size_t ii = 0; ii < points.size(); ++ii) {
+      values[global_indices[ii]] = 1. + hash(element.geometry().global(points[ii]), 1., std::sqrt(2.));
+      if (!space.continuous(0))
+        values[global_indices[ii]] += hash(element.geometry().center(), 10., std::sqrt(3.));
+    }
+  }
+  return values;
+}
+
+
+template <class SpaceType>
+std::vector<bool> owned_dofs(const SpaceType& space)
+{
+  // those which are only known to one rank are not part of the index set
+  std::vector<bool> owned(space.mapper().size(), true);
+  for (const auto& index : space.dof_communicator().indexSet())
+    if (index.local().attribute() != OwnerOverlapCopyAttributeSet::owner)
+      owned[index.local().local()] = false;
+  return owned;
+}
+
+
+// The values of all DoFs of the global space, i.e. the ones of all ranks without the duplicates.
+template <class Comm>
+std::vector<double> gather_unique_values(const Vector& values, const Comm& comm)
+{
+  const std::vector<double> local_values(values.begin(), values.end());
+  const auto local_size = static_cast<int>(local_values.size());
+  std::vector<int> sizes(comm.size());
+  comm.allgather(&local_size, 1, sizes.data());
+  std::vector<int> offsets(comm.size(), 0);
+  std::partial_sum(sizes.begin(), sizes.end() - 1, offsets.begin() + 1);
+  std::vector<double> all_values(std::accumulate(sizes.begin(), sizes.end(), 0));
+  comm.allgatherv(local_values.data(), local_size, all_values.data(), sizes.data(), offsets.data());
+  std::sort(all_values.begin(), all_values.end());
+  all_values.erase(std::unique(all_values.begin(),
+                               all_values.end(),
+                               [](const auto& lhs, const auto& rhs) { return XT::Common::FloatCmp::eq(lhs, rhs); }),
+                   all_values.end());
+  return all_values;
+}
+
+
+template <class SpaceType>
+void check_dof_communicator(const SpaceType& space)
+{
+  const auto& comm = space.grid_view().comm();
+  const auto expected = unique_values(space);
+  const auto global_values = gather_unique_values(expected, comm);
+  // each DoF has exactly one owner
+  const auto owned = owned_dofs(space);
+  const size_t num_owned = std::count(owned.begin(), owned.end(), true);
+  EXPECT_EQ(global_values.size(), comm.sum(num_owned));
+  // which sends the value of this DoF to everyone else
+  auto actual = expected.copy();
+  for (size_t ii = 0; ii < actual.size(); ++ii)
+    if (!owned[ii])
+      actual[ii] = std::numeric_limits<double>::max();
+  space.dof_communicator().copyOwnerToAll(actual.backend(), actual.backend());
+  for (size_t ii = 0; ii < actual.size(); ++ii)
+    EXPECT_DOUBLE_EQ(expected[ii], actual[ii]) << "DoF " << ii << " on rank " << comm.rank();
+  // global scalar products count each DoF once
+  const double squared_norm = std::inner_product(global_values.begin(), global_values.end(), global_values.begin(), 0.);
+  double actual_squared_norm = 0.;
+  space.dof_communicator().dot(expected.backend(), expected.backend(), actual_squared_norm);
+  EXPECT_NEAR(squared_norm, actual_squared_norm, 1e-10 * squared_norm);
+}
+
+
+template <class G>
+struct DofCommunicatorTest : public ::testing::Test
+{
+  static_assert(XT::UseParallelCommunication<typename G::Communication>::value);
+
+  DofCommunicatorTest()
+    : grid(make_grid())
+  {
+  }
+
+  static auto make_grid()
+  {
+    // a different number of elements per direction, so that the subdomains are not symmetric
+    auto config = XT::Grid::cube_gridprovider_default_config();
+    config["num_elements"] = "[7 5 3]";
+    return XT::Grid::make_cube_grid<G>(config);
+  }
+
+  XT::Grid::GridProvider<G> grid;
+};
+
+
+using Grids = ::testing::Types<YASP_2D_EQUIDISTANT_OFFSET,
+                               YASP_3D_EQUIDISTANT_OFFSET
+#  if HAVE_DUNE_ALUGRID
+                               ,
+                               ALU_2D_SIMPLEX_CONFORMING,
+                               ALU_3D_SIMPLEX_CONFORMING
+#  endif
+#  if HAVE_DUNE_UGGRID
+                               ,
+                               UG_2D
+#  endif
+                               >;
+TYPED_TEST_SUITE(DofCommunicatorTest, Grids);
+
+
+TYPED_TEST(DofCommunicatorTest, finite_volume)
+{
+  check_dof_communicator(make_finite_volume_space(this->grid.leaf_view()));
+}
+
+TYPED_TEST(DofCommunicatorTest, discontinuous_lagrange)
+{
+  check_dof_communicator(make_discontinuous_lagrange_space(this->grid.leaf_view(), 1));
+}
+
+TYPED_TEST(DofCommunicatorTest, continuous_lagrange_p1)
+{
+  check_dof_communicator(make_continuous_lagrange_space(this->grid.leaf_view(), 1));
+}
+
+TYPED_TEST(DofCommunicatorTest, continuous_lagrange_p2)
+{
+  check_dof_communicator(make_continuous_lagrange_space(this->grid.leaf_view(), 2));
+}
+
+
+// Solves a distributed reaction diffusion problem with a known solution by each of the solvers. This needs a grid with
+// an overlap, as the solvers require the complete rows of the matrix for the DoFs owned by a rank.
+GTEST_TEST(MatrixOperatorTest, solves_a_distributed_problem)
+{
+  const auto grid = DofCommunicatorTest<YASP_2D_EQUIDISTANT_OFFSET>::make_grid();
+  const auto grid_view = grid.leaf_view();
+  const auto space = make_continuous_lagrange_space(grid_view, 1);
+  using E = XT::Grid::extract_entity_t<std::decay_t<decltype(grid_view)>>;
+  auto op = make_matrix_operator<Matrix>(space, Stencil::element);
+  op.append(LocalElementIntegralBilinearForm<E>(LocalLaplaceIntegrand<E>()));
+  op.append(LocalElementIntegralBilinearForm<E>(LocalProductIntegrand<E>()));
+  op.assemble();
+
+  const auto expected = unique_values(space);
+  // the rows of the DoFs at the boundary of the overlap are incomplete, but only the ones of the owner are used
+  Vector rhs(expected.size(), 0.);
+  op.matrix().mv(expected, rhs);
+  space.dof_communicator().copyOwnerToAll(rhs.backend(), rhs.backend());
+
+  for (const auto& type : op.invert_options()) {
+    SCOPED_TRACE(type);
+    Vector solution(expected.size(), 0.);
+    op.apply_inverse(rhs, solution, op.invert_options(type));
+    for (size_t ii = 0; ii < expected.size(); ++ii)
+      EXPECT_NEAR(expected[ii], solution[ii], 1e-6) << "DoF " << ii << " on rank " << grid_view.comm().rank();
+  }
+}
+
+
+#else // HAVE_MPI
+
+
+GTEST_TEST(DofCommunicatorTest, all)
+{
+  GTEST_SKIP() << "requires MPI";
+}
+
+
+#endif // HAVE_MPI
