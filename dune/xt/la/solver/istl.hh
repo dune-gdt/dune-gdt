@@ -32,6 +32,7 @@
 #include <dune/xt/la/container/istl.hh>
 
 #include "istl/amg.hh"
+#include "istl/bicgstab.hh"
 #include "istl/preconditioners.hh"
 #include "../solver.hh"
 
@@ -229,7 +230,6 @@ public:
     using Traits = internal::IstlSolverTraits<S, CommunicatorType>;
     using IstlVectorType = typename Traits::IstlVectorType;
     using MatrixOperatorType = typename Traits::MatrixOperatorType;
-    using BiCgSolverType = BiCGSTABSolver<IstlVectorType>;
     using CgSolverType = CGSolver<IstlVectorType>;
 
     InverseOperatorResult solver_result;
@@ -244,6 +244,16 @@ public:
       internal::SolverUtils::check_given(type, types());
       const Common::Configuration default_opts = options(type);
       IstlDenseVector<S> writable_rhs = rhs.copy();
+      const auto apply_bicgstab = [&](auto& matrix_operator, auto& preconditioner) {
+        return internal::apply_bicgstab_with_restarts(matrix_operator,
+                                                      scalar_product,
+                                                      preconditioner,
+                                                      opts.get("precision", default_opts.get<R>("precision")),
+                                                      opts.get("max_iter", default_opts.get<int>("max_iter")),
+                                                      verbosity(opts, default_opts),
+                                                      solution.backend(),
+                                                      writable_rhs.backend());
+      };
 
       if (type.substr(0, 13) == "bicgstab.amg.") {
         solver_result = AmgApplicator<S, CommunicatorType>(matrix_, communicator_.access())
@@ -256,13 +266,7 @@ public:
             opts.get("preconditioner.iterations", default_opts.get<int>("preconditioner.iterations")),
             opts.get("preconditioner.relaxation_factor", default_opts.get<S>("preconditioner.relaxation_factor")));
         auto preconditioner = Traits::make_preconditioner(seq_preconditioner, communicator_.access());
-        BiCgSolverType solver(matrix_operator,
-                              scalar_product,
-                              *preconditioner,
-                              opts.get("precision", default_opts.get<R>("precision")),
-                              opts.get("max_iter", default_opts.get<int>("max_iter")),
-                              verbosity(opts, default_opts));
-        solver.apply(solution.backend(), writable_rhs.backend(), solver_result);
+        solver_result = apply_bicgstab(matrix_operator, *preconditioner);
       } else if (type == "bicgstab.ssor") {
         auto matrix_operator = Traits::make_operator(matrix_.backend(), communicator_.access());
         using SequentialPreconditionerType = SeqSSOR<typename MatrixType::BackendType, IstlVectorType, IstlVectorType>;
@@ -271,13 +275,7 @@ public:
             opts.get("preconditioner.iterations", default_opts.get<int>("preconditioner.iterations")),
             opts.get("preconditioner.relaxation_factor", default_opts.get<S>("preconditioner.relaxation_factor")));
         auto preconditioner = Traits::make_preconditioner(seq_preconditioner, communicator_.access());
-        BiCgSolverType solver(matrix_operator,
-                              scalar_product,
-                              *preconditioner,
-                              opts.get("precision", default_opts.get<S>("precision")),
-                              opts.get("max_iter", default_opts.get<int>("max_iter")),
-                              verbosity(opts, default_opts));
-        solver.apply(solution.backend(), writable_rhs.backend(), solver_result);
+        solver_result = apply_bicgstab(matrix_operator, *preconditioner);
       } else if (type == "bicgstab") {
         auto matrix_operator = Traits::make_operator(matrix_.backend(), communicator_.access());
         const auto cat = matrix_operator.category();
@@ -285,13 +283,7 @@ public:
         auto seq_preconditioner = std::make_shared<SequentialPreconditioner>(cat);
         auto preconditioner = Traits::make_preconditioner(seq_preconditioner, communicator_.access());
         // define the BiCGStab as the actual solver
-        BiCgSolverType solver(matrix_operator,
-                              scalar_product,
-                              *preconditioner,
-                              opts.get("precision", default_opts.get<S>("precision")),
-                              opts.get("max_iter", default_opts.get<int>("max_iter")),
-                              verbosity(opts, default_opts));
-        solver.apply(solution.backend(), writable_rhs.backend(), solver_result);
+        solver_result = apply_bicgstab(matrix_operator, *preconditioner);
       } else if (type == "cg") {
         auto matrix_operator = Traits::make_operator(matrix_.backend(), communicator_.access());
         const auto cat = matrix_operator.category();

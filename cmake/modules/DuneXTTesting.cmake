@@ -495,6 +495,15 @@ macro(DXT_ADD_PYTHON_TESTS)
   set_tests_properties(docs_test_python PROPERTIES WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/python/xt LABELS
                                                    "dune-gdt-test;python_test")
 
+  # Unit tests of the scripts which report the results of the sanitizer builds (.github/workflows/sanitizers.yml). That
+  # workflow runs once a week and only reports the results of main, so nothing else would notice a broken script before
+  # it is needed.
+  add_test(NAME ci_test_python
+           COMMAND ${UV_EXECUTABLE} run --frozen --python ${Python_EXECUTABLE} --group docs_test python -m pytest
+                   ${CMAKE_SOURCE_DIR}/.ci/test_sanitizer_ci.py --junitxml=${CMAKE_BINARY_DIR}/pytest_results_ci.xml)
+  set_tests_properties(ci_test_python PROPERTIES WORKING_DIRECTORY ${CMAKE_BINARY_DIR}/python/xt LABELS
+                                                 "dune-gdt-test;python_test")
+
   # One CTest test per documentation notebook. docs/test_notebooks.py converts each docs/source/*.md with jupytext and
   # exec's the resulting script against the freshly built bindings; the notebooks are the only end-to-end exercise of
   # the bindings on a realistic grid -> space -> assemble -> solve -> visualize workflow, and they previously only ran

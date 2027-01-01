@@ -243,7 +243,7 @@ jobs:
       # coverage_cpp_llvm target runs.
       if: startsWith(matrix.preset, 'clang22')
       run: |
-        wget -qO /tmp/llvm.sh https://apt.llvm.org/llvm.sh
+        wget -q --max-redirect=0 -O /tmp/llvm.sh https://apt.llvm.org/llvm.sh
         chmod +x /tmp/llvm.sh
         sudo /tmp/llvm.sh 22
         sudo apt-get install -y clang-22 llvm-22
