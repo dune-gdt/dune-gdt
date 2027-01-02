@@ -138,7 +138,9 @@ jobs:
       if: ${{ !cancelled() && steps.select.outcome == 'success' }}
       # a test whose binary is missing fails
       run: |
-        ctest --preset="${PRESET}" --parallel "$(nproc)" --tests-from-file "${BUILD_DIR}/selected_tests" \
+        # ctest resolves relative paths in the build directory
+        ctest --preset="${PRESET}" --parallel "$(nproc)" \
+          --tests-from-file "${GITHUB_WORKSPACE}/${BUILD_DIR}/selected_tests" \
           --output-junit "${GITHUB_WORKSPACE}/${BUILD_DIR}/junit.xml"
 
     - name: Write the report
