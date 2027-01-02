@@ -73,3 +73,35 @@ def pretty_print(grid_name, dim):
         return f"{dim}d_cube_onedgrid"
     else:
         raise RuntimeError(f"unknown type: {grid_name}")
+
+
+def function_test_sources(cache):
+    """Expand the four range shapes for constant, difference and product."""
+    sources = {}
+    for dim in (1, 2, 3):
+        # Keep grids of the same dimension together so they share function
+        # instantiations. Alberta needs dimension-specific flags selected by
+        # CMake from the target name, so it always has its own executable.
+        group = []
+        for grid, _ in type_and_dim(cache, [dim]):
+            name = pretty_print(grid, dim)
+            if "albertagrid" in name or not cache.get("DXT_PAIR_FUNCTION_GRIDS", True):
+                sources[name + ".cc"] = _range_types([(name, grid)])
+            else:
+                group.append((name, grid))
+
+        for start in range(0, len(group), 2):
+            pair = group[start : start + 2]
+            filename = "__".join(name for name, _ in pair) + ".cc"
+            sources[filename] = _range_types(pair)
+    return sources
+
+
+def _range_types(grids):
+    return {
+        "types": [
+            (name, grid, rows, cols)
+            for name, grid in grids
+            for rows, cols in itertools.product((1, 3), repeat=2)
+        ]
+    }

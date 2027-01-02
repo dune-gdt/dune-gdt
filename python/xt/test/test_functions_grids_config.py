@@ -16,8 +16,7 @@ import pytest
 
 # dune/xt/test/functions/grids.py is a codegen *config* module, not part of the dune.xt package: the
 # .py configs next to the .tpl suites import it as a plain `grids` module, with their own directory
-# on sys.path. Load it by path so the fan-out it drives -- one generated test binary per grid type,
-# across ~15 suites under dune/xt/test/functions -- is covered here too.
+# on sys.path. Load it by path to cover grid selection and grouping without compiling the generated tests.
 _grids_py = (
     pathlib.Path(__file__).resolve().parents[3]
     / "dune"
@@ -78,3 +77,29 @@ def test_all_grid_managers_enabled():
 def test_pretty_print_rejects_unknown_grid():
     with pytest.raises(RuntimeError):
         grids.pretty_print("Dune::SomeOtherGrid<2,2>", 2)
+
+
+@pytest.mark.parametrize("alu", [False, True])
+@pytest.mark.parametrize("ug", [False, True])
+@pytest.mark.parametrize("alberta", [False, True])
+def test_pairing_preserves_the_full_grid_and_range_matrix(alu, ug, alberta):
+    cache = {"dune-alugrid": alu, "dune-uggrid": ug, "ALBERTA_FOUND": alberta}
+    expected = sorted(
+        (grids.pretty_print(grid, dim), grid, r, c)
+        for grid, dim in grids.type_and_dim(cache, [1, 2, 3])
+        for r in (1, 3)
+        for c in (1, 3)
+    )
+    for paired in (False, True):
+        sources = grids.function_test_sources(
+            dict(cache, DXT_PAIR_FUNCTION_GRIDS=paired)
+        )
+        assert sorted(t for cfg in sources.values() for t in cfg["types"]) == expected
+        for filename, cfg in sources.items():
+            names = {t[0] for t in cfg["types"]}
+            assert len({name[:2] for name in names}) == 1
+            assert len(names) <= 2
+            if not paired or "albertagrid" in filename:
+                assert names == {filename.removesuffix(".cc")}
+        if alu and ug and alberta:
+            assert len(sources) == (9 if paired else 14)

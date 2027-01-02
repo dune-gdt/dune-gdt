@@ -9,6 +9,7 @@
 #   René Fritze (2024)
 # ~~~
 
+import os
 import pathlib
 import sys
 
@@ -77,3 +78,38 @@ def test_generate_falls_back_to_backup_cache(tmp_path):
     dxt.generate(str(config_fn), str(tpl_fn), str(primary), str(out_fn), str(backup))
 
     assert out_fn.read_text().strip() == "frombackup"
+
+
+def test_reconfigure_tracks_only_current_outputs(tmp_path):
+    bindir = _cache(tmp_path)
+    config = tmp_path / "config.py"
+    template = tmp_path / "suite.tpl"
+    template.write_text("{{ config.val }}")
+    output = tmp_path / "suite.tpl.cc"
+    manifest = tmp_path / "suite.sources"
+    args = [
+        "codegen",
+        str(config),
+        str(template),
+        bindir,
+        str(output),
+        bindir,
+        "--manifest",
+        str(manifest),
+    ]
+    config.write_text("multi_out = {'a': {'val': 1}, 'b': {'val': 2}}")
+    dxt.main(args)
+    a, b = [pathlib.Path(name) for name in manifest.read_text().splitlines()]
+    assert a.read_text() == "1"
+    assert b.read_text() == "2"
+
+    # Simulate reconfiguring an existing build tree with a smaller grid set.
+    os.utime(a, (1000, 1000))
+    config.write_text("multi_out = {'a': {'val': 1}}")
+    dxt.main(args)
+    assert manifest.read_text().splitlines() == [str(a)]
+    assert a.stat().st_mtime == 1000
+    config.write_text("val = 42")
+    dxt.main(args)
+    assert manifest.read_text().splitlines() == [str(output)]
+    assert output.read_text() == "42"

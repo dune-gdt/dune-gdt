@@ -14,6 +14,8 @@
 
 include(XtTooling)
 
+option(DXT_PAIR_FUNCTION_GRIDS "Compile pairs of grids together in the constant, difference and product tests" ON)
+
 macro(GET_HEADERCHECK_TARGETS)
   file(GLOB_RECURSE bindir_header "${CMAKE_BINARY_DIR}/*.hh")
   list(APPEND dxt_ignore_header ${bindir_header})
@@ -171,6 +173,19 @@ macro(_PROCESS_SUBDIR_TESTS fullpath)
       "jinja2>=3,<4" --with "pyparsing>=3,<4" --python ${Python_EXECUTABLE} python
       ${PROJECT_SOURCE_DIR}/python/xt/scripts/dxt_code_generation.py)
 
+  if(test_templates)
+    set_property(
+      DIRECTORY
+      APPEND
+      PROPERTY CMAKE_CONFIGURE_DEPENDS "${PROJECT_SOURCE_DIR}/python/xt/scripts/dxt_code_generation.py")
+    if(EXISTS "${fullpath}/grids.py")
+      set_property(
+        DIRECTORY
+        APPEND
+        PROPERTY CMAKE_CONFIGURE_DEPENDS "${fullpath}/grids.py")
+    endif()
+  endif()
+
   foreach(template ${test_templates})
     dxt_mpi_ranks_of_test(${template} ranks)
     get_filename_component(testbase ${template} NAME_WE)
@@ -180,7 +195,13 @@ macro(_PROCESS_SUBDIR_TESTS fullpath)
     # Third and fifth argument are the primary and fallback directory to read a CMakeCache.txt from; both are the
     # snapshot dxt_write_codegen_cache() wrote (see finalize_test_setup()). This used to pass ${CMAKE_BINARY_DIR} with
     # the binary dir of the last dependency module as fallback, and neither holds a cache when it is needed -- see the
-    # comment on the snapshot for why.
+    # comment on the snapshot for why. The set of outputs can change when a grid backend or the pairing option changes.
+    # A glob would also pick up old files from the same build tree, registering duplicate or unavailable tests.
+    set(source_manifest "${CMAKE_CURRENT_BINARY_DIR}/codegen.${testbase}.sources")
+    set_property(
+      DIRECTORY
+      APPEND
+      PROPERTY CMAKE_CONFIGURE_DEPENDS "${config_fn}")
     dune_execute_process(
       COMMAND
       ${dxt_codegen_command}
@@ -189,15 +210,18 @@ macro(_PROCESS_SUBDIR_TESTS fullpath)
       "${dxt_codegen_cache_dir}"
       "${out_fn}"
       "${dxt_codegen_cache_dir}"
+      --manifest
+      "${source_manifest}"
       OUTPUT_VARIABLE
       codegen_output
       ERROR_MESSAGE
       "failed to expand the templated test suite ${template}")
     file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/codegen.${testbase}.log" "${codegen_output}")
-    file(GLOB generated_sources "${out_fn}.*")
-    if("" STREQUAL "${generated_sources}")
-      set(generated_sources ${out_fn})
+    file(STRINGS "${source_manifest}" generated_sources ENCODING UTF-8)
+    if(NOT generated_sources)
+      message(FATAL_ERROR "No test sources generated for ${template}")
     endif()
+    list(SORT generated_sources)
     add_custom_command(
       OUTPUT "${generated_sources}"
       COMMAND ${dxt_codegen_command} "${config_fn}" "${template}" "${dxt_codegen_cache_dir}" "${out_fn}"
