@@ -14,7 +14,7 @@
 
 include(XtTooling)
 
-option(DXT_PAIR_FUNCTION_GRIDS "Compile pairs of grids together in the constant, difference and product tests" ON)
+option(DXT_PAIR_FUNCTION_GRIDS "Compile same-dimension grid pairs together in XT function tests" ON)
 
 macro(GET_HEADERCHECK_TARGETS)
   file(GLOB_RECURSE bindir_header "${CMAKE_BINARY_DIR}/*.hh")

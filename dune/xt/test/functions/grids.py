@@ -75,10 +75,16 @@ def pretty_print(grid_name, dim):
         raise RuntimeError(f"unknown type: {grid_name}")
 
 
-def function_test_sources(cache):
-    """Expand the four range shapes for constant, difference and product."""
+def function_test_sources(cache, *, dimensions=(1, 2, 3), parameters=((1, 3), (1, 3))):
+    """Group grids and expand the remaining columns of each template's types.
+
+    The default columns are rows and columns of the function range. Flux tests
+    prepend the state dimension. The cutoff templates need only the grid,
+    so parameters=() gives one empty parameter tuple per grid.
+    """
+    variants = tuple(itertools.product(*parameters))
     sources = {}
-    for dim in (1, 2, 3):
+    for dim in dimensions:
         # Keep grids of the same dimension together so they share function
         # instantiations. Alberta needs dimension-specific flags selected by
         # CMake from the target name, so it always has its own executable.
@@ -86,22 +92,20 @@ def function_test_sources(cache):
         for grid, _ in type_and_dim(cache, [dim]):
             name = pretty_print(grid, dim)
             if "albertagrid" in name or not cache.get("DXT_PAIR_FUNCTION_GRIDS", True):
-                sources[name + ".cc"] = _range_types([(name, grid)])
+                sources[name + ".cc"] = _test_types([(name, grid)], variants)
             else:
                 group.append((name, grid))
 
         for start in range(0, len(group), 2):
             pair = group[start : start + 2]
             filename = "__".join(name for name, _ in pair) + ".cc"
-            sources[filename] = _range_types(pair)
+            sources[filename] = _test_types(pair, variants)
     return sources
 
 
-def _range_types(grids):
+def _test_types(grids, variants):
     return {
         "types": [
-            (name, grid, rows, cols)
-            for name, grid in grids
-            for rows, cols in itertools.product((1, 3), repeat=2)
+            (name, grid, *variant) for name, grid in grids for variant in variants
         ]
     }

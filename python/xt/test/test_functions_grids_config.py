@@ -11,6 +11,8 @@
 
 import importlib.util
 import pathlib
+import runpy
+import sys
 
 import pytest
 
@@ -103,3 +105,37 @@ def test_pairing_preserves_the_full_grid_and_range_matrix(alu, ug, alberta):
                 assert names == {filename.removesuffix(".cc")}
         if alu and ug and alberta:
             assert len(sources) == (9 if paired else 14)
+
+
+@pytest.mark.parametrize(
+    "suite, dimensions, variants",
+    [
+        ("ESV2007_cutoff_1d", (1,), [()]),
+        ("ESV2007_cutoff_2d_3d", (2, 3), [()]),
+        ("spe10_model1", (2,), [(1, 1)]),
+        ("spe10_model2", (3,), [(3, 3)]),
+        ("expression_matrix_valued", (1, 2, 3), [(1, 3), (3, 3)]),
+        ("expression_vector_valued", (1, 2, 3), [(1, 1), (3, 1)]),
+        (
+            "generic_flux_function",
+            (1, 3),
+            [(s, r, c) for s in (1, 2) for r in (1, 3) for c in (1, 3)],
+        ),
+    ],
+)
+def test_suite_specific_parameters(monkeypatch, suite, dimensions, variants):
+    # Load the same config as the CMake generator. Cutoffs have no range
+    # arguments, and fluxes put their state dimension before the range.
+    monkeypatch.setitem(sys.modules, "grids", grids)
+    config = _grids_py.with_name(f"{suite}.py")
+    cache = {"ALBERTA_FOUND": True, "dune-alugrid": True, "dune-uggrid": True}
+    expected = sorted(
+        (grids.pretty_print(grid, dim), grid, *variant)
+        for grid, dim in grids.type_and_dim(cache, dimensions)
+        for variant in variants
+    )
+    for paired in (False, True):
+        cache["DXT_PAIR_FUNCTION_GRIDS"] = paired
+        result = runpy.run_path(str(config), init_globals={"cache": cache})
+        sources = result["multi_out"]
+        assert sorted(t for cfg in sources.values() for t in cfg["types"]) == expected
