@@ -8,6 +8,11 @@ on:
   pull_request:
   merge_group:
   workflow_dispatch:
+    inputs:
+      cold_test_build:
+        description: Bypass ccache for test_binaries on both Linux presets
+        type: boolean
+        default: false
 
 # Cancel superseded in-progress PR runs, but never cancel a queued merge_group
 # build or a push to main (each of those must run to completion).
@@ -103,7 +108,7 @@ jobs:
         (( linux_cpu >= 2 )) || { echo "::error::linux_cpu must be >= 2 (got $linux_cpu)"; exit 1; }
         {
           # Cap compile concurrency by RAM: the GitHub-hosted runner has only
-          # 16 GB. Ordinary TUs (the library and the ~520 test binaries) peak
+          # 16 GB. Ordinary TUs (the library and the test binaries) peak
           # ~2 GB each, so cpu-1 keeps their peak RAM well under the box while
           # using all but one vCPU.
           echo "linux_build_jobs=$((linux_cpu - 1))"
@@ -133,7 +138,7 @@ jobs:
     # /tmp ltrans explosion like build_wheels.
     runs-on: ubuntu-26.04
     # A fully cold leg (no build cache) compiles every vcpkg dependency as a shared
-    # library, the project, the ~520 test binaries and the Python bindings from
+    # library, the project, the test binaries and the Python bindings from
     # scratch; on the 4 vCPU hosted runner with the memory-bounded -j caps above
     # that is slower than the old self-hosted fleet, so the timeout is generous.
     # Warm runs restore the ccache and finish much faster -- though even those vary
@@ -370,14 +375,20 @@ jobs:
         fi
 
     - name: Build test binaries
+      env:
+        COLD_TEST_BUILD: ${{ github.event_name == 'workflow_dispatch' && inputs.cold_test_build }}
       run: |
-        # test_binaries is ~520 separate executables (breakdown under "Test with
-        # CTest" below), several of which are template-heavy TUs that peak around
-        # ~2 GB RAM each. Cap concurrency by
-        # memory: -j cpu-1 (linux_build_jobs from the config job) keeps peak RAM
-        # (~2 GB * (cpu-1)) well under the GitHub-hosted runner (16 GB) while using
-        # all but one of its vCPUs. With a warm ccache most of these are cache hits.
+        if [[ "$COLD_TEST_BUILD" == true ]]; then
+          export CCACHE_DISABLE=1
+          echo "Cold test build (ccache disabled)" >> "$GITHUB_STEP_SUMMARY"
+        fi
+        # Keep the existing memory cap on the standard 16 GB runner. Take
+        # snapshots around this step only, leaving cumulative ccache stats intact.
+        metrics=(python3 .ci/analyze_ninja_build.py "build/${{ matrix.preset }}" "$RUNNER_TEMP")
+        "${metrics[@]}" --snapshot || echo "::warning::Could not snapshot build metrics"
+        start=$SECONDS
         cmake --build --preset=${{ matrix.preset }} --target test_binaries --parallel -- -j ${{ needs.config.outputs.linux_build_jobs }}
+        "${metrics[@]}" --wall-seconds "$((SECONDS - start))" >> "$GITHUB_STEP_SUMMARY" || echo "::warning::Incomplete test build metrics"
         ccache --show-stats
 
     - name: Build Python bindings
@@ -398,14 +409,6 @@ jobs:
       # write coverage.py data files (coverage-xt, coverage-gdt) into the build dir
       # for the coverage_python target below. ctest_parallel (2x vCPU, from the
       # config job) oversubscribes the short/IO-light C++ executables.
-      #
-      # Sizing, counted from the tree in issue #370 (the previous "~400" matched
-      # nothing countable): 123 plain hand-written .cc suites -> 123 binaries; 29
-      # meta-ini (.mini) suites -> 112 binaries and 235 ctest entries; 49 templated
-      # (.tpl) suites -> 283 generated binaries. Total ~518 executables and ~641
-      # ctest entries, before the Python suites. The .tpl share was zero until the
-      # glob bug diagnosed in that issue was fixed, so the figure this replaces
-      # predates the dune-xt/dune-gdt merge at best.
       run: |
         xvfb-run -a ctest --preset=${{ matrix.preset }} --parallel ${{ needs.config.outputs.ctest_parallel }}
 
