@@ -74,9 +74,9 @@ def generate(config_fn, tpl_fn, cmake_binary_dir, out_fn, backup_bindir, logger=
 def main(argv=None):
     argv = sys.argv if argv is None else argv
     outputs = generate(argv[1], argv[2], argv[3], argv[4], argv[5])
-    if argv[6:7] == ["--manifest"]:
-        # Only the configure step needs the current list of generated sources.
-        Path(argv[7]).write_text("\n".join(outputs))
+    if argv[6:] == ["--list-outputs"]:
+        for filename in outputs:
+            print(f"DXT_SOURCE={filename}")
 
 
 if __name__ == "__main__":

@@ -197,7 +197,7 @@ macro(_PROCESS_SUBDIR_TESTS fullpath)
     # the binary dir of the last dependency module as fallback, and neither holds a cache when it is needed -- see the
     # comment on the snapshot for why. The set of outputs can change when a grid backend or the pairing option changes.
     # A glob would also pick up old files from the same build tree, registering duplicate or unavailable tests.
-    set(source_manifest "${CMAKE_CURRENT_BINARY_DIR}/codegen.${testbase}.sources")
+    set(codegen_log "${CMAKE_CURRENT_BINARY_DIR}/codegen.${testbase}.log")
     set_property(
       DIRECTORY
       APPEND
@@ -210,14 +210,18 @@ macro(_PROCESS_SUBDIR_TESTS fullpath)
       "${dxt_codegen_cache_dir}"
       "${out_fn}"
       "${dxt_codegen_cache_dir}"
-      --manifest
-      "${source_manifest}"
+      --list-outputs
       OUTPUT_VARIABLE
       codegen_output
       ERROR_MESSAGE
       "failed to expand the templated test suite ${template}")
-    file(WRITE "${CMAKE_CURRENT_BINARY_DIR}/codegen.${testbase}.log" "${codegen_output}")
-    file(STRINGS "${source_manifest}" generated_sources ENCODING UTF-8)
+    file(WRITE "${codegen_log}" "${codegen_output}")
+    # Keep diagnostic output from the Python configs out of the source list.
+    file(
+      STRINGS "${codegen_log}" generated_sources
+      REGEX "^DXT_SOURCE="
+      ENCODING UTF-8)
+    list(TRANSFORM generated_sources REPLACE "^DXT_SOURCE=" "")
     if(NOT generated_sources)
       message(FATAL_ERROR "No test sources generated for ${template}")
     endif()
