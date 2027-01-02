@@ -16,6 +16,7 @@
 import logging
 import os
 import sys
+from pathlib import Path
 from runpy import run_path
 
 from jinja2 import Template
@@ -54,19 +55,28 @@ def generate(config_fn, tpl_fn, cmake_binary_dir, out_fn, backup_bindir, logger=
     # so we keep the original equivalent form.
     template = Template(open(tpl_fn).read())
 
-    try:
-        for postfix, cfg in config["multi_out"].items():
-            fn = f"{out_fn}.{postfix}"
-            with open(fn, "w") as out:
-                out.write(template.render(config=cfg, cache=cache))
-    except KeyError:
-        with open(out_fn, "w") as out:
-            out.write(template.render(config=config, cache=cache))
+    if "multi_out" in config:
+        outputs = {
+            f"{out_fn}.{postfix}": cfg for postfix, cfg in config["multi_out"].items()
+        }
+    else:
+        outputs = {out_fn: config}
+
+    for filename, cfg in outputs.items():
+        path = Path(filename)
+        content = template.render(config=cfg, cache=cache)
+        # Reconfiguring runs every generator. Keep unchanged object files current.
+        if not path.exists() or path.read_text() != content:
+            path.write_text(content)
+    return list(outputs)
 
 
 def main(argv=None):
     argv = sys.argv if argv is None else argv
-    generate(argv[1], argv[2], argv[3], argv[4], argv[5])
+    outputs = generate(argv[1], argv[2], argv[3], argv[4], argv[5])
+    if argv[6:] == ["--list-outputs"]:
+        for filename in outputs:
+            print(f"DXT_SOURCE={filename}")
 
 
 if __name__ == "__main__":
