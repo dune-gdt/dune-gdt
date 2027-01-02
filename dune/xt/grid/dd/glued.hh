@@ -22,6 +22,8 @@
 
 #include <boost/numeric/conversion/cast.hpp>
 
+#include <dune/common/parallel/mpihelper.hh>
+
 #include <dune/grid/common/rangegenerators.hh>
 
 #if HAVE_DUNE_GRID_GLUE
@@ -32,6 +34,7 @@
 
 #include <dune/xt/common/exceptions.hh>
 #include <dune/xt/common/float_cmp.hh>
+#include <dune/xt/common/parallel/helper.hh>
 #include <dune/xt/common/ranges.hh>
 #include <dune/xt/common/timedlogging.hh>
 #include <dune/xt/functions/base/function-as-grid-function.hh>
@@ -142,22 +145,6 @@ class Glued
     static constexpr bool value = false;
   };
 
-#  if HAVE_MPI && HAVE_DUNE_UGGRID
-  // UGGrid does not support multiple parallel instances in parallel and we have no means yet to create multiple
-  // sequential grids once MPI was found.
-  template <bool anything>
-  struct allowed_local_grid<UGGrid<2>, anything>
-  {
-    static constexpr bool value = false;
-  };
-
-  template <bool anything>
-  struct allowed_local_grid<UGGrid<3>, anything>
-  {
-    static constexpr bool value = false;
-  };
-#  endif
-
   static_assert(allowed_macro_grid<MacroGridImp>::value,
                 "This macro grid is known to fail, enable on your onw risk by disabling this check!");
   static_assert(allowed_local_grid<LocalGridImp>::value,
@@ -226,6 +213,16 @@ private:
     return CouplingFaceDescriptor<GV, MI>(mi);
   }
 
+  // Each local grid is created independently of the other ranks, but any grid which supports MPI would be distributed
+  // among all of them.
+  static void assert_local_grids_are_sequential()
+  {
+    DUNE_THROW_IF(UseParallelCommunication<typename LocalGridType::Communication>::value
+                      && MPIHelper::getCommunication().size() > 1,
+                  NotImplemented,
+                  "This local grid cannot be used on more than one MPI rank, as it would be distributed!");
+  }
+
 public:
   explicit Glued(MacroGridProviderType& macro_grid_provider,
                  const size_t num_local_refinements = 0,
@@ -239,6 +236,7 @@ public:
     , local_grids_(macro_leaf_view_.indexSet().size(0), nullptr)
     , glues_(macro_leaf_view_.indexSet().size(0))
   {
+    assert_local_grids_are_sequential();
     setup_local_grids();
     if (num_local_refinements > 0)
       for (auto& local_grid_provider : local_grids_) {
@@ -262,6 +260,7 @@ public:
     , local_grids_(macro_leaf_view_.indexSet().size(0), nullptr)
     , glues_(macro_leaf_view_.indexSet().size(0))
   {
+    assert_local_grids_are_sequential();
     setup_local_grids(num_elements_per_subdomain);
     if (num_local_refinements > 0)
       for (auto& local_grid_provider : local_grids_) {

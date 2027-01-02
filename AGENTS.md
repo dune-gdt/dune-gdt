@@ -47,6 +47,10 @@ Linux ones are `debug`, `release` and `release_coverage` (gcc/Ninja), `clang-deb
 `clang-release`, and `clang22-debug` / `clang22-release_coverage` (what CI's matrix runs).
 All of them use C++20 and set `CMAKE_EXPORT_COMPILE_COMMANDS=ON`.
 
+All of these, and the wheels, are built without MPI. `mpi-debug` is the one with MPI, which has to be
+installed (e.g. `openmpi-bin` and `libopenmpi-dev`). It also builds the DUNE modules with MPI, by
+means of the `x64-linux-shared-mpi` triplet, so it shares no dependencies with the other presets.
+
 Optional dependencies are vcpkg features (see `vcpkg.json`). The presets enable `alberta` and
 `uggrid`. `umfpack` has to be requested, because UMFPACK is GPL-2.0-or-later, and so does `vtk`
 (dune-vtk), because nothing here uses it yet, and `gmsh` (the CLI), because only the
@@ -96,6 +100,11 @@ C++ tests are gtest binaries, plus templated `.tpl` suites and `.mini` meta-ini 
 are expanded at configure time. Adding a test source under an existing `test/` directory is
 enough; the per-subdir glob picks it up on the next configure.
 
+In an MPI build, tests with `mpi` as a part of their file name (`foo_mpi.cc`, `mpi_foo.tpl`) run on
+one and on two ranks (`<name>-mpi-2` in ctest), as does `python/xt/test/common_mpi.py`. All others
+run on one rank only, since most of them compare with values of the whole grid: to test something in
+parallel, write a test for it.
+
 ### Sanitizers
 
 The `clang22-asan-ubsan` preset builds the C++ code with the address, leak and undefined behaviour
@@ -143,6 +152,9 @@ Everything runs on `ubuntu-26.04`. The **single required status check is the `ci
 in `.github/workflows/non_docker_build.yml`, which aggregates the build matrix, the wheel
 build and the docs build. `check_markdown_links.yml`, `sanity_checks.yml` and the weekly
 `sanitizers.yml` are advisory.
+
+No PR is built with MPI. `mpi.yml` does that once a week and can be started manually, which is worth
+it for changes to parallel code.
 
 A `changes` path filter lets a docs-only change skip the C++ matrix and the wheel build; the
 docs job then pulls the last good wheels from `main`.

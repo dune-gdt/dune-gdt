@@ -13,11 +13,9 @@
 
 import pytest
 
-# hatch_build.py's CustomMetadataHook only adds mpi4py to the project's runtime dependencies for
-# MPI-enabled builds (see __have_mpi__ in the generated _version.py), and none of the CI presets
-# build with MPI enabled (see #393) -- so this module-level skip, not a per-test one, makes plain
-# why both tests below are unconditionally skipped in every CI run today rather than repeating a
-# try/except ImportError in each of them.
+# mpi4py is only available in the tests of an MPI build, see the mpi-debug preset and the `mpi`
+# dependency group in pyproject.toml. There, this file is run on one and on several ranks (see
+# cmake/modules/DuneXTTesting.cmake).
 pytest.importorskip("mpi4py")
 from mpi4py import MPI  # noqa: E402
 

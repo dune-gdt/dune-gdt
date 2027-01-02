@@ -60,8 +60,13 @@ public:
     // when pybind11 tries to convert some other random type to MPICommWrapper
     if (not hasattr(src, "Allgather"))
       return false;
-    import_mpi4py();
-    value = Dune::XT::Common::MPI_Comm_Wrapper(*PyMPIComm_Get(src.ptr()));
+    load_mpi4py();
+    const MPI_Comm* comm = PyMPIComm_Get(src.ptr());
+    if (!comm) {
+      PyErr_Clear();
+      return false;
+    }
+    value = Dune::XT::Common::MPI_Comm_Wrapper(*comm);
     return true;
   }
 
@@ -69,13 +74,21 @@ public:
   static handle
   cast(Dune::XT::Common::MPI_Comm_Wrapper src, pybind11::return_value_policy /*policy*/, handle /*parent*/)
   {
-    import_mpi4py();
+    load_mpi4py();
     return pybind11::handle(PyMPIComm_New(src.get()));
   }
 
   operator Dune::XT::Common::MPI_Comm_Wrapper()
   {
     return this->value;
+  }
+
+private:
+  // The functions of the C API of mpi4py are null pointers if this fails.
+  static void load_mpi4py()
+  {
+    if (import_mpi4py() < 0)
+      throw error_already_set();
   }
 };
 } // namespace pybind11::detail

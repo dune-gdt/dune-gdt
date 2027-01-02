@@ -16,6 +16,8 @@
 #ifndef DUNE_GDT_SPACES_MAPPER_INTERFACES_HH
 #define DUNE_GDT_SPACES_MAPPER_INTERFACES_HH
 
+#include <utility>
+
 #include <dune/common/dynvector.hh>
 
 #include <dune/xt/grid/type_traits.hh>
@@ -62,6 +64,18 @@ public:
     DynamicVector<size_t> ret(local_size(element));
     global_indices(element, ret);
     return ret;
+  }
+
+  /**
+   * \brief Returns the sub entity (as a pair of its index in the element and its codim) a DoF is attached to.
+   *
+   * A DoF which is attached to a sub entity is shared by all elements which contain this sub entity, also by the ones
+   * on other MPI ranks. By default, all DoFs are attached to the element itself (i.e. to the one of codim 0).
+   */
+  virtual std::pair<unsigned int, unsigned int> attached_sub_entity(const ElementType& /*element*/,
+                                                                    const size_t /*local_index*/) const
+  {
+    return {0u, 0u};
   }
 
   /// \name These methods are required for grid adaptation.

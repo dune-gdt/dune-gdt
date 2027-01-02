@@ -201,6 +201,17 @@
       ]
     },
     {
+      "name": "mpi-debug",
+      "displayName": "Debug Config with MPI (Ninja)",
+      "inherits": [
+        "debug"
+      ],
+      "cacheVariables": {
+        "CMAKE_DISABLE_FIND_PACKAGE_MPI": "FALSE",
+        "VCPKG_TARGET_TRIPLET": "x64-linux-shared-mpi"
+      }
+    },
+    {
       "name": "clang22-sanitizer-base",
       "hidden": true,
       "inherits": [
@@ -275,6 +286,10 @@
     {
       "name": "clang22-debug",
       "configurePreset": "clang22-debug"
+    },
+    {
+      "name": "mpi-debug",
+      "configurePreset": "mpi-debug"
     },
     {
       "name": "clang22-asan-ubsan",
@@ -378,6 +393,14 @@
       "name": "clang22-debug",
       "displayName": "Clang 22 Debug Tests",
       "configurePreset": "clang22-debug",
+      "inherits": [
+        "test-base"
+      ]
+    },
+    {
+      "name": "mpi-debug",
+      "displayName": "MPI Debug Tests",
+      "configurePreset": "mpi-debug",
       "inherits": [
         "test-base"
       ]

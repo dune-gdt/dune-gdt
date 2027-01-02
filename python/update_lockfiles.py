@@ -22,8 +22,8 @@ placeholder value is written into the lock. This is why the committed lockfiles 
 real build stamps a different, git-describe-based version into _version.py.
 
 Note: the placeholder sets __have_mpi__ = False, so the base runtime dependency list locked here does not include the
-mpi4py that hatch_build.py adds for MPI-enabled builds (the CI presets set CMAKE_DISABLE_FIND_PACKAGE_MPI=TRUE, so the
-tested builds are non-MPI). An MPI-enabled build that wants a lock covering mpi4py has to regenerate from its binary dir.
+mpi4py that hatch_build.py adds for MPI-enabled builds. It is locked as part of the `mpi` dependency group instead, which
+the test suites of these builds request (see cmake/modules/DuneXTTesting.cmake).
 
 Usage:
 

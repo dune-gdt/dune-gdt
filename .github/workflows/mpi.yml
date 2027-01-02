@@ -1,0 +1,90 @@
+---
+name: MPI build and test
+
+# The builds of non_docker_build.yml and the wheels do not use MPI, so this is the only place where the code which
+# requires MPI is compiled and tested. It takes hours, so it does not run for each PR: start it manually for the ones
+# which touch parallel code.
+on:
+  schedule:
+  - cron: '23 1 * * 6'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  mpi:
+    name: Build and test with MPI
+    runs-on: ubuntu-26.04
+    timeout-minutes: 360
+    env:
+      # Open MPI binds the processes of each mpiexec to the same cores, which slows down tests running in parallel. The
+      # name of the option depends on the version (4 or 5).
+      OMPI_MCA_hwloc_base_binding_policy: none
+      PRTE_MCA_hwloc_default_binding_policy: none
+
+    steps:
+    - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      with:
+        persist-credentials: false
+        submodules: recursive
+        fetch-tags: true
+        fetch-depth: 0
+
+    - name: Free disk space
+      run: ./.ci/free_disk_space.bash
+
+    - name: Install dependencies
+      # both the dependencies built by vcpkg and this project use the MPI of the system
+      run: |
+        sudo apt-get update
+        sudo apt-get install -y ninja-build xvfb mold openmpi-bin libopenmpi-dev
+
+    - name: Install Clang 22
+      # as in the clang22-debug build of non_docker_build.yml: gcc needs more than 14 GB for a single file of the bindings
+      # (apt.llvm.org serves the script directly, so a redirect to another host is refused)
+      run: |
+        wget -q --max-redirect=0 -O /tmp/llvm.sh https://apt.llvm.org/llvm.sh
+        chmod +x /tmp/llvm.sh
+        sudo /tmp/llvm.sh 22
+        sudo apt-get install -y clang-22
+
+    - name: Set up uv
+      uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      with:
+        enable-cache: true
+
+    # There is deliberately no cache of vcpkg archives or objects: with the limited space for caches, it would evict the
+    # ones of the builds which run for each PR.
+    - name: Configure CMake
+      id: configure_cmake
+      run: |
+        cmake --preset=mpi-debug \
+          -DCMAKE_C_COMPILER=clang-22 -DCMAKE_CXX_COMPILER=clang++-22 \
+          -DVCPKG_MANIFEST_FEATURES="alberta;uggrid;gmsh"
+
+    - name: Build
+      run: cmake --build --preset=mpi-debug --parallel -- -j "$(($(nproc) - 1))"
+
+    - name: Build test binaries
+      run: cmake --build --preset=mpi-debug --target test_binaries --parallel -- -j "$(($(nproc) - 1))"
+
+    - name: Build Python bindings
+      run: cmake --build --preset=mpi-debug --target bindings --parallel -- -j "$(($(nproc) / 2))"
+
+    - name: Test with CTest
+      # all tests on one rank, the ones for MPI also on several (see dxt_mpi_ranks_of_test in DuneXTTesting.cmake)
+      run: xvfb-run -a ctest --preset=mpi-debug --parallel "$(($(nproc) * 2))"
+
+    - name: Upload error logs (in case of failure)
+      if: always() && steps.configure_cmake.conclusion == 'failure'
+      uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+      with:
+        name: mpi_vcpkg_error-log
+        path: |
+          build/*/vcpkg-*.log
+          .vcpkg-root/buildtrees/*/*.log

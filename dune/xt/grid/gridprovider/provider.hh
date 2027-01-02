@@ -36,6 +36,7 @@
 #include <dune/xt/grid/capabilities.hh>
 #include <dune/xt/grid/grids.hh>
 #include <dune/xt/grid/layers.hh>
+#include <dune/xt/grid/load-balance.hh>
 #include <dune/xt/grid/type_traits.hh>
 #include <dune/xt/grid/output/entity_visualization.hh>
 #include <utility>
@@ -166,7 +167,7 @@ private:
       g.preAdapt();
       g.globalRefine(count);
       g.postAdapt();
-      g.loadBalance();
+      load_balance(g);
     }
   }; // struct refine_helper
 
@@ -180,7 +181,7 @@ private:
     void operator()(G& g, int count)
     {
       g.globalRefine(count);
-      g.loadBalance();
+      load_balance(g);
     }
   }; // struct refine_helper
 

@@ -16,10 +16,39 @@
 #ifndef DUNE_XT_COMMON_EXCEPTIONS_HH
 #define DUNE_XT_COMMON_EXCEPTIONS_HH
 
+#include <string>
+
 #include <dune/common/exceptions.hh>
 #include <dune/common/parallel/mpihelper.hh>
 
 #include <dune/xt/common/color.hh>
+
+namespace Dune::XT::Common::internal {
+
+
+/**
+ * \brief Returns the part of an exception message which names the rank, which is empty if there is only one.
+ *
+ * It is also empty outside the lifetime of MPI, where asking for the rank would throw and thus hide the actual
+ * exception.
+ */
+inline std::string exception_rank_info()
+{
+#if HAVE_MPI
+  int initialized = 0;
+  MPI_Initialized(&initialized);
+  int finalized = 0;
+  MPI_Finalized(&finalized);
+  if (!initialized || finalized)
+    return "";
+#endif
+  const auto comm = Dune::MPIHelper::getCommunication();
+  return comm.size() > 1 ? " (on rank " + std::to_string(comm.rank()) + ")" : "";
+} // ... exception_rank_info(...)
+
+
+} // namespace Dune::XT::Common::internal
+
 
 #ifdef DUNE_THROW
 #  undef DUNE_THROW
@@ -52,8 +81,7 @@ if (a.size() != b.size())
     th__msg << m;                                                                                                      \
     std::ostringstream th__out;                                                                                        \
     th__out << th__red << #E << th__clear;                                                                             \
-    if (Dune::MPIHelper::getCommunication().size() > 1)                                                                \
-      th__out << " (on rank " << Dune::MPIHelper::getCommunication().rank() << ")";                                    \
+    th__out << Dune::XT::Common::internal::exception_rank_info();                                                      \
     th__out << "\n";                                                                                                   \
     th__out << th__brown << "[" << th__clear;                                                                          \
     th__out << th__red << __func__ << th__clear;                                                                       \

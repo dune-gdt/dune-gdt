@@ -126,6 +126,12 @@ public:
       indices[ii] = global_indices_of_intersections[ii];
   } // ... global_indices(...)
 
+  std::pair<unsigned int, unsigned int> attached_sub_entity(const ElementType& /*element*/,
+                                                            const size_t local_index) const override final
+  {
+    return {XT::Common::numeric_cast<unsigned int>(local_index), 1u};
+  }
+
   void update_after_adapt() override final
   {
     element_indices_.update_after_adapt();

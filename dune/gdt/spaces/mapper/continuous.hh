@@ -139,6 +139,13 @@ public:
     }
   } // ... globalIndices(...)
 
+  std::pair<unsigned int, unsigned int> attached_sub_entity(const ElementType& element,
+                                                            const size_t local_index) const override final
+  {
+    const auto& local_key = local_coefficients(element.type()).local_key(local_index);
+    return {local_key.subEntity(), local_key.codim()};
+  }
+
   void update_after_adapt() override final
   {
     // Probably due to non-conforming intersections.
@@ -165,7 +172,8 @@ public:
         geometry_type_to_local_size_[subentity_geometry_type] = local_key_indices[codim][sub_entity].size();
       }
     }
-    DUNE_THROW_IF(all_DoF_attached_geometry_types_.size() == 0,
+    // there may be MPI ranks without any elements
+    DUNE_THROW_IF(all_DoF_attached_geometry_types_.empty() && grid_view_.size(0) > 0,
                   Exceptions::mapper_error,
                   "This must not happen, the finite elements report no DoFs attached to (sub)entities!");
     mapper_.update(grid_view_);

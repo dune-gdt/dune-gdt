@@ -31,6 +31,7 @@
 #include <dune/xt/common/memory.hh>
 #include <dune/xt/common/misc.hh>
 #include <dune/xt/grid/grids.hh>
+#include <dune/xt/grid/load-balance.hh>
 #include <dune/xt/grid/structuredgridfactory.hh>
 #include <dune/xt/grid/type_traits.hh>
 
@@ -142,7 +143,7 @@ public:
             lower_left, upper_right, num_elements, mpi_comm);
         break;
     }
-    grd_ptr->loadBalance();
+    load_balance(*grd_ptr);
 #if HAVE_ALBERTA
     if (!std::is_same<GridType, AlbertaGrid<GridType::dimension, GridType::dimension>>::value)
 #endif
@@ -152,7 +153,7 @@ public:
     if (!std::is_same<GridType, AlbertaGrid<GridType::dimension, GridType::dimension>>::value)
 #endif
       grd_ptr->postAdapt();
-    grd_ptr->loadBalance();
+    load_balance(*grd_ptr);
     return GridProvider<GridType>(grd_ptr);
   } // ... create(...)
 
