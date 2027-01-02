@@ -8,10 +8,14 @@
 # DOF_ADMIN itself and its name. Each grid leaks them.
 leak:AI_get_dof_admin
 
-# dune-uggrid: the C++ class "domain" has a std::vector of boundary segments, but is kept in the
-# environment tree of UG, which was written for C structs and never calls a destructor.
+# dune-uggrid: the C++ class "domain" has a std::vector of linear_segment, but is kept in the
+# environment tree of UG, which was written for C structs and never calls a destructor. The vector is
+# filled by createGrid() of dune-grid. The stack shows either the vector or createGrid(), depending on
+# what the compiler inlines: gcc 13 needs the first two entries, gcc 15 the last two.
 leak:Dune::UG::D2::linear_segment
 leak:Dune::UG::D3::linear_segment
+leak:Dune::GridFactory<Dune::UGGrid<2>*::createGrid
+leak:Dune::GridFactory<Dune::UGGrid<3>*::createGrid
 
 # CPython does not free everything when an embedded interpreter is finalized, and neither do the
 # extension modules. The bindings themselves are not tested with this preset.
